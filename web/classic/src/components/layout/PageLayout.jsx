@@ -61,6 +61,7 @@ const PageLayout = () => {
     '/console/midjourney',
     '/console/task',
     '/console/models',
+    '/console/daily-ranking',
     '/pricing',
   ];
 

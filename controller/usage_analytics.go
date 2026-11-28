@@ -74,20 +74,36 @@ func shanghaiDateSQL() string {
 	return `strftime('%m-%d', created_at, 'unixepoch', '+8 hours')`
 }
 
+// parseAnalyticsRange 优先使用前端显式传入的 start_timestamp / end_timestamp，未传时回退 range=today|week|month。
+func parseAnalyticsRange(c *gin.Context) (start, end int64, rangeKey string) {
+	rangeKey = c.DefaultQuery("range", "today")
+	s, sErr := strconv.ParseInt(strings.TrimSpace(c.Query("start_timestamp")), 10, 64)
+	e, eErr := strconv.ParseInt(strings.TrimSpace(c.Query("end_timestamp")), 10, 64)
+	if sErr == nil && eErr == nil && s > 0 && e >= s {
+		return s, e, "custom"
+	}
+	start, end = parsePeriodRange(rangeKey)
+	return start, end, rangeKey
+}
+
 // GetDailyRanking returns period usage ranking visible to all logged-in users.
-// GET /api/analytics/daily-ranking?sort=quota&limit=50&range=today|week|month
+// GET /api/analytics/daily-ranking?sort=quota&limit=50&range=today|week|month&start_timestamp=...&end_timestamp=...
 func GetDailyRanking(c *gin.Context) {
 	sortBy := c.DefaultQuery("sort", "quota")
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rangeKey := c.DefaultQuery("range", "today")
-	startTimestamp, endTimestamp := parsePeriodRange(rangeKey)
+	startTimestamp, endTimestamp, rangeKey := parseAnalyticsRange(c)
 
 	currentUserId := c.GetInt("id")
 	currentRole := c.GetInt("role")
 	isAdmin := currentRole >= 10
+	// 排行榜接口对所有登录用户开放；自定义区间只给管理员放开，普通用户最多查 31 天，
+	// 免得有人传个超长区间拿 logs 做整段聚合。
+	if !isAdmin && endTimestamp-startTimestamp > 31*86400 {
+		startTimestamp = endTimestamp - 31*86400
+	}
 
 	var results []struct {
 		UserId            int    `gorm:"column:user_id"`
@@ -180,10 +196,9 @@ func GetDailyRanking(c *gin.Context) {
 }
 
 // GetStationOverview 中转站数据控制台：消耗拆分、模型分布、充值/订阅收入、渠道概况。
-// GET /api/analytics/station-overview?range=today|week|month
+// GET /api/analytics/station-overview?range=today|week|month&start_timestamp=...&end_timestamp=...
 func GetStationOverview(c *gin.Context) {
-	rangeKey := c.DefaultQuery("range", "today")
-	start, end := parsePeriodRange(rangeKey)
+	start, end, rangeKey := parseAnalyticsRange(c)
 
 	stat, err := model.SumUsedQuota(model.LogTypeConsume, start, end, "", "", "", 0, "")
 	if err != nil {
