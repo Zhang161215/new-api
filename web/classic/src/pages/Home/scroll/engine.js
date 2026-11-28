@@ -575,7 +575,6 @@ export function mountScrollHome(root, opts = {}) {
         break;
       }
     }
-    const ev = tickets * 0.53;
     const setT = (id, v) => {
       const el = q(id);
       if (el) el.textContent = v;
@@ -583,7 +582,6 @@ export function mountScrollHome(root, opts = {}) {
     setT('#sx-calc-rmb', `¥${rmb}`);
     setT('#sx-calc-credit', `¥${rmb.toFixed(2)}`);
     setT('#sx-calc-tickets', `+${tickets} 次`);
-    setT('#sx-calc-ev', `+$${ev.toFixed(2)}`);
     setT('#sx-wheel-ticket-badge', `本单可抽 +${tickets} 次`);
 
     let nextTier = null;
@@ -614,23 +612,23 @@ export function mountScrollHome(root, opts = {}) {
   });
   updateCalc(200);
 
-  // Mini 3D Lucky Wheel Canvas
+  // Mini 3D Lucky Wheel Canvas (pairs seamlessly with /lottery/assets/ui/wheel-outer-daytime.webp)
   const canvas = q('#mini-wheel-canvas');
+  let SLICES = [
+    { label: '$10', full: '$10.00 算力头奖', fill: '#172554', fill2: '#1e3a8a', ink: '#fef08a', weight: 14, jackpot: true },
+    { label: '$0.50', full: '$0.50 API 额度', fill: '#fde68a', fill2: '#fffbeb', ink: '#78350f', weight: 22 },
+    { label: '再来', full: '再来一次（返还次数）', fill: '#a7f3d0', fill2: '#ecfdf5', ink: '#065f46', weight: 14 },
+    { label: '$1', full: '$1.00 API 额度', fill: '#bae6fd', fill2: '#e0f2fe', ink: '#1e3a8a', weight: 20 },
+    { label: '谢谢', full: '谢谢参与（演示）', fill: '#e2e8f0', fill2: '#f8fafc', ink: '#475569', weight: 12 },
+    { label: '$3', full: '$3.00 高额大奖', fill: '#3730a3', fill2: '#6366f1', ink: '#ffffff', weight: 18, jackpot: true },
+  ];
   if (canvas) {
     const ctx = canvas.getContext('2d');
     const W = 456;
     const H = 456;
     const CX = W / 2;
     const CY = H / 2;
-
-    const SLICES = [
-      { label: '$10', full: '$10.00 算力头奖', fill: '#f59e0b', ink: '#1a1103', weight: 6 },
-      { label: '$0.25', full: '$0.25 体验奖', fill: '#1e293b', ink: '#e2e8f0', weight: 28 },
-      { label: '$1', full: '$1.00 进阶奖', fill: '#0284c7', ink: '#f8fafc', weight: 18 },
-      { label: '谢谢', full: '谢谢参与（演示）', fill: '#0f172a', ink: '#94a3b8', weight: 16 },
-      { label: '$5', full: '$5.00 幸运奖', fill: '#6366f1', ink: '#f8fafc', weight: 10 },
-      { label: '$0.5', full: '$0.50 常用奖', fill: '#1e3a5f', ink: '#bae6fd', weight: 22 },
-    ];
+    const R = 224;
 
     let angle = 0;
     let spinning = false;
@@ -642,7 +640,6 @@ export function mountScrollHome(root, opts = {}) {
 
     const drawWheel = (now) => {
       if (disposed) return;
-      const ledTick = now * 0.004;
       if (spinning) {
         const p = Math.min(1, (now - spinStart) / spinDur);
         const ease = 1 - Math.pow(1 - p, 4);
@@ -651,51 +648,29 @@ export function mountScrollHome(root, opts = {}) {
           spinning = false;
           const prize = SLICES[chosenIdx];
           const bar = q('#sx-demo-spin-status');
+          const barWrap = q('#sx-lottery-result-bar');
+          if (barWrap) barWrap.classList.toggle('is-jackpot-hit', Boolean(prize.jackpot));
           if (bar) {
             bar.innerHTML =
               prize.label === '谢谢'
-                ? '演示结果：<strong>谢谢参与</strong> — 正式转盘欢迎实测手气，再来一次！'
-                : `演示抽中 <strong style="color:var(--amber);">${escapeHtml(prize.full)}</strong> — 正式站将自动兑换并秒充到钱包余额！`;
+                ? '演示结果：<strong>谢谢参与</strong> — 差一点就冲到大奖，再转一次试试手气！'
+                : prize.jackpot
+                  ? `🎉 手气爆棚！演示抽中 <strong style="color:var(--amber);">${escapeHtml(prize.full)}</strong> — 正式站直接秒充钱包余额！`
+                  : `✨ 演示抽中 <strong style="color:var(--accent);">${escapeHtml(prize.full)}</strong> — 正式站自动入账、全系模型通用！`;
           }
           showToast(
-            prize.label === '谢谢' ? '试转结果：谢谢参与，再试一次' : `✦ 试转抽中 ${prize.full}（演示）`,
+            prize.label === '谢谢'
+              ? '试转结果：差一点点，再来一发！'
+              : prize.jackpot
+                ? `👑 手气爆棚！试转抽中 ${prize.full}`
+                : `✦ 试转抽中 ${prize.full}（演示）`,
           );
         }
       } else {
-        angle += 0.0025;
+        angle += 0.0024;
       }
 
       ctx.clearRect(0, 0, W, H);
-      const rimGrad = ctx.createLinearGradient(0, 0, W, H);
-      rimGrad.addColorStop(0, '#fde68a');
-      rimGrad.addColorStop(0.5, '#f59e0b');
-      rimGrad.addColorStop(1, '#b45309');
-      ctx.beginPath();
-      ctx.arc(CX, CY, 214, 0, Math.PI * 2);
-      ctx.fillStyle = rimGrad;
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(CX, CY, 192, 0, Math.PI * 2);
-      ctx.fillStyle = '#090e1c';
-      ctx.fill();
-
-      for (let i = 0; i < 18; i += 1) {
-        const a = (i / 18) * Math.PI * 2;
-        const lx = CX + Math.cos(a) * 203;
-        const ly = CY + Math.sin(a) * 203;
-        const lit = (Math.floor(ledTick) + i) % 3 === 0;
-        ctx.beginPath();
-        ctx.arc(lx, ly, lit ? 5.2 : 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = lit ? '#ffffff' : 'rgba(255, 248, 220, 0.45)';
-        if (lit) {
-          ctx.shadowColor = '#fef08a';
-          ctx.shadowBlur = 12;
-        }
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      }
-
       const sliceArc = (Math.PI * 2) / SLICES.length;
       ctx.save();
       ctx.translate(CX, CY);
@@ -703,32 +678,54 @@ export function mountScrollHome(root, opts = {}) {
       SLICES.forEach((s, i) => {
         const a0 = i * sliceArc - Math.PI / 2;
         const a1 = a0 + sliceArc;
+        const grad = ctx.createRadialGradient(0, 0, 26, 0, 0, R);
+        grad.addColorStop(0, s.fill);
+        grad.addColorStop(1, s.fill2 || s.fill);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.arc(0, 0, 186, a0, a1);
+        ctx.arc(0, 0, R, a0, a1);
         ctx.closePath();
-        ctx.fillStyle = s.fill;
+        ctx.fillStyle = grad;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#e2b857';
+        ctx.lineWidth = 3;
         ctx.stroke();
 
         ctx.save();
         ctx.rotate(a0 + sliceArc / 2);
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.font = '800 28px "Maple Mono NF CN", ui-monospace, sans-serif';
+        ctx.font = `800 ${s.jackpot ? 34 : 30}px "Maple Mono NF CN", ui-monospace, sans-serif`;
         ctx.fillStyle = s.ink;
-        ctx.fillText(s.label, 162, 0);
+        if (s.jackpot) {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+          ctx.shadowBlur = 6;
+        }
+        ctx.fillText(s.label, R - 34, 0);
+        ctx.shadowBlur = 0;
         ctx.restore();
       });
+
+      // Golden pegs on dividers
+      for (let i = 0; i < SLICES.length; i += 1) {
+        const a = i * sliceArc - Math.PI / 2;
+        const px = Math.cos(a) * (R - 14);
+        const py = Math.sin(a) * (R - 14);
+        ctx.beginPath();
+        ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#b45309';
+        ctx.stroke();
+      }
       ctx.restore();
 
-      const sheen = ctx.createRadialGradient(CX - 50, CY - 70, 20, CX, CY, 190);
-      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+      const sheen = ctx.createRadialGradient(CX - 55, CY - 75, 18, CX, CY, R);
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
       sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.beginPath();
-      ctx.arc(CX, CY, 186, 0, Math.PI * 2);
+      ctx.arc(CX, CY, R, 0, Math.PI * 2);
       ctx.fillStyle = sheen;
       ctx.fill();
 
@@ -739,6 +736,7 @@ export function mountScrollHome(root, opts = {}) {
     const triggerSpin = () => {
       if (spinning) return;
       spinning = true;
+      q('#sx-lottery-result-bar')?.classList.remove('is-jackpot-hit');
       const totalW = SLICES.reduce((s, x) => s + x.weight, 0);
       let r = Math.random() * totalW;
       chosenIdx = 0;
@@ -757,38 +755,62 @@ export function mountScrollHome(root, opts = {}) {
       targetAngle = angle + Math.PI * 2 * 5 + delta;
       spinStart = performance.now();
       const status = q('#sx-demo-spin-status');
-      if (status) status.textContent = '转盘高速旋转中，正在开奖...';
+      if (status) status.textContent = '转盘高速飞转中，冲刺头奖...';
     };
 
     addListener(q('#sx-demo-spin-btn'), 'click', triggerSpin);
     addListener(q('#sx-demo-spin-btn-2'), 'click', triggerSpin);
   }
 
-  // Hydrate real prize odds from /api/lottery when available
+  // Interactive 2% fixed-cashback invite estimator
+  const updateInviteSim = (friends) => {
+    const count = Math.max(1, Number(friends) || 10);
+    const monthly = count * 200 * 0.02;
+    const yearly = monthly * 12;
+    const mEl = q('#sx-invite-monthly');
+    const yEl = q('#sx-invite-yearly');
+    if (mEl) mEl.textContent = `¥${monthly.toFixed(2)}`;
+    if (yEl) yEl.textContent = `年累计约 ¥${Math.round(yearly).toLocaleString('en-US')}`;
+    qa('#sx-invite-tabs .ib-ftab').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.friends) === count);
+    });
+  };
+  qa('#sx-invite-tabs .ib-ftab').forEach((btn) => {
+    addListener(btn, 'click', () => updateInviteSim(btn.dataset.friends));
+  });
+  updateInviteSim(10);
+
+  // Hydrate real prize pool from /api/lottery (focus on jackpot & prize highlights, not dry EV/odds tables)
   fetch('/api/lottery', { credentials: 'include' })
     .then((r) => (r.ok ? r.json() : null))
     .then((body) => {
       if (disposed || !body?.success || !Array.isArray(body.data?.prizes)) return;
-      const prizes = body.data.prizes.filter((p) => Number(p.quota) > 0 && Number(p.odds) > 0);
-      if (!prizes.length) return;
-      prizes.sort((a, b) => Number(b.quota) - Number(a.quota));
-      const panel = q('#sx-odds-panel');
-      if (panel) {
-        panel.innerHTML = prizes
-          .slice(0, 5)
-          .map((p, idx) => {
-            const val = Number(p.odds);
-            const pct = Number.isInteger(val) ? val : Number(val.toFixed(1));
-            return `<div class="odds-row${idx === 0 ? ' jackpot' : ''}"><span class="odds-prize">${escapeHtml(p.label || `$${p.quota}`)}</span><span class="odds-pct">概率 ${pct}%</span></div>`;
-          })
-          .join('');
-      }
-      const winRate = body.data.prizes
-        .filter((p) => (Number(p.quota) > 0 || p.extra_ticket) && Number(p.odds) > 0)
-        .reduce((sum, p) => sum + Number(p.odds), 0);
-      const badge = q('#sx-win-rate-badge');
-      if (badge && winRate > 0) {
-        badge.textContent = `综合中奖率 ${Math.round(winRate)}%`;
+      const all = body.data.prizes;
+      const quotaPrizes = all
+        .filter((p) => Number(p.quota) > 0)
+        .sort((a, b) => Number(b.quota) - Number(a.quota));
+      if (!quotaPrizes.length) return;
+      const top = quotaPrizes[0];
+      const topLabel = `$${Number(top.quota).toFixed(2)}`;
+      const setT = (id, v) => {
+        const el = q(id);
+        if (el) el.textContent = v;
+      };
+      setT('#sx-calc-jackpot', topLabel);
+      setT('#sx-wheel-top-amount', topLabel);
+      setT('#sx-jb-amount', topLabel);
+
+      const chipsEl = q('#sx-prize-chips');
+      if (chipsEl) {
+        const rest = quotaPrizes.slice(1, 4).map((p, idx) => {
+          const val = Number(p.quota);
+          const lbl = Number.isInteger(val) ? `$${val}.00` : `$${val.toFixed(2)}`;
+          return `<span class="p-chip${idx === 0 ? ' rare' : ''}">${escapeHtml(lbl)} ${idx === 0 ? '大奖' : '额度'}</span>`;
+        });
+        if (all.some((p) => p.extra_ticket)) {
+          rest.push('<span class="p-chip bonus">🍀 再来一次</span>');
+        }
+        if (rest.length) chipsEl.innerHTML = rest.join('');
       }
     })
     .catch(() => {});

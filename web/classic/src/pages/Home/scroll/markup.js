@@ -10,7 +10,7 @@ export const SCROLL_HOME_MARKUP = `
       </button>
       <button type="button" class="pager-dot active" data-sec="0"><span class="pager-tip">01 · 运行历时与网关</span></button>
       <button type="button" class="pager-dot" data-sec="1"><span class="pager-tip">02 · 实时流式演练</span></button>
-      <button type="button" class="pager-dot" data-sec="2"><span class="pager-tip">03 · 计费与幸运转盘</span></button>
+      <button type="button" class="pager-dot" data-sec="2"><span class="pager-tip">03 · 转盘大奖与邀请返现</span></button>
       <button type="button" class="pager-arrow" id="sx-pg-next" title="下一页 (PageDown)">
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6l4 4 4-4"/></svg>
       </button>
@@ -125,9 +125,9 @@ export const SCROLL_HOME_MARKUP = `
                 <div class="kpi-s">Claude / GPT / Gemini</div>
               </div>
               <div class="bento kpi-card">
-                <div class="kpi-k">邀请永久返利</div>
-                <div class="kpi-v mono" style="color:var(--amber);">2% 终身</div>
-                <div class="kpi-s">好友每笔充值</div>
+                <div class="kpi-k">邀请固定返现</div>
+                <div class="kpi-v mono" style="color:var(--amber);">2% 每笔</div>
+                <div class="kpi-s">终身有效 · 不设上限</div>
               </div>
             </div>
           </div>
@@ -303,22 +303,23 @@ export const SCROLL_HOME_MARKUP = `
       </div>
     </section>
 
-    <!-- PAGE 03：1:1 计费 & 交互式幸运大转盘 -->
+    <!-- PAGE 03：1:1 透明直充 · 幸运大转盘冲大奖 · 邀请好友固定返现 -->
     <section id="sx-sec-2" class="sec reveal chapter-sec" data-chapter="2">
       <div class="sx-container">
         <div class="sec-head">
           <div>
-            <div class="eyebrow mono">03 // 1:1 PAY-AS-YOU-GO &amp; LUCKY WHEEL</div>
-            <h2 class="sec-h2">无订阅套路：1:1 按量直充，再送幸运大转盘</h2>
+            <div class="eyebrow mono">03 // PAY-AS-YOU-GO · JACKPOT WHEEL · 2% CASHBACK</div>
+            <h2 class="sec-h2">1:1 透明直充，抽 $10 算力头奖，邀好友每笔固返 2%</h2>
           </div>
         </div>
 
         <div class="calc-grid">
+          <!-- 左卡：1:1 按量直充 + 阶梯送抽奖次数 -->
           <div class="bento calc-main">
             <div>
               <div class="calc-top">
                 <div>
-                  <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;">拖动滑块模拟单笔充值金额（人民币）</div>
+                  <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;">拖动滑块查看单笔直充赠送的抽奖次数</div>
                   <div style="display:flex; align-items:center; gap:12px;">
                     <span id="sx-calc-rmb" class="calc-amount mono">¥200</span>
                     <span class="calc-tag">1:1 实付即得 · 永不过期</span>
@@ -340,32 +341,22 @@ export const SCROLL_HOME_MARKUP = `
                 <button type="button" class="tier-step" data-amt="1000"><span class="ts-amt">¥1000</span><span class="ts-cnt">+20 次</span></button>
               </div>
 
-              <div class="calc-trio" style="margin-top:16px;">
+              <div class="calc-trio" style="margin-top:18px;">
                 <div class="trio-box">
                   <div class="trio-k">1:1 钱包入账</div>
                   <div id="sx-calc-credit" class="trio-v mono" style="color:var(--ink);">¥200.00</div>
                   <div class="trio-s">按量透明扣除 · 永不清零</div>
                 </div>
                 <div class="trio-box amber">
-                  <div class="trio-k" style="color:var(--amber);">立赠转盘次数</div>
+                  <div class="trio-k" style="color:var(--amber);">立赠抽奖次数</div>
                   <div id="sx-calc-tickets" class="trio-v mono" style="color:var(--amber);">+5 次</div>
                   <div class="trio-s">24h 内累计可阶梯补差</div>
                 </div>
-                <div class="trio-box">
-                  <div class="trio-k">转盘期望回血</div>
-                  <div id="sx-calc-ev" class="trio-v mono" style="color:var(--ok);">+$2.65</div>
-                  <div class="trio-s">中奖实时直充钱包余额</div>
+                <div class="trio-box jackpot">
+                  <div class="trio-k" style="color:var(--amber);">单次冲刺头奖</div>
+                  <div id="sx-calc-jackpot" class="trio-v mono" style="color:var(--amber);">$10.00</div>
+                  <div class="trio-s">抽中自动秒充钱包余额</div>
                 </div>
-              </div>
-
-              <div class="invite-strip" style="margin-top:14px;">
-                <div>
-                  <div style="font-size:13px; font-weight:800; color:var(--ink);">好友每笔充值永久返 2% · 每日签到领宝箱</div>
-                  <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">支持自定义多组专属邀请码、零门槛转余额；每周一签到双倍奖励。</div>
-                </div>
-                <a href="/console/invite" data-nav="/console/invite" class="mono" style="font-size:12px; font-weight:800; color:var(--accent); text-decoration:none; white-space:nowrap;">
-                  创建邀请码 →
-                </a>
               </div>
             </div>
 
@@ -378,64 +369,124 @@ export const SCROLL_HOME_MARKUP = `
             </div>
           </div>
 
+          <!-- 右卡：3D 幸运大转盘 · 聚焦冲大奖氛围 -->
           <div class="bento lottery-showcase">
             <div class="ls-head">
               <div>
-                <span class="pill-badge amber">AI 算力幸运大转盘</span>
-                <h3 style="font-size:21px; font-weight:900; margin:10px 0 4px; color:var(--ink);">真实库存秒入账 · 最高 $10.00 头奖</h3>
-                <div style="font-size:12.5px; color:var(--muted);">概率全站公开透明，单档缺货自动暂停绝不空抽。</div>
+                <span class="pill-badge amber">✦ 幸运大转盘 · 真实库存秒到账</span>
+                <h3 style="font-size:22px; font-weight:900; margin:10px 0 4px; color:var(--ink);">一发入魂 · 冲刺 <span id="sx-wheel-top-amount" style="color:var(--amber);">$10.00</span> 算力头奖</h3>
+                <div style="font-size:12.5px; color:var(--muted);">充完即抽、全系模型通用，中奖额度直充账户余额。</div>
               </div>
               <span class="pill-badge ok mono" id="sx-wheel-ticket-badge">本单可抽 +5 次</span>
             </div>
 
             <div class="mini-wheel-stage">
               <div class="wheel-shell">
-                <svg class="wheel-pointer" width="24" height="28" viewBox="0 0 24 28" aria-hidden="true">
-                  <path d="M12 27L2.5 8.5C1.5 5 4.2 1.5 8 1.5h8c3.8 0 6.5 3.5 5.5 7L12 27z" fill="#f59e0b" stroke="#fffbeb" stroke-width="2"/>
-                  <circle cx="12" cy="8.5" r="3.2" fill="#fffbeb"/>
+                <div class="wheel-aura-ring" aria-hidden="true"></div>
+                <div class="wheel-disc-mask">
+                  <canvas id="mini-wheel-canvas" width="456" height="456"></canvas>
+                </div>
+                <img class="wheel-bezel-3d" src="/lottery/assets/ui/wheel-outer-daytime.webp?v=w71" alt="" draggable="false" aria-hidden="true" />
+                <svg class="wheel-pointer" width="26" height="34" viewBox="0 0 46 62" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="sxPtrGold" x1="23" y1="3" x2="23" y2="58" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#fffbeb" />
+                      <stop offset="45%" stop-color="#f5c96b" />
+                      <stop offset="100%" stop-color="#b45309" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="23" cy="15" r="12" fill="#ffffff" stroke="#d9a038" stroke-width="2" />
+                  <path d="M13 15C13 9.5 17.5 5 23 5C28.5 5 33 9.5 33 15L25.4 53.5C24.9 56.2 21.1 56.2 20.6 53.5L13 15Z" fill="url(#sxPtrGold)" stroke="#ffffff" stroke-width="1.4" />
+                  <circle cx="23" cy="15" r="4.5" fill="#1d4ed8" />
                 </svg>
-                <canvas id="mini-wheel-canvas" width="456" height="456"></canvas>
-                <button type="button" class="wheel-center-btn mono" id="sx-demo-spin-btn" title="点击试转体验">试转<br />体验</button>
+                <button type="button" class="wheel-center-btn mono" id="sx-demo-spin-btn" title="点击试试手气">试试<br />手气</button>
               </div>
 
-              <div class="odds-panel mono" id="sx-odds-panel">
-                <div class="odds-row jackpot">
-                  <span class="odds-prize">$10.00 算力头奖</span>
-                  <span class="odds-pct">概率 1%</span>
+              <div class="prize-wall" id="sx-prize-wall">
+                <div class="jackpot-banner">
+                  <div class="jb-top">
+                    <span class="jb-crown">👑 GRAND JACKPOT</span>
+                    <span class="jb-instant">秒充余额</span>
+                  </div>
+                  <div class="jb-amount mono" id="sx-jb-amount">$10.00</div>
+                  <div class="jb-sub">全模型通用算力头奖 · 真实库存不空抽</div>
                 </div>
-                <div class="odds-row">
-                  <span class="odds-prize">$5.00 幸运奖</span>
-                  <span class="odds-pct">概率 3%</span>
+
+                <div class="prize-chips mono" id="sx-prize-chips">
+                  <span class="p-chip rare">$3.00 大奖</span>
+                  <span class="p-chip">$1.00 额度</span>
+                  <span class="p-chip">$0.50 额度</span>
+                  <span class="p-chip bonus">🍀 再来一次</span>
                 </div>
-                <div class="odds-row">
-                  <span class="odds-prize">$1.00 进阶奖</span>
-                  <span class="odds-pct">概率 10%</span>
-                </div>
-                <div class="odds-row">
-                  <span class="odds-prize">$0.50 常用奖</span>
-                  <span class="odds-pct">概率 22%</span>
-                </div>
-                <div class="odds-row">
-                  <span class="odds-prize">$0.25 体验奖</span>
-                  <span class="odds-pct">概率 27%</span>
+
+                <div class="prize-perks">
+                  <span>✓ 抽中自动入账</span>
+                  <span>✓ 单档缺货自动停抽</span>
                 </div>
               </div>
             </div>
 
-            <div class="lottery-result-bar">
-              <span id="sx-demo-spin-status">点击转盘中心「试转体验」，感受抽中自动入账流程（演示不扣次数）。</span>
-              <span id="sx-win-rate-badge" class="mono" style="color:var(--ok); font-weight:800; white-space:nowrap;">综合中奖率 63%</span>
+            <div class="lottery-result-bar" id="sx-lottery-result-bar">
+              <span id="sx-demo-spin-status">点击转盘中心「试试手气」，抢先体验抽大奖的快感（演示不扣次数）。</span>
             </div>
 
             <div class="ls-actions">
               <button type="button" id="sx-demo-spin-btn-2" class="amber-btn" style="height:40px; padding:0 18px; font-size:13px;">
-                <span>试转一次</span>
+                <span>试试手气</span>
               </button>
               <a href="/lottery/wheel.html" class="mag-btn sm" style="height:40px; padding:0 20px; flex:1;">
-                <span>前往完整 3D 幸运大转盘</span>
+                <span>前往幸运大转盘冲大奖</span>
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9M8.5 4.5 12.5 8 8.5 11.5"/></svg>
               </a>
             </div>
+          </div>
+        </div>
+
+        <!-- 底部独立高光通栏：邀请好友固定返现 2% -->
+        <div class="bento invite-banner">
+          <div class="ib-left">
+            <div class="ib-badges">
+              <span class="pill-badge amber mono">INVITE &amp; EARN · 固定返现</span>
+              <span class="pill-badge ok">终身有效 · 不设上限</span>
+            </div>
+            <h3 class="ib-title">邀请好友每笔充值，固定返现 <span class="ib-pct mono">2%</span></h3>
+            <p class="ib-desc">
+              不限首充、不是一次性红包——好友通过你的专属邀请码注册后，<strong>此后每一笔成功充值</strong>都按固定 2% 自动结算返利，零门槛一键转入账户余额（同 IP 注册不计返利）。
+            </p>
+            <div class="ib-tags">
+              <span>✦ 支持创建多组专属邀请码</span>
+              <span>✦ 返利明细实时可查</span>
+              <span>✦ 每日签到另送宝箱 · 周一双倍</span>
+            </div>
+          </div>
+
+          <div class="ib-right">
+            <div class="ib-sim-head">
+              <span class="ib-sim-label">按好友人均月充 ¥200 估算</span>
+              <div class="ib-friend-tabs mono" id="sx-invite-tabs">
+                <button type="button" class="ib-ftab" data-friends="3">3 位好友</button>
+                <button type="button" class="ib-ftab active" data-friends="10">10 位好友</button>
+                <button type="button" class="ib-ftab" data-friends="30">30 位好友</button>
+              </div>
+            </div>
+
+            <div class="ib-sim-metrics mono">
+              <div class="ib-metric">
+                <div class="ib-mk">返现比例</div>
+                <div class="ib-mv" style="color:var(--amber);">固定 2%</div>
+                <div class="ib-ms">好友每笔充值</div>
+              </div>
+              <div class="ib-metric is-highlight">
+                <div class="ib-mk">预计月固返</div>
+                <div class="ib-mv" id="sx-invite-monthly">¥40.00</div>
+                <div class="ib-ms" id="sx-invite-yearly">年累计约 ¥480</div>
+              </div>
+            </div>
+
+            <a href="/console/invite" data-nav="/console/invite" class="mag-btn sm ib-cta">
+              <span>生成我的专属邀请码</span>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9M8.5 4.5 12.5 8 8.5 11.5"/></svg>
+            </a>
           </div>
         </div>
       </div>

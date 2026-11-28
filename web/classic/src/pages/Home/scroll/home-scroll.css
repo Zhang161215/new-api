@@ -1453,6 +1453,12 @@ html.sx-home-page {
   border-color: var(--amber-border);
 }
 
+.sx-home .trio-box.jackpot {
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.16), rgba(234, 88, 12, 0.08));
+  border-color: rgba(245, 158, 11, 0.45);
+  box-shadow: 0 10px 24px -14px rgba(245, 158, 11, 0.55);
+}
+
 .sx-home .trio-k {
   font-size: 11px;
   font-weight: 700;
@@ -1554,23 +1560,68 @@ html.sx-home-page {
 
 .sx-home .wheel-shell {
   position: relative;
-  width: 228px;
-  height: 228px;
+  width: 248px;
+  height: 248px;
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 18px 34px rgba(15, 23, 42, 0.32));
+}
+
+.sx-home .wheel-aura-ring {
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.28) 0%, rgba(56, 189, 248, 0.14) 55%, transparent 74%);
+  filter: blur(14px);
+  pointer-events: none;
+  z-index: 0;
+  animation: sxWheelAura 3s ease-in-out infinite alternate;
+}
+
+@keyframes sxWheelAura {
+  from { transform: scale(0.95); opacity: 0.72; }
+  to { transform: scale(1.06); opacity: 1; }
+}
+
+.sx-home .wheel-disc-mask {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 63.8%;
+  height: 63.8%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  z-index: 2;
+  background: #ffffff;
+  box-shadow: inset 0 0 12px rgba(15, 23, 42, 0.2);
+}
+
+.sx-home .wheel-bezel-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
 }
 
 .sx-home .wheel-pointer {
   position: absolute;
-  top: -6px;
+  top: 11.5%;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 8;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  z-index: 9;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.45));
 }
 
 .sx-home #mini-wheel-canvas {
-  width: 228px;
-  height: 228px;
+  width: 100%;
+  height: 100%;
   display: block;
 }
 
@@ -1579,66 +1630,129 @@ html.sx-home-page {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 64px;
-  height: 64px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   border: 3px solid #fef3c7;
-  background: linear-gradient(145deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
-  color: #1f1303;
+  background:
+    radial-gradient(ellipse 70% 42% at 50% 15%, rgba(255, 255, 255, 0.55), transparent 64%),
+    radial-gradient(circle at 40% 28%, #3b82f6 0%, #1d4ed8 58%, #172554 100%);
+  color: #ffffff;
   font-weight: 900;
   font-size: 12px;
   line-height: 1.15;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.55), inset 0 2px 3px rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 0 0 3px rgba(245, 158, 11, 0.85),
+    0 10px 22px rgba(29, 78, 216, 0.5),
+    inset 0 2px 4px rgba(255, 255, 255, 0.55);
   transition: transform 0.14s ease, filter 0.18s;
-  z-index: 7;
+  z-index: 8;
 }
 
 .sx-home .wheel-center-btn:hover {
   transform: translate(-50%, -50%) scale(1.06);
-  filter: brightness(1.06);
+  filter: brightness(1.08);
 }
 
 .sx-home .wheel-center-btn:active {
-  transform: translate(-50%, -50%) scale(0.96);
+  transform: translate(-50%, -50%) scale(0.95);
 }
 
-.sx-home .odds-panel {
+.sx-home .prize-wall {
   flex: 1;
-  min-width: 190px;
+  min-width: 196px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
 }
 
-.sx-home .odds-row {
+.sx-home .jackpot-banner {
+  padding: 13px 14px;
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.08));
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  box-shadow: 0 12px 26px -14px rgba(245, 158, 11, 0.6);
+}
+
+.sx-home .jb-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 11px;
-  border-radius: 10px;
-  background: var(--bg-solid);
-  border: 1px solid var(--line);
-  font-size: 12px;
+  gap: 8px;
 }
 
-.sx-home .odds-row.jackpot {
-  border-color: var(--amber-border);
-  background: var(--amber-soft);
-}
-
-.sx-home .odds-prize {
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.sx-home .odds-row.jackpot .odds-prize {
+.sx-home .jb-crown {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
   color: var(--amber);
 }
 
-.sx-home .odds-pct {
+.sx-home .jb-instant {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  border: 1px solid var(--ok-border);
+}
+
+.sx-home .jb-amount {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.1;
+  margin-top: 5px;
+  color: var(--amber);
+  letter-spacing: -0.02em;
+}
+
+.sx-home .jb-sub {
+  margin-top: 3px;
   font-size: 11px;
-  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.sx-home .prize-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sx-home .p-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: var(--bg-solid);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.sx-home .p-chip.rare {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(99, 102, 241, 0.38);
+  color: #818cf8;
+}
+
+.sx-home[data-theme="light"] .p-chip.rare {
+  color: #4f46e5;
+}
+
+.sx-home .p-chip.bonus {
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+  color: var(--ok);
+}
+
+.sx-home .prize-perks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -1653,6 +1767,174 @@ html.sx-home-page {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.sx-home .lottery-result-bar.is-jackpot-hit {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: var(--amber-soft);
+}
+
+/* 底部独立高光通栏：邀请好友固定返现 2% */
+.sx-home .invite-banner {
+  margin-top: 22px;
+  padding: 24px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: center;
+  border-color: var(--accent-border);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.12), transparent 48%),
+    radial-gradient(circle at 90% 82%, rgba(245, 158, 11, 0.12), transparent 52%),
+    var(--bg-elev);
+}
+
+.sx-home .ib-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sx-home .ib-title {
+  margin: 12px 0 8px;
+  font-size: clamp(20px, 2.4vw, 26px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.22;
+}
+
+.sx-home .ib-pct {
+  color: var(--amber);
+  font-size: 1.18em;
+}
+
+.sx-home .ib-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.68;
+  color: var(--muted);
+}
+
+.sx-home .ib-desc strong {
+  color: var(--ink);
+}
+
+.sx-home .ib-tags {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sx-home .ib-tags span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+
+.sx-home .ib-right {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sx-home .ib-sim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sx-home .ib-sim-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.sx-home .ib-friend-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-solid);
+  border: 1px solid var(--line);
+}
+
+.sx-home .ib-ftab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.sx-home .ib-ftab:hover {
+  color: var(--ink);
+}
+
+.sx-home .ib-ftab.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sx-home .ib-sim-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sx-home .ib-metric {
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: var(--bg-solid);
+  border: 1px solid var(--line);
+}
+
+.sx-home .ib-metric.is-highlight {
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+}
+
+.sx-home .ib-mk {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.sx-home .ib-mv {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--ok);
+  letter-spacing: -0.02em;
+}
+
+.sx-home .ib-ms {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.sx-home .ib-cta {
+  width: 100%;
+  height: 40px;
+  justify-content: center;
 }
 
 .sx-home .ls-actions {
@@ -1724,7 +2006,8 @@ html.sx-home-page {
 @media (max-width: 1120px) {
   .sx-home .pager-rail { display: none; }
   .sx-home .hero-grid,
-  .sx-home .calc-grid { grid-template-columns: 1fr; }
+  .sx-home .calc-grid,
+  .sx-home .invite-banner { grid-template-columns: 1fr; }
   .sx-home .pg-split { grid-template-columns: 1fr; }
   .sx-home .pg-pane-right { border-left: 0; border-top: 1px solid var(--line); }
   .sx-home .pg-guarantees { grid-template-columns: repeat(2, minmax(0, 1fr)); }
