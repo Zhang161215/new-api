@@ -12,17 +12,10 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconCalendar, IconRefresh } from '@douyinfe/semi-icons';
 import { VChart } from '@visactor/react-vchart';
-import {
-  Copy,
-  Flame,
-  Search,
-  TrendingDown,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { Copy, Flame, Search, TrendingDown, Users, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, convertUSDToCurrency, showSuccess } from '../../helpers';
-import { DATE_RANGE_PRESETS } from '../../constants/console.constants';
+import dayjs from 'dayjs';
 import { PAYMENT_METHOD_MAP } from '../../constants/payment.constants';
 import CostCard, { CostLedgerPanel } from './CostCard';
 import OfflineTopupModal from './OfflineTopupModal';
@@ -30,6 +23,42 @@ import { listOpsCosts } from './costApi';
 import './ops.css';
 
 const { Text } = Typography;
+
+// 不直接用上游 DATE_RANGE_PRESETS：它的「本周」按 dayjs 默认从周日起算，「本周 / 本月」又结束在周末 / 月末，
+// 周日打开会得到「今天 + 六天未来」，趋势图拖一串 0、底部写「数据截至」未来日期。
+// 运营总览按国内习惯周一起算，所有预设都截止到今天。
+const endOfToday = () => dayjs().endOf('day').toDate();
+const DATE_RANGE_PRESETS = [
+  {
+    text: '今天',
+    start: () => dayjs().startOf('day').toDate(),
+    end: endOfToday,
+  },
+  {
+    text: '近 7 天',
+    start: () => dayjs().subtract(6, 'day').startOf('day').toDate(),
+    end: endOfToday,
+  },
+  {
+    text: '本周',
+    start: () =>
+      dayjs()
+        .subtract((dayjs().day() + 6) % 7, 'day')
+        .startOf('day')
+        .toDate(),
+    end: endOfToday,
+  },
+  {
+    text: '近 30 天',
+    start: () => dayjs().subtract(29, 'day').startOf('day').toDate(),
+    end: endOfToday,
+  },
+  {
+    text: '本月',
+    start: () => dayjs().startOf('month').toDate(),
+    end: endOfToday,
+  },
+];
 
 const QUICK_RANGES = [
   { key: 'today', label: '今日', text: '今天' },
@@ -52,7 +81,7 @@ const MEDAL = ['🥇', '🥈', '🥉'];
 const CHART_OPTION = { fallbacks: true };
 const OPTIONAL_REQ = { skipErrorHandler: true };
 const CACHE_TTL = 3 * 60 * 1000;
-const CACHE_PREFIX = 'ops-console:v7:';
+const CACHE_PREFIX = 'ops-console:v8:';
 const CHANNEL_COLORS = ['#286aff', '#0cb58a', '#ff9648', '#9166ee', '#12bde6'];
 
 const memCache = new Map();
@@ -222,10 +251,14 @@ const formatRangeTrigger = (range) => {
 
 const datePresetLabel = (range) => {
   if (!range?.[0] || !range?.[1]) return '自定义';
-  const hit = DATE_RANGE_PRESETS.find(
-    (preset) =>
-      sameDay(range[0], preset.start()) && sameDay(range[1], preset.end()),
-  );
+  const matches = (preset) =>
+    sameDay(range[0], preset.start()) && sameDay(range[1], preset.end());
+  // 周日「本周」和「近 7 天」、月末「本月」和「近 30 天」可能是同一段日期，优先认快捷按钮那三个
+  const quickTexts = QUICK_RANGES.map((item) => item.text);
+  const hit =
+    DATE_RANGE_PRESETS.find(
+      (preset) => quickTexts.includes(preset.text) && matches(preset),
+    ) || DATE_RANGE_PRESETS.find(matches);
   return hit?.text || '自定义';
 };
 
@@ -261,15 +294,6 @@ const previousBoundsFromRange = (range) => {
     end: start - 1,
     text: '较上期',
   };
-};
-
-const uniqueUserCount = (rows) => {
-  const set = new Set();
-  (rows || []).forEach((item) => {
-    if (item.user_id) set.add(`id:${item.user_id}`);
-    else if (item.username) set.add(`n:${item.username}`);
-  });
-  return set.size;
 };
 
 const MetricDelta = ({ value, oldValue, label, invertColor = false }) => {
@@ -319,7 +343,9 @@ const paidAt = (record) =>
 const channelLabel = (method, isSub = false) => {
   const key = String(method || '').trim();
   if (!key) return isSub ? '订阅' : '其他';
-  return PAYMENT_METHOD_MAP[key] || PAYMENT_METHOD_MAP[key.toLowerCase()] || key;
+  return (
+    PAYMENT_METHOD_MAP[key] || PAYMENT_METHOD_MAP[key.toLowerCase()] || key
+  );
 };
 
 const loadTopupItems = async (minStart, bypass = false) => {
@@ -433,7 +459,9 @@ const buildRevenue = (items, start, end, days) => {
     channels.set(name, cur);
   });
 
-  orders.sort((a, b) => Number(b.create_time || 0) - Number(a.create_time || 0));
+  orders.sort(
+    (a, b) => Number(b.create_time || 0) - Number(a.create_time || 0),
+  );
 
   return {
     topup_amount: topupAmount,
@@ -520,8 +548,7 @@ const lineSpec = (values, dayCount) => {
       style: {
         size: dayCount <= 7 ? 5 : 3.5,
         fill: '#fff',
-        stroke: (datum) =>
-          datum?.type === '到账金额' ? '#0cb58a' : '#286aff',
+        stroke: (datum) => (datum?.type === '到账金额' ? '#0cb58a' : '#286aff'),
         lineWidth: 1.6,
       },
     },
@@ -692,7 +719,7 @@ const DailyRanking = () => {
           dataRes,
           topupItems,
           prevStatRes,
-          prevDataRes,
+          prevRankRes,
         ] = await Promise.all([
           skipOverview
             ? Promise.resolve(null)
@@ -713,8 +740,10 @@ const DailyRanking = () => {
             `/api/log/stat?type=2&start_timestamp=${prevBounds.start}&end_timestamp=${prevBounds.end}`,
             bypass,
           ),
+          // 上期活跃人数：管理员的 /api/data 按模型分组、不带用户字段，数不出人数；
+          // 排行接口的 total_users 就是区间内有消费的去重用户数，和 station-overview 同一口径。
           cachedGet(
-            `/api/data/?start_timestamp=${prevBounds.start}&end_timestamp=${prevBounds.end}&default_time=day`,
+            `/api/analytics/daily-ranking?sort=quota&limit=1&start_timestamp=${prevBounds.start}&end_timestamp=${prevBounds.end}`,
             bypass,
           ),
         ]);
@@ -798,9 +827,6 @@ const DailyRanking = () => {
           );
         }
 
-        const periodUsers = uniqueUserCount(dataItems);
-        if (periodUsers) next.consume.users = periodUsers;
-
         const prevDays = listDays(prevBounds.start, prevBounds.end);
         const prevRevenue = buildRevenue(
           topupItems,
@@ -808,17 +834,19 @@ const DailyRanking = () => {
           prevBounds.end,
           prevDays,
         );
-        const prevStat = prevStatRes?.data?.success ? prevStatRes.data.data : null;
-        const prevDataItems = prevDataRes?.data?.success
-          ? prevDataRes.data.data || []
-          : [];
+        const prevStat = prevStatRes?.data?.success
+          ? prevStatRes.data.data
+          : null;
+        const prevUsers = prevRankRes?.data?.success
+          ? Number(prevRankRes.data.data?.total_users || 0)
+          : 0;
         const previousSummary = {
           consumeQuota: Number(prevStat?.quota || 0),
           income:
             Number(prevRevenue.topup_amount || 0) +
             Number(prevRevenue.subscription_amount || 0),
           paid: Number(prevRevenue.paid || 0),
-          users: uniqueUserCount(prevDataItems) || 0,
+          users: prevUsers,
           text: prevBounds.text,
         };
 
@@ -893,7 +921,8 @@ const DailyRanking = () => {
   const revenue = overview?.revenue || {};
   const users = Number(consume.users || totalUsers || 0);
   const income =
-    Number(revenue.topup_amount || 0) + Number(revenue.subscription_amount || 0);
+    Number(revenue.topup_amount || 0) +
+    Number(revenue.subscription_amount || 0);
   const paidCount = Number(revenue.paid || 0);
   const { start, end } = boundsFromDates(dateRange);
   const rangeLabel = datePresetLabel(dateRange);
@@ -936,8 +965,9 @@ const DailyRanking = () => {
     const copy = rows.filter((item) => {
       if (!kw) return true;
       return (
-        String(item.username || '').toLowerCase().includes(kw) ||
-        String(item.user_id || '').includes(kw)
+        String(item.username || '')
+          .toLowerCase()
+          .includes(kw) || String(item.user_id || '').includes(kw)
       );
     });
     copy.sort((a, b) => {
@@ -978,7 +1008,10 @@ const DailyRanking = () => {
       Number(consume.quota || 0) > 0 &&
       trendDays.length
     ) {
-      consumeMap.set(trendDays[trendDays.length - 1].date, Number(consume.quota));
+      consumeMap.set(
+        trendDays[trendDays.length - 1].date,
+        Number(consume.quota),
+      );
     }
     const values = [];
     trendDays.forEach((day) => {
@@ -1011,11 +1044,15 @@ const DailyRanking = () => {
   const hasConsumeTrend =
     Number(consume.quota || 0) > 0 ||
     income > 0 ||
-    (overview?.consume_daily || []).some((item) => Number(item.quota || 0) > 0) ||
+    (overview?.consume_daily || []).some(
+      (item) => Number(item.quota || 0) > 0,
+    ) ||
     (revenue.daily || []).some(
       (item) => Number(item.topup || 0) + Number(item.subscription || 0) > 0,
     );
-  const hasOrders = (revenue.daily || []).some((item) => Number(item.orders || 0) > 0);
+  const hasOrders = (revenue.daily || []).some(
+    (item) => Number(item.orders || 0) > 0,
+  );
   const avgTopup = Number(revenue.topup_count || 0)
     ? Number(revenue.topup_amount || 0) / Number(revenue.topup_count || 0)
     : 0;
@@ -1241,7 +1278,9 @@ const DailyRanking = () => {
       </div>
 
       <div className='page-body'>
-        {isBusy ? <div className='ops-top-progress' aria-hidden='true' /> : null}
+        {isBusy ? (
+          <div className='ops-top-progress' aria-hidden='true' />
+        ) : null}
 
         {mainTab === 'costs' ? (
           <CostLedgerPanel
@@ -1264,7 +1303,9 @@ const DailyRanking = () => {
                   </span>
                 </h2>
                 <p className='panel-sub'>
-                  {t('统计所选区间内各用户消耗金额、请求数与 Token（订阅 / 余额直出）')}
+                  {t(
+                    '统计所选区间内各用户消耗金额、请求数与 Token（订阅 / 余额直出）',
+                  )}
                 </p>
               </div>
               <Space wrap>
@@ -1324,7 +1365,9 @@ const DailyRanking = () => {
                   meta: [
                     `${t('充值')} ${formatMoney(revenue.topup_amount)}`,
                     `${t('订阅')} ${formatMoney(revenue.subscription_amount)}`,
-                    avgTopup > 0 ? `${t('均单')} ${formatMoney(avgTopup)}` : null,
+                    avgTopup > 0
+                      ? `${t('均单')} ${formatMoney(avgTopup)}`
+                      : null,
                   ].filter(Boolean),
                 },
                 {
@@ -1415,7 +1458,9 @@ const DailyRanking = () => {
                 <div className='panel-head'>
                   <div>
                     <h2 className='panel-title'>
-                      {chartMode === 'trend' ? t('收支与消耗趋势') : t('付费订单趋势')}
+                      {chartMode === 'trend'
+                        ? t('收支与消耗趋势')
+                        : t('付费订单趋势')}
                     </h2>
                     <p className='panel-sub'>
                       {chartMode === 'trend'
@@ -1433,14 +1478,20 @@ const DailyRanking = () => {
                           {t('消耗')}
                         </span>
                         <span>
-                          <i className='line-dot' style={{ background: '#0cb58a' }} />
+                          <i
+                            className='line-dot'
+                            style={{ background: '#0cb58a' }}
+                          />
                           {t('到账')}
                         </span>
                       </div>
                     ) : (
                       <div className='legend'>
                         <span>
-                          <i className='line-dot' style={{ background: '#9b79ef' }} />
+                          <i
+                            className='line-dot'
+                            style={{ background: '#9b79ef' }}
+                          />
                           {t('付费订单')}
                         </span>
                       </div>
@@ -1473,7 +1524,9 @@ const DailyRanking = () => {
                           option={CHART_OPTION}
                         />
                       ) : (
-                        <div className='empty-state'>{t('该时段暂无消耗趋势')}</div>
+                        <div className='empty-state'>
+                          {t('该时段暂无消耗趋势')}
+                        </div>
                       )
                     ) : hasOrders ? (
                       <VChart
@@ -1482,7 +1535,9 @@ const DailyRanking = () => {
                         option={CHART_OPTION}
                       />
                     ) : (
-                      <div className='empty-state'>{t('该时段暂无付费订单')}</div>
+                      <div className='empty-state'>
+                        {t('该时段暂无付费订单')}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1555,14 +1610,20 @@ const DailyRanking = () => {
                                 </button>
                               </td>
                               <td>{item.type}</td>
-                              <td className='muted-cell'>{item.channel || '—'}</td>
+                              <td className='muted-cell'>
+                                {item.channel || '—'}
+                              </td>
                               <td className='amount-cell num'>
                                 {formatMoney(item.money)}
                               </td>
                               <td style={{ textAlign: 'center' }}>
-                                <span className={`status ${st.cls}`}>{st.text}</span>
+                                <span className={`status ${st.cls}`}>
+                                  {st.text}
+                                </span>
                               </td>
-                              <td className='num'>{formatClock(item.create_time)}</td>
+                              <td className='num'>
+                                {formatClock(item.create_time)}
+                              </td>
                             </tr>
                           );
                         })}
@@ -1594,7 +1655,9 @@ const DailyRanking = () => {
                       </button>
                       <button
                         type='button'
-                        className={rightBottomTab === 'channels' ? 'active' : ''}
+                        className={
+                          rightBottomTab === 'channels' ? 'active' : ''
+                        }
                         onClick={() => setRightBottomTab('channels')}
                       >
                         {t('渠道')}
@@ -1624,15 +1687,22 @@ const DailyRanking = () => {
                             ? Math.max(4, (totalQ / topUserMaxQuota) * 100)
                             : 0;
                           return (
-                            <div className='top-user-row' key={u.user_id || idx}>
+                            <div
+                              className='top-user-row'
+                              key={u.user_id || idx}
+                            >
                               <span className={`rank rank-${idx + 1}`}>
                                 {idx + 1}
                               </span>
                               <div className='top-user-info'>
                                 <div className='top-user-line'>
-                                  <strong title={u.username}>{u.username}</strong>
+                                  <strong title={u.username}>
+                                    {u.username}
+                                  </strong>
                                   <span className='muted-cell num'>
-                                    {Number(u.request_count || 0).toLocaleString()}{' '}
+                                    {Number(
+                                      u.request_count || 0,
+                                    ).toLocaleString()}{' '}
                                     {t('次')}
                                   </span>
                                   <strong className='top-user-money num'>
@@ -1648,13 +1718,18 @@ const DailyRanking = () => {
                         })}
                       </div>
                     ) : (
-                      <div className='empty-state'>{t('当前区间暂无用户消耗')}</div>
+                      <div className='empty-state'>
+                        {t('当前区间暂无用户消耗')}
+                      </div>
                     )
                   ) : (revenue.channels || []).length ? (
                     <div className='top-user-list'>
                       {(revenue.channels || []).map((ch) => {
                         const pct = channelTotal
-                          ? Math.max(4, (Number(ch.value || 0) / channelTotal) * 100)
+                          ? Math.max(
+                              4,
+                              (Number(ch.value || 0) / channelTotal) * 100,
+                            )
                           : 0;
                         return (
                           <div className='top-user-row' key={ch.name}>
@@ -1687,7 +1762,9 @@ const DailyRanking = () => {
                       })}
                     </div>
                   ) : (
-                    <div className='empty-state'>{t('当前区间暂无到账渠道数据')}</div>
+                    <div className='empty-state'>
+                      {t('当前区间暂无到账渠道数据')}
+                    </div>
                   )}
                 </div>
               </article>

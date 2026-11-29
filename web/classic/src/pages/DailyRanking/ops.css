@@ -35,10 +35,14 @@
    起点必须和下面 max-width: 1280px 的单列断点衔接：1200~1280 时网格已变单列，
    再硬塞进 100vh 会让趋势图、成本环和列表互相叠在一起。 */
 @media (min-width: 1281px) and (min-height: 700px) {
-  .ops-console.is-overview-fit {
+  /* 三个 Tab 用同一套外边距，切换 Tab 时标题位置不跳 */
+  .ops-console {
     margin-top: 48px !important;
     padding-left: 4px !important;
     padding-right: 4px !important;
+  }
+
+  .ops-console.is-overview-fit {
     padding-bottom: 0 !important;
     height: calc(100vh - 96px);
     display: flex;
@@ -86,6 +90,23 @@
   .ops-console.is-overview-fit .ops-table-scroll {
     flex: 1 1 0;
     max-height: none;
+  }
+
+  /* 满铺时成本卡高度跟着屏幕走，矮屏上固定 152px 的环会压到底部统计行：
+     环的边长取「152px / 可用高度」较小的那个，图例超出时自己滚动 */
+  .ops-console.is-overview-fit .cost-card .ratio-content {
+    container-type: size;
+  }
+
+  .ops-console.is-overview-fit .cost-card .donut {
+    width: min(152px, calc(100cqh - 8px));
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .ops-console.is-overview-fit .cost-card .ratio-legend {
+    max-height: 100cqh;
+    overflow-y: auto;
   }
 
   .ops-console.is-overview-fit .main-footer {
