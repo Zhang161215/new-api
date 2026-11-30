@@ -555,9 +555,15 @@
 }
 
 /* ================= 图表与成本双栏 ================= */
+/* 中间一排（趋势 / 成本）和底下一排（订单 / 大户）必须用同一套列宽，左右分界线才能上下对齐。
+   用 minmax(0, …)：裸 fr 的最小值是内容宽度，订单表这种宽内容会把列撑开，比例再一样也对不齐。 */
+.ops-console {
+  --ops-two-col: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
 .ops-console .overview-main-grid {
   display: grid;
-  grid-template-columns: 1.65fr 1fr;
+  grid-template-columns: var(--ops-two-col);
   gap: 14px;
   margin-bottom: 14px;
   align-items: stretch;
@@ -582,7 +588,7 @@
 
 .ops-console .overview-bottom-grid {
   display: grid;
-  grid-template-columns: 1.55fr 1fr;
+  grid-template-columns: var(--ops-two-col);
   gap: 14px;
   align-items: stretch;
   min-height: 0;
