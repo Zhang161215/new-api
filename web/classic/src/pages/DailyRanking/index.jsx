@@ -14,7 +14,7 @@ import { IconCalendar, IconRefresh } from '@douyinfe/semi-icons';
 import { VChart } from '@visactor/react-vchart';
 import { Copy, Flame, Search, TrendingDown, Users, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { API, showSuccess } from '../../helpers';
+import { API, showError, showSuccess } from '../../helpers';
 import dayjs from 'dayjs';
 import { PAYMENT_METHOD_MAP } from '../../constants/payment.constants';
 import CostCard, { CostLedgerPanel } from './CostCard';
@@ -24,9 +24,8 @@ import './ops.css';
 
 const { Text } = Typography;
 
-// 不直接用上游 DATE_RANGE_PRESETS：它的「本周」按 dayjs 默认从周日起算，「本周 / 本月」又结束在周末 / 月末，
-// 周日打开会得到「今天 + 六天未来」，趋势图拖一串 0、底部写「数据截至」未来日期。
-// 运营总览按国内习惯周一起算，所有预设都截止到今天。
+// 不直接用上游 DATE_RANGE_PRESETS：它的「本周 / 本月」结束在周末 / 月末，趋势图会拖一串未来日期的 0。
+// 运营总览所有预设都截止到今天。
 const endOfToday = () => dayjs().endOf('day').toDate();
 const DATE_RANGE_PRESETS = [
   {
@@ -37,15 +36,6 @@ const DATE_RANGE_PRESETS = [
   {
     text: '近 7 天',
     start: () => dayjs().subtract(6, 'day').startOf('day').toDate(),
-    end: endOfToday,
-  },
-  {
-    text: '本周',
-    start: () =>
-      dayjs()
-        .subtract((dayjs().day() + 6) % 7, 'day')
-        .startOf('day')
-        .toDate(),
     end: endOfToday,
   },
   {
@@ -60,16 +50,41 @@ const DATE_RANGE_PRESETS = [
   },
 ];
 
+// 右上角快捷按钮。选中哪个由 quickKey 明确记住，不再拿日期反推：
+// 以前「本周」按自然周算，周一那天和「今天」是同一段日期，按钮点了不亮、数据也不变。
+// 「本周」= 含今天在内的最近 7 天，对比上一个 7 天。
 const QUICK_RANGES = [
-  { key: 'today', label: '今日', text: '今天' },
-  { key: 'week', label: '本周', text: '本周' },
-  { key: 'month', label: '当月', text: '本月' },
+  {
+    key: 'today',
+    label: '今日',
+    text: '今天',
+    preset: '今天',
+    compare: '较昨日',
+  },
+  {
+    key: 'week',
+    label: '本周',
+    text: '本周',
+    preset: '近 7 天',
+    compare: '较上周',
+    title: '最近 7 天（含今天）',
+  },
+  {
+    key: 'month',
+    label: '当月',
+    text: '本月',
+    preset: '本月',
+    compare: '较上月',
+  },
 ];
 
-const quickRangeDates = (text) => {
+const presetDates = (text) => {
   const preset = DATE_RANGE_PRESETS.find((item) => item.text === text);
   return [preset.start(), preset.end()];
 };
+
+const quickRangeDates = (key) =>
+  presetDates(QUICK_RANGES.find((item) => item.key === key).preset);
 
 const SORT_OPTIONS = [
   { value: 'quota', label: '按金额' },
@@ -81,7 +96,7 @@ const MEDAL = ['🥇', '🥈', '🥉'];
 const CHART_OPTION = { fallbacks: true };
 const OPTIONAL_REQ = { skipErrorHandler: true };
 const CACHE_TTL = 3 * 60 * 1000;
-const CACHE_PREFIX = 'ops-console:v8:';
+const CACHE_PREFIX = 'ops-console:v9:';
 const CHANNEL_COLORS = ['#286aff', '#0cb58a', '#ff9648', '#9166ee', '#12bde6'];
 
 const memCache = new Map();
@@ -264,33 +279,34 @@ const formatRangeTrigger = (range) => {
   return `${left} – ${right}`;
 };
 
-const datePresetLabel = (range) => {
+const sameRange = (range, dates) =>
+  sameDay(range[0], dates[0]) && sameDay(range[1], dates[1]);
+
+// 日期面板里选的区间如果正好是某个快捷按钮的日期，就当作点了那个按钮
+const matchQuickKey = (range) => {
+  if (!range?.[0] || !range?.[1]) return null;
+  const hit = QUICK_RANGES.find((item) =>
+    sameRange(range, quickRangeDates(item.key)),
+  );
+  return hit?.key || null;
+};
+
+const datePresetLabel = (range, quickKey) => {
+  const quick = QUICK_RANGES.find((item) => item.key === quickKey);
+  if (quick) return quick.text;
   if (!range?.[0] || !range?.[1]) return '自定义';
-  const matches = (preset) =>
-    sameDay(range[0], preset.start()) && sameDay(range[1], preset.end());
-  // 周日「本周」和「近 7 天」、月末「本月」和「近 30 天」可能是同一段日期，优先认快捷按钮那三个
-  const quickTexts = QUICK_RANGES.map((item) => item.text);
-  const hit =
-    DATE_RANGE_PRESETS.find(
-      (preset) => quickTexts.includes(preset.text) && matches(preset),
-    ) || DATE_RANGE_PRESETS.find(matches);
+  const hit = DATE_RANGE_PRESETS.find((preset) =>
+    sameRange(range, [preset.start(), preset.end()]),
+  );
   return hit?.text || '自定义';
 };
 
-const previousBoundsFromRange = (range) => {
-  const preset = datePresetLabel(range);
+const previousBoundsFromRange = (range, quickKey) => {
   const { start, end } = boundsFromDates(range);
-  if (preset === '今天') {
+  if (quickKey === 'today') {
     return { start: start - 86400, end: start - 1, text: '较昨日' };
   }
-  if (preset === '本周') {
-    return {
-      start: start - 7 * 86400,
-      end: end - 7 * 86400,
-      text: '较上周',
-    };
-  }
-  if (preset === '本月') {
+  if (quickKey === 'month') {
     const { y, m } = shanghaiYmd(new Date(start * 1000));
     let py = y;
     let pm = m - 1;
@@ -307,7 +323,7 @@ const previousBoundsFromRange = (range) => {
   return {
     start: start - days * 86400,
     end: start - 1,
-    text: '较上期',
+    text: quickKey === 'week' ? '较上周' : '较上期',
   };
 };
 
@@ -345,16 +361,6 @@ const listDays = (start, end) => {
   return days;
 };
 
-const isSubscriptionTopup = (record) => {
-  const tradeNo = String(record?.trade_no || '').toLowerCase();
-  return tradeNo.startsWith('sub');
-};
-
-const isPaidTopup = (record) => String(record?.status || '') === 'success';
-
-const paidAt = (record) =>
-  Number(record?.complete_time || record?.create_time || 0);
-
 const channelLabel = (method, isSub = false) => {
   const key = String(method || '').trim();
   if (!key) return isSub ? '订阅' : '其他';
@@ -363,144 +369,34 @@ const channelLabel = (method, isSub = false) => {
   );
 };
 
-const loadTopupItems = async (minStart, bypass = false) => {
-  const cached = cacheGet('topups:items');
-  if (!bypass && cached?.length) {
-    const oldest = Math.min(...cached.map(paidAt));
-    if (Number.isFinite(oldest) && oldest <= minStart) return cached;
-  }
-  const items = Array.isArray(cached) && !bypass ? [...cached] : [];
-  const seen = new Set(items.map((item) => item.id || item.trade_no));
-  for (let page = 1; page <= 20; page++) {
-    const res = await cachedGet(
-      `/api/user/topup?p=${page}&page_size=100`,
-      bypass,
-    );
-    if (!res?.data?.success) break;
-    const payload = res.data.data || {};
-    const batch = payload.items || [];
-    if (!batch.length) break;
-    batch.forEach((item) => {
-      const key = item.id || item.trade_no;
-      if (!seen.has(key)) {
-        seen.add(key);
-        items.push(item);
-      }
-    });
-    const oldest = Math.min(...batch.map(paidAt));
-    if (Number.isFinite(oldest) && oldest < minStart) break;
-    if (page * 100 >= Number(payload.total || 0)) break;
-  }
-  cacheSet('topups:items', items);
-  return items;
-};
-
-const emptyDaily = (date) => ({
-  date,
-  topup: 0,
-  subscription: 0,
-  orders: 0,
-});
-
-const buildRevenue = (items, start, end, days) => {
-  const byDay = new Map(days.map((day) => [day.date, emptyDaily(day.date)]));
-  const payers = new Set();
-  const channels = new Map();
-  const orders = [];
-  let topupAmount = 0;
-  let subscriptionAmount = 0;
-  let topupCount = 0;
-  let subscriptionCount = 0;
-  let pending = 0;
-  let failed = 0;
-  let paid = 0;
-  let maxSingle = 0;
-  let onlineAttempts = 0;
-  let onlinePaid = 0;
-
-  items.forEach((item) => {
-    const ts = paidAt(item);
-    if (ts < start || ts > end) return;
-    const date = shanghaiDayFromTs(ts);
-    if (!byDay.has(date)) byDay.set(date, emptyDaily(date));
-    const isSub = isSubscriptionTopup(item);
-    const money = Number(item.money || 0);
-    const status = String(item.status || '');
-    const method = String(item.payment_method || '').trim();
-    const online =
-      !isSub &&
-      method &&
-      method !== 'manual' &&
-      method !== 'admin' &&
-      method !== 'offline' &&
-      method !== 'usdt';
-
-    orders.push({
-      trade_no: item.trade_no,
-      type: isSub ? '订阅' : '充值',
-      channel: channelLabel(method, isSub),
-      money,
-      status,
-      create_time: ts,
-      username: item.username || (item.user_id ? `#${item.user_id}` : '—'),
-    });
-
-    if (status === 'pending') pending += 1;
-    if (status === 'failed' || status === 'expired') failed += 1;
-    if (online) {
-      onlineAttempts += 1;
-      if (status === 'success') onlinePaid += 1;
-    }
-    if (!isPaidTopup(item)) return;
-
-    paid += 1;
-    if (item.user_id) payers.add(item.user_id);
-    const bucket = byDay.get(date);
-    bucket.orders += 1;
-    if (isSub) {
-      bucket.subscription += money;
-      subscriptionAmount += money;
-      subscriptionCount += 1;
-    } else {
-      bucket.topup += money;
-      topupAmount += money;
-      topupCount += 1;
-      maxSingle = Math.max(maxSingle, money);
-    }
-    const name = channelLabel(method, isSub);
-    const cur = channels.get(name) || { name, value: 0, count: 0 };
-    cur.value += money;
-    cur.count += 1;
-    channels.set(name, cur);
+// 服务端按 payment_method 分组，这里换成中文渠道名再合并（alipay / 支付宝 这类同名的并成一行）
+const mergeChannels = (rows = []) => {
+  const merged = new Map();
+  rows.forEach((row) => {
+    const name = channelLabel(row.payment_method, row.is_sub);
+    const cur = merged.get(name) || { name, value: 0, count: 0 };
+    cur.value += Number(row.value || 0);
+    cur.count += Number(row.count || 0);
+    merged.set(name, cur);
   });
-
-  orders.sort(
-    (a, b) => Number(b.create_time || 0) - Number(a.create_time || 0),
-  );
-
-  return {
-    topup_amount: topupAmount,
-    subscription_amount: subscriptionAmount,
-    topup_count: topupCount,
-    subscription_count: subscriptionCount,
-    payer_count: payers.size,
-    pending,
-    failed,
-    paid,
-    max_single: maxSingle,
-    online_attempts: onlineAttempts,
-    online_paid: onlinePaid,
-    channels: [...channels.values()]
-      .sort((a, b) => b.value - a.value)
-      .map((item, index) => ({
-        ...item,
-        color: CHANNEL_COLORS[index % CHANNEL_COLORS.length],
-      })),
-    orders: orders.slice(0, 10),
-    order_total: orders.length,
-    daily: days.map((day) => byDay.get(day.date) || emptyDaily(day.date)),
-  };
+  return [...merged.values()]
+    .sort((a, b) => b.value - a.value)
+    .map((item, index) => ({
+      ...item,
+      color: CHANNEL_COLORS[index % CHANNEL_COLORS.length],
+    }));
 };
+
+const normalizeOrders = (rows = []) =>
+  rows.map((item) => ({
+    trade_no: item.trade_no,
+    type: item.is_sub ? '订阅' : '充值',
+    channel: channelLabel(item.payment_method, item.is_sub),
+    money: Number(item.money || 0),
+    status: String(item.status || ''),
+    create_time: Number(item.create_time || 0),
+    username: item.username || (item.user_id ? `#${item.user_id}` : '—'),
+  }));
 
 const moneyLabel = (value) => {
   const n = Number(value || 0);
@@ -623,47 +519,38 @@ const barSpec = (values) => ({
   ],
 });
 
-const fillConsumeDaily = (days, dataItems, periodQuota) => {
-  const byDay = new Map(days.map((day) => [day.date, 0]));
-  (dataItems || []).forEach((item) => {
-    const date = shanghaiDayFromTs(Number(item.created_at || 0));
-    if (!byDay.has(date)) return;
-    byDay.set(date, byDay.get(date) + Number(item.quota || 0));
-  });
-  const rows = days.map((day) => ({
-    date: day.date,
-    quota: byDay.get(day.date) || 0,
-  }));
-  const sum = rows.reduce((total, item) => total + Number(item.quota || 0), 0);
-  if (!sum && Number(periodQuota || 0) > 0 && rows.length) {
-    rows[rows.length - 1].quota = Number(periodQuota);
-  }
-  return rows;
-};
-
-const emptyOverview = () => ({
-  consume: {
-    quota: 0,
-    subscription_quota: 0,
-    wallet_quota: 0,
-    unmarked_quota: 0,
-    requests: 0,
-    users: 0,
-  },
-  models: [],
-  consume_daily: [],
-  revenue: buildRevenue([], 0, 0, []),
-});
-
 const normalizeDailyRevenue = (rows = []) =>
   (rows || []).map((item) => ({
     date: item.date,
-    topup: Number(item.topup ?? item.topup_amount ?? 0),
-    subscription: Number(item.subscription ?? item.subscription_amount ?? 0),
-    orders:
-      Number(item.orders ?? item.topup_count ?? 0) +
-      Number(item.subscription_count || 0),
+    topup: Number(item.topup || 0),
+    subscription: Number(item.subscription || 0),
+    orders: Number(item.orders || 0),
   }));
+
+// station-overview 一次返回整页数据（消耗 / 大户榜 / 营收 / 上期对比），这里只做展示用的整理
+const normalizeOverview = (src = {}) => {
+  const revenue = src.revenue || {};
+  return {
+    consume: {
+      quota: 0,
+      subscription_quota: 0,
+      wallet_quota: 0,
+      unmarked_quota: 0,
+      requests: 0,
+      users: 0,
+      ...(src.consume || {}),
+    },
+    consume_daily: src.consume_daily || [],
+    revenue: {
+      ...revenue,
+      channels: mergeChannels(revenue.channels || []),
+      orders: normalizeOrders(revenue.orders || []),
+      daily: normalizeDailyRevenue(revenue.daily || []),
+    },
+    top_users: src.top_users || [],
+    total_users: Number(src.total_users || 0),
+  };
+};
 
 const percentText = (value, total, digits = 1) => {
   if (!total) return '—';
@@ -681,13 +568,13 @@ const orderStatus = (status) => {
 const DailyRanking = () => {
   const { t } = useTranslation();
   const [dateRange, setDateRange] = useState(defaultDateRange);
+  const [quickKey, setQuickKey] = useState('today'); // 'today' | 'week' | 'month' | null（自定义）
   const [mainTab, setMainTab] = useState('overview'); // 'overview' | 'ranking' | 'costs'
   const [chartMode, setChartMode] = useState('trend'); // 'trend' | 'orders'
   const [rightBottomTab, setRightBottomTab] = useState('users'); // 'users' | 'channels'
   const [sort, setSort] = useState('quota');
   const [rankKeyword, setRankKeyword] = useState('');
   const [loading, setLoading] = useState(true);
-  const [rankLoading, setRankLoading] = useState(false);
   const [rows, setRows] = useState([]);
   const [myRank, setMyRank] = useState(0);
   const [totalUsers, setTotalUsers] = useState(0);
@@ -708,228 +595,74 @@ const DailyRanking = () => {
     loadCosts();
   }, [loadCosts]);
 
+  // 运营总览只打一个接口：station-overview 带上期区间，消耗读服务端「按天 × 用户」汇总表，
+  // 营收按订单完成时间（老订单没有完成时间的用下单时间）在服务端算好。
   const loadOverview = useCallback(
     async (bypass = false) => {
       const { start, end } = boundsFromDates(dateRange);
-      const prevBounds = previousBoundsFromRange(dateRange);
-      const days = listDays(start, end);
-      const pageKey = `overview:${start}-${end}`;
+      const prevBounds = previousBoundsFromRange(dateRange, quickKey);
+      const url =
+        `/api/analytics/station-overview?start_timestamp=${start}&end_timestamp=${end}` +
+        `&compare_start=${prevBounds.start}&compare_end=${prevBounds.end}`;
+
+      const apply = (res) => {
+        if (!res?.data?.success || !res.data.data) return false;
+        const src = res.data.data;
+        const next = normalizeOverview(src);
+        const cmp = src.compare || {};
+        setOverview(next);
+        setPrevious({
+          consumeQuota: Number(cmp.quota || 0),
+          income: Number(cmp.income || 0),
+          paid: Number(cmp.paid || 0),
+          users: Number(cmp.users || 0),
+          text: prevBounds.text,
+        });
+        setRows(next.top_users);
+        setTotalUsers(next.total_users);
+        setMyRank(next.top_users.find((item) => item.is_self)?.rank || 0);
+        return true;
+      };
 
       if (!bypass) {
-        const cached = cacheGet(pageKey);
-        if (cached?.overview) {
-          setOverview(cached.overview);
-          setPrevious(cached.previous || null);
+        const hit = cacheGet(url);
+        if (hit && apply(hit)) {
           setLoading(false);
           return;
         }
       }
-
       setLoading(true);
       try {
-        const skipOverview = cacheGet('overview-missing') === true;
-        const [
-          overviewRes,
-          statRes,
-          dataRes,
-          topupItems,
-          prevStatRes,
-          prevRankRes,
-        ] = await Promise.all([
-          skipOverview
-            ? Promise.resolve(null)
-            : cachedGet(
-                `/api/analytics/station-overview?start_timestamp=${start}&end_timestamp=${end}`,
-                bypass,
-              ),
-          cachedGet(
-            `/api/log/stat?type=2&start_timestamp=${start}&end_timestamp=${end}`,
-            bypass,
-          ),
-          cachedGet(
-            `/api/data/?start_timestamp=${start}&end_timestamp=${end}&default_time=day`,
-            bypass,
-          ),
-          loadTopupItems(Math.min(start, prevBounds.start), bypass),
-          cachedGet(
-            `/api/log/stat?type=2&start_timestamp=${prevBounds.start}&end_timestamp=${prevBounds.end}`,
-            bypass,
-          ),
-          // 上期活跃人数：管理员的 /api/data 按模型分组、不带用户字段，数不出人数；
-          // 排行接口的 total_users 就是区间内有消费的去重用户数，和 station-overview 同一口径。
-          cachedGet(
-            `/api/analytics/daily-ranking?sort=quota&limit=1&start_timestamp=${prevBounds.start}&end_timestamp=${prevBounds.end}`,
-            bypass,
-          ),
-        ]);
-
-        if (!skipOverview && overviewRes && !overviewRes?.data?.success) {
-          cacheSet('overview-missing', true);
+        const res = await cachedGet(url, bypass);
+        if (!apply(res)) {
+          showError(res?.data?.message || t('运营数据加载失败'));
         }
-
-        const next = emptyOverview();
-        if (overviewRes?.data?.success && overviewRes.data.data) {
-          const src = overviewRes.data.data;
-          next.consume = { ...next.consume, ...(src.consume || {}) };
-          next.revenue = { ...next.revenue, ...(src.revenue || {}) };
-          next.models = src.models || [];
-          next.consume_daily = src.consume_daily || [];
-        }
-        if (statRes?.data?.success && statRes.data.data) {
-          const s = statRes.data.data;
-          next.consume.quota = Number(s.quota || next.consume.quota || 0);
-          next.consume.subscription_quota = Number(
-            s.subscription_quota || next.consume.subscription_quota || 0,
-          );
-          next.consume.wallet_quota = Number(
-            s.wallet_quota || next.consume.wallet_quota || 0,
-          );
-        }
-
-        next.consume.unmarked_quota = Math.max(
-          0,
-          Number(next.consume.quota || 0) -
-            Number(next.consume.subscription_quota || 0) -
-            Number(next.consume.wallet_quota || 0),
-        );
-
-        const dataItems = dataRes?.data?.success ? dataRes.data.data || [] : [];
-        if ((!next.models || !next.models.length) && dataItems.length) {
-          const grouped = new Map();
-          dataItems.forEach((item) => {
-            const name = item.model_name || 'unknown';
-            const cur = grouped.get(name) || { name, quota: 0, count: 0 };
-            cur.quota += Number(item.quota || 0);
-            cur.count += Number(item.count || 0);
-            grouped.set(name, cur);
-          });
-          next.models = [...grouped.values()]
-            .sort((a, b) => b.quota - a.quota)
-            .slice(0, 12);
-        }
-
-        const extras = buildRevenue(topupItems, start, end, days);
-        const revenueEmpty =
-          !(next.revenue.daily || []).length &&
-          !Number(next.revenue.topup_amount || 0) &&
-          !Number(next.revenue.subscription_amount || 0);
-        next.revenue = {
-          ...(revenueEmpty ? extras : { ...next.revenue, ...extras }),
-          daily: extras.daily,
-          topup_amount: revenueEmpty
-            ? extras.topup_amount
-            : Number(next.revenue.topup_amount || extras.topup_amount || 0),
-          subscription_amount: revenueEmpty
-            ? extras.subscription_amount
-            : Number(
-                next.revenue.subscription_amount ||
-                  extras.subscription_amount ||
-                  0,
-              ),
-          topup_count: extras.topup_count,
-          subscription_count: extras.subscription_count,
-        };
-        next.revenue.daily = normalizeDailyRevenue(next.revenue.daily);
-
-        const existingDailyQuota = (next.consume_daily || []).some(
-          (item) => Number(item.quota || 0) > 0,
-        );
-        if (!existingDailyQuota) {
-          next.consume_daily = fillConsumeDaily(
-            days,
-            dataItems,
-            next.consume.quota,
-          );
-        }
-
-        const prevDays = listDays(prevBounds.start, prevBounds.end);
-        const prevRevenue = buildRevenue(
-          topupItems,
-          prevBounds.start,
-          prevBounds.end,
-          prevDays,
-        );
-        const prevStat = prevStatRes?.data?.success
-          ? prevStatRes.data.data
-          : null;
-        const prevUsers = prevRankRes?.data?.success
-          ? Number(prevRankRes.data.data?.total_users || 0)
-          : 0;
-        const previousSummary = {
-          consumeQuota: Number(prevStat?.quota || 0),
-          income:
-            Number(prevRevenue.topup_amount || 0) +
-            Number(prevRevenue.subscription_amount || 0),
-          paid: Number(prevRevenue.paid || 0),
-          users: prevUsers,
-          text: prevBounds.text,
-        };
-
-        setOverview(next);
-        setPrevious(previousSummary);
-        cacheSet(pageKey, { overview: next, previous: previousSummary });
       } catch (e) {
         console.error(e);
+        showError(t('运营数据加载失败'));
       } finally {
         setLoading(false);
       }
     },
-    [dateRange],
-  );
-
-  // 按需加载「用量排行」Tab，直接携带精确起止时间戳，彻底消灭 N+1 慢查
-  const loadRanking = useCallback(
-    async (bypass = false) => {
-      const { start, end } = boundsFromDates(dateRange);
-      const rankKey = `rank:${start}-${end}`;
-      if (!bypass) {
-        const cached = cacheGet(rankKey);
-        if (cached) {
-          setRows(cached.rows || []);
-          setMyRank(cached.myRank || 0);
-          setTotalUsers(cached.totalUsers || 0);
-          return;
-        }
-      }
-      setRankLoading(true);
-      try {
-        const rankRes = await cachedGet(
-          `/api/analytics/daily-ranking?sort=quota&limit=50&start_timestamp=${start}&end_timestamp=${end}`,
-          bypass,
-        );
-        if (rankRes?.data?.success) {
-          const payload = rankRes.data.data || {};
-          const items = (
-            Array.isArray(payload) ? payload : payload.items || []
-          ).map((item) => ({ ...item, splitReady: true }));
-          const next = {
-            rows: items,
-            myRank: payload.my_rank || 0,
-            totalUsers: payload.total_users || 0,
-          };
-          setRows(next.rows);
-          setMyRank(next.myRank);
-          setTotalUsers(next.totalUsers);
-          cacheSet(rankKey, next);
-        }
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setRankLoading(false);
-      }
-    },
-    [dateRange],
+    [dateRange, quickKey, t],
   );
 
   useEffect(() => {
     loadOverview(false);
-    loadRanking(false);
-  }, [loadOverview, loadRanking]);
+  }, [loadOverview]);
 
   const handleRefresh = () => {
+    // 页面跨天开着：快捷区间按今天重新算，日期变了 effect 会自己重新加载
+    if (quickKey) {
+      const dates = quickRangeDates(quickKey);
+      if (!sameRange(dateRange, dates)) {
+        setDateRange(dates);
+        loadCosts();
+        return;
+      }
+    }
     loadOverview(true);
     loadCosts();
-    loadRanking(true);
   };
 
   const consume = overview?.consume || {};
@@ -940,8 +673,8 @@ const DailyRanking = () => {
     Number(revenue.subscription_amount || 0);
   const paidCount = Number(revenue.paid || 0);
   const { start, end } = boundsFromDates(dateRange);
-  const rangeLabel = datePresetLabel(dateRange);
-  const prevBounds = previousBoundsFromRange(dateRange);
+  const rangeLabel = datePresetLabel(dateRange, quickKey);
+  const prevBounds = previousBoundsFromRange(dateRange, quickKey);
   const compareLabel = previous?.text || prevBounds.text;
 
   // 成本支出统一跟随当前所选日期区间，环比上期同口径
@@ -1155,7 +888,7 @@ const DailyRanking = () => {
     },
   ];
 
-  const isBusy = loading || (mainTab === 'ranking' && rankLoading);
+  const isBusy = loading;
   const topUsers = useMemo(() => {
     const copy = [...rows];
     copy.sort((a, b) => {
@@ -1229,9 +962,13 @@ const DailyRanking = () => {
             {QUICK_RANGES.map((item) => (
               <button
                 key={item.key}
-                className={rangeLabel === item.text ? 'active' : ''}
+                className={quickKey === item.key ? 'active' : ''}
                 type='button'
-                onClick={() => setDateRange(quickRangeDates(item.text))}
+                title={item.title ? t(item.title) : undefined}
+                onClick={() => {
+                  setQuickKey(item.key);
+                  setDateRange(quickRangeDates(item.key));
+                }}
               >
                 {t(item.label)}
               </button>
@@ -1251,11 +988,7 @@ const DailyRanking = () => {
             getPopupContainer={() => document.body}
             triggerRender={() => (
               <button
-                className={`ops-date-trigger${
-                  !QUICK_RANGES.some((item) => item.text === rangeLabel)
-                    ? ' active'
-                    : ''
-                }`}
+                className={`ops-date-trigger${!quickKey ? ' active' : ''}`}
                 type='button'
                 title={t('选择自定义日期区间')}
               >
@@ -1270,9 +1003,11 @@ const DailyRanking = () => {
             }))}
             onChange={(dates) => {
               if (!dates || dates.length !== 2 || !dates[0] || !dates[1]) {
+                setQuickKey('today');
                 setDateRange(defaultDateRange());
                 return;
               }
+              setQuickKey(matchQuickKey(dates));
               setDateRange(dates);
             }}
           />
@@ -1347,8 +1082,8 @@ const DailyRanking = () => {
                 />
                 <Button
                   icon={<IconRefresh />}
-                  onClick={() => loadRanking(true)}
-                  loading={rankLoading}
+                  onClick={() => loadOverview(true)}
+                  loading={loading}
                   size='small'
                 >
                   {t('刷新')}
@@ -1359,7 +1094,7 @@ const DailyRanking = () => {
               dataSource={sortedRows}
               columns={columns}
               rowKey='user_id'
-              loading={rankLoading}
+              loading={loading}
               pagination={false}
               size='small'
               rowClassName={(record) => (record.is_self ? 'ops-rank-self' : '')}

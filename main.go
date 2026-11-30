@@ -158,6 +158,11 @@ func main() {
 	// 数据看板
 	go model.UpdateQuotaData()
 
+	// 运营总览：把过完的天按「天 × 用户」汇总进 ops_usage_daily
+	if common.IsMasterNode {
+		model.StartOpsUsageRollup()
+	}
+
 	// CHANNEL_UPDATE_FREQUENCY schedules the update of all balances, a system
 	// task registered below.
 	if os.Getenv("CHANNEL_UPDATE_FREQUENCY") != "" {

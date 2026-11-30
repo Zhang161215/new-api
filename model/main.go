@@ -380,6 +380,8 @@ func migrateDB() error {
 		&LotteryTicketLog{},
 		&LotteryDraw{},
 		&OpsCostRecord{},
+		&OpsUsageDaily{},
+		&OpsUsageDay{},
 		&PerfMetric{},
 		&SystemInstance{},
 		&SystemTask{},

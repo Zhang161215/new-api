@@ -771,10 +771,21 @@ function applyEmbedChrome() {
 
 function siteLogo() {
   try {
-    return localStorage.getItem('logo') || '/logo.png';
+    return localStorage.getItem('logo') || '';
   } catch {
-    return '/logo.png';
+    return '';
   }
+}
+
+// 页面上的 logo <img> 不写 src，由这里按站点配置填；失败时 onerror 会换成字母徽标
+function setBrandImg(img, logo, name) {
+  if (!img) return;
+  img.alt = name;
+  if (!logo || img.getAttribute('src') === logo) return;
+  img.hidden = false;
+  const badge = img.nextElementSibling;
+  if (badge && badge.classList.contains('v4-brand-badge')) badge.hidden = true;
+  img.src = logo;
 }
 
 function siteName() {
@@ -785,27 +796,19 @@ function siteName() {
   }
 }
 
-function applySiteBrand() {
+function applySiteBrand(useFallback = false) {
   const name = siteName();
-  const logo = siteLogo();
+  const logo = siteLogo() || (useFallback ? '/logo.png' : '');
   document.querySelectorAll('.lz-w-logo').forEach((el) => {
     el.setAttribute('aria-label', `返回 ${name} 首页`);
-    const img = el.querySelector('.lz-w-logo-img');
+    setBrandImg(el.querySelector('.lz-w-logo-img'), logo, name);
     const text = el.querySelector('.lz-w-logo-name');
-    if (img) {
-      img.src = logo;
-      img.alt = name;
-    }
     if (text) text.textContent = name;
   });
   document.querySelectorAll('.lz-ad-brand').forEach((el) => {
     el.setAttribute('aria-label', `返回 ${name} 首页`);
-    const img = el.querySelector('.lz-ad-brand-logo');
+    setBrandImg(el.querySelector('.lz-ad-brand-logo'), logo, name);
     const text = el.querySelector('.lz-ad-brand-name');
-    if (img) {
-      img.src = logo;
-      img.alt = name;
-    }
     if (text) text.textContent = name;
   });
   if (PAGE === 'wheel') document.title = `额度抽奖 · ${name}`;
@@ -818,13 +821,14 @@ async function refreshSiteBrand() {
   try {
     const res = await fetch('/api/status', { credentials: 'include' });
     const body = await res.json();
-    if (!body?.success || !body.data) return;
-    if (body.data.logo) localStorage.setItem('logo', body.data.logo);
-    if (body.data.system_name) localStorage.setItem('system_name', body.data.system_name);
-    applySiteBrand();
+    if (body?.success && body.data) {
+      if (body.data.logo) localStorage.setItem('logo', body.data.logo);
+      if (body.data.system_name) localStorage.setItem('system_name', body.data.system_name);
+    }
   } catch {
     /* ignore */
   }
+  applySiteBrand(true);
 }
 
 async function hydrateNewApiSession() {
@@ -1480,17 +1484,6 @@ let wheelBuiltKey = '';
 const WHEEL_WINDUP_MS = 720;
 let wheelSpinStartedAt = 0;
 
-function prizeIconSrc(prize, index = 0) {
-  if (prize.tier === 'legend' || Number(prize.quota) >= 10) return './assets/ui/prize-grand.png';
-  if (prize.extraTicket) {
-    const text = `${prize.label || ''}${prize.short || ''}${prize.hint || ''}`;
-    if (/再/.test(text)) return './assets/ui/prize-again.png';
-    return index % 2 ? './assets/ui/prize-ticket.png' : './assets/ui/prize-extra.png';
-  }
-  if (prize.tier === 'miss' || !Number(prize.quota)) return './assets/ui/prize-thanks.png';
-  return './assets/ui/prize-amount.png';
-}
-
 function prizeWheelText(prize) {
   if (prize.extraTicket) return '再来一次';
   if (prize.tier === 'miss' || !(Number(prize.quota) > 0)) return '谢谢参与';
@@ -1642,20 +1635,6 @@ function placeWheelPin() {
   pin.style.left = `${wr.left + wr.width / 2}px`;
   pin.style.top = `${wr.top - 2}px`;
   if (pin.parentElement !== document.body) document.body.appendChild(pin);
-}
-
-function preloadPrizeIcons() {
-  const srcs = [...new Set(prizes().map(prizeIconSrc))];
-  return Promise.all(
-    srcs.map(
-      (src) =>
-        new Promise((resolve) => {
-          const img = new Image();
-          img.onload = img.onerror = () => resolve();
-          img.src = src;
-        }),
-    ),
-  );
 }
 
 function wheelSliceStyle(prize, index) {
@@ -2439,10 +2418,7 @@ function openResult(prize, result = {}) {
     iconWrap.innerHTML = `<svg width="${jackpot ? 36 : 32}" height="${jackpot ? 36 : 32}" viewBox="0 0 24 24" fill="${glyphFill}" stroke="${glyphStroke}" stroke-width="${jackpot ? 1.5 : 2}" stroke-linecap="round" stroke-linejoin="round">${wheelGlyphPath(st.kind)}</svg>`;
   }
   const icon = $('result-icon');
-  if (icon) {
-    icon.src = prizeIconSrc(prize);
-    icon.alt = prize.label || '';
-  }
+  if (icon) icon.alt = prize.label || '';
   const chip = $('result-chip');
   if (chip) {
     chip.hidden = !jackpot;
@@ -3041,7 +3017,7 @@ function bootBgm() {
   if (!btn) return;
   const audio = new Audio(BGM_SRC);
   audio.loop = true;
-  audio.preload = 'auto';
+  audio.preload = 'none';
   audio.volume = 0.32;
   let wanted = preferredBgmOn();
   let unlocked = false;
@@ -3113,7 +3089,6 @@ async function bootWheel() {
     return;
   }
   buildWheel();
-  void preloadPrizeIcons();
   if (isDemoJackpot() && LotteryClient.mode !== 'api') {
     const local = loadState();
     local.lotteryEnabled = true;
@@ -3169,7 +3144,6 @@ async function bootWheel() {
         location.replace('./admin.html');
         return;
       }
-      void preloadPrizeIcons();
       buildWheel();
       renderStats(fresh);
       renderHistory(fresh.history);
