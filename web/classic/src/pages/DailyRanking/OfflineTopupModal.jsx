@@ -125,7 +125,7 @@ export default function OfflineTopupModal({ visible, onCancel, onSuccess, t }) {
         </div>
         <div>
           <Text type='tertiary' size='small'>
-            {t('金额（USD）')}
+            {t('实收金额（元，加余额时 1 元 = $1 额度）')}
           </Text>
           <InputNumber
             style={{ width: '100%', marginTop: 6 }}

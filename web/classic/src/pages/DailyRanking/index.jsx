@@ -14,7 +14,7 @@ import { IconCalendar, IconRefresh } from '@douyinfe/semi-icons';
 import { VChart } from '@visactor/react-vchart';
 import { Copy, Flame, Search, TrendingDown, Users, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { API, convertUSDToCurrency, showSuccess } from '../../helpers';
+import { API, showSuccess } from '../../helpers';
 import dayjs from 'dayjs';
 import { PAYMENT_METHOD_MAP } from '../../constants/payment.constants';
 import CostCard, { CostLedgerPanel } from './CostCard';
@@ -134,11 +134,26 @@ const quotaToUsd = (quota) => {
   return Number(quota || 0) / (per || 500000);
 };
 
-const renderMoney = (quota, digits = 2) =>
-  convertUSDToCurrency(quotaToUsd(quota), digits);
+// 运营总览所有金额统一按人民币算，不跟站点的美元展示设置走：
+// - 到账（top_ups.money）本身就是用户实付的人民币；成本记录也按人民币存（见 CostCard）。
+// - 消耗是额度（美元口径），乘站点充值价 Price（每 1 美元额度卖多少元，现在是 1）折成人民币。
+const sitePrice = () => {
+  try {
+    const status = JSON.parse(localStorage.getItem('status') || '{}');
+    const price = Number(status?.price);
+    return price > 0 ? price : 1;
+  } catch {
+    return 1;
+  }
+};
 
-const formatMoney = (amount, digits = 2) =>
-  convertUSDToCurrency(Number(amount || 0), digits);
+const quotaToYuan = (quota) => quotaToUsd(quota) * sitePrice();
+
+const yuan = (amount, digits = 2) => `¥${Number(amount || 0).toFixed(digits)}`;
+
+const renderMoney = (quota, digits = 2) => yuan(quotaToYuan(quota), digits);
+
+const formatMoney = (amount, digits = 2) => yuan(amount, digits);
 
 const formatTokens = (tokens) => {
   if (tokens >= 1000000) return `${(tokens / 1000000).toFixed(1)}M`;
@@ -489,7 +504,7 @@ const buildRevenue = (items, start, end, days) => {
 
 const moneyLabel = (value) => {
   const n = Number(value || 0);
-  return n ? convertUSDToCurrency(n) : '';
+  return n ? yuan(n) : '';
 };
 
 const lineSpec = (values, dayCount) => {
@@ -520,7 +535,7 @@ const lineSpec = (values, dayCount) => {
           content: [
             {
               key: (d) => d?.type,
-              value: (d) => convertUSDToCurrency(Number(d?.amount || 0)),
+              value: (d) => yuan(d?.amount),
             },
           ],
         },
@@ -571,7 +586,7 @@ const lineSpec = (values, dayCount) => {
         content: [
           {
             key: (d) => d?.type,
-            value: (d) => convertUSDToCurrency(Number(d?.amount || 0)),
+            value: (d) => yuan(d?.amount),
           },
         ],
       },
@@ -955,9 +970,9 @@ const DailyRanking = () => {
   );
   const netBalance = income - periodCostTotal;
 
-  const consumeUsd = quotaToUsd(consume.quota);
-  const burnRatio = income > 0 ? consumeUsd / income : null;
-  const prevConsumeUsd = quotaToUsd(previous?.consumeQuota);
+  const consumeYuan = quotaToYuan(consume.quota);
+  const burnRatio = income > 0 ? consumeYuan / income : null;
+  const prevConsumeYuan = quotaToYuan(previous?.consumeQuota);
   const prevIncome = Number(previous?.income || 0);
 
   const sortedRows = useMemo(() => {
@@ -1018,7 +1033,7 @@ const DailyRanking = () => {
       values.push({
         date: day.date,
         type: '消耗金额',
-        amount: quotaToUsd(consumeMap.get(day.date) || 0),
+        amount: quotaToYuan(consumeMap.get(day.date) || 0),
       });
       values.push({
         date: day.date,
@@ -1376,8 +1391,8 @@ const DailyRanking = () => {
                   value: renderMoney(consume.quota),
                   icon: <Flame size={18} />,
                   color: 'blue',
-                  deltaValue: consumeUsd,
-                  deltaOld: prevConsumeUsd,
+                  deltaValue: consumeYuan,
+                  deltaOld: prevConsumeYuan,
                   meta: [
                     `${t('订阅')} ${percentText(consume.subscription_quota, consume.quota)}`,
                     `${t('余额')} ${percentText(consume.wallet_quota, consume.quota)}`,

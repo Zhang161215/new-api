@@ -51,9 +51,16 @@ const percentText = (value, total) => {
   return `${pct.toFixed(1)}%`;
 };
 
+// 成本按人民币记账（和到账口径一致）。填美元时按站点设置里的美元汇率（/api/status 的
+// usd_exchange_rate）换成人民币；以前读的 localStorage 键从来没人写，一直落在写死的 7.2 上。
 const getExchangeRate = () => {
-  const stored = parseFloat(localStorage.getItem('usd_exchange_rate') || '7.2');
-  return Number.isFinite(stored) && stored > 0 ? stored : 7.2;
+  try {
+    const status = JSON.parse(localStorage.getItem('status') || '{}');
+    const rate = Number(status?.usd_exchange_rate);
+    return Number.isFinite(rate) && rate > 0 ? rate : 7;
+  } catch {
+    return 7;
+  }
 };
 
 const emptyForm = (start, end) => {
@@ -64,19 +71,31 @@ const emptyForm = (start, end) => {
     id: 0,
     category: 'upstream',
     amount: undefined,
-    currency: 'USD',
+    currency: 'CNY',
     date,
     note: '',
   };
 };
 
-const toUsdAmount = (amount, currency, rate) => {
+const toCnyAmount = (amount, currency, rate) => {
   const val = Number(amount || 0);
   if (!(val > 0)) return 0;
-  if (currency === 'CNY') {
-    return Math.round((val / rate) * 100) / 100;
+  if (currency === 'USD') {
+    return Math.round(val * rate * 100) / 100;
   }
   return Math.round(val * 100) / 100;
+};
+
+// 美元录入时把原始美元金额记进备注，方便对账
+const withUsdTag = (note, form) => {
+  let text = String(note || '').trim();
+  if (form.currency === 'USD' && !form.id) {
+    const usdTag = '$' + Number(form.amount).toFixed(2);
+    if (!text.includes(usdTag)) {
+      text = text ? text + ' (' + usdTag + ')' : usdTag;
+    }
+  }
+  return text.slice(0, 200);
 };
 
 const CostDonut = ({ items, total, center, sub }) => {
@@ -133,9 +152,9 @@ const CostEntryForm = ({
   t,
 }) => {
   const rate = getExchangeRate();
-  const usdPreview =
-    form.currency === 'CNY' && Number(form.amount) > 0
-      ? toUsdAmount(form.amount, 'CNY', rate)
+  const cnyPreview =
+    form.currency === 'USD' && Number(form.amount) > 0
+      ? toCnyAmount(form.amount, 'USD', rate)
       : null;
 
   const setQuickDay = (offsetDays) => {
@@ -180,7 +199,7 @@ const CostEntryForm = ({
       <div className='ops-cost-inputs'>
         <div className='ops-cost-amount-wrap'>
           <div className='ops-currency-toggle' role='group' aria-label={t('币种')}>
-            {['USD', 'CNY'].map((cur) => (
+            {['CNY', 'USD'].map((cur) => (
               <button
                 key={cur}
                 type='button'
@@ -201,9 +220,9 @@ const CostEntryForm = ({
             onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
             style={{ width: 132 }}
           />
-          {usdPreview != null ? (
+          {cnyPreview != null ? (
             <span className='ops-fx-preview num' title={`按汇率 1 USD = ¥${rate} 换算`}>
-              ≈ ${usdPreview.toFixed(2)}
+              ≈ ¥{cnyPreview.toFixed(2)}
             </span>
           ) : null}
         </div>
@@ -329,12 +348,12 @@ export const CostLedgerPanel = ({
 
   const submit = async () => {
     const rate = getExchangeRate();
-    const usd = toUsdAmount(form.amount, form.currency, rate);
+    const cny = toCnyAmount(form.amount, form.currency, rate);
     if (!form.category) {
       showError(t('请选择成本类别'));
       return;
     }
-    if (!(usd > 0)) {
+    if (!(cny > 0)) {
       showError(t('请填写大于 0 的金额'));
       return;
     }
@@ -343,18 +362,11 @@ export const CostLedgerPanel = ({
       return;
     }
     setSaving(true);
-    let noteText = String(form.note || '').trim();
-    if (form.currency === 'CNY' && !form.id) {
-      const cnyTag = `¥${Number(form.amount).toFixed(2)}`;
-      if (!noteText.includes(cnyTag)) {
-        noteText = noteText ? `${noteText} (${cnyTag})` : cnyTag;
-      }
-    }
     const payload = {
       category: form.category,
-      amount: usd,
+      amount: cny,
       occurred_at: shanghaiDayStartTs(form.date),
-      note: noteText.slice(0, 200),
+      note: withUsdTag(form.note, form),
       title: costCategoryMeta(form.category).label,
     };
     try {
@@ -379,7 +391,7 @@ export const CostLedgerPanel = ({
       id: record.id,
       category: record.category || 'other',
       amount: Number(record.amount || 0),
-      currency: 'USD',
+      currency: 'CNY',
       date: new Date(Number(record.occurred_at || 0) * 1000),
       note: record.note || '',
     });
@@ -390,7 +402,7 @@ export const CostLedgerPanel = ({
       id: 0,
       category: record.category || 'other',
       amount: Number(record.amount || 0),
-      currency: 'USD',
+      currency: 'CNY',
       date: new Date(),
       note: record.note || '',
     });
@@ -422,7 +434,7 @@ export const CostLedgerPanel = ({
       showError(t('当前筛选无记录可导出'));
       return;
     }
-    const header = ['日期', '类别', '金额(USD)', '备注'];
+    const header = ['日期', '类别', '金额(元)', '备注'];
     const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
       header.join(','),
@@ -496,7 +508,7 @@ export const CostLedgerPanel = ({
               {form.id ? t('编辑成本记录') : t('快速记一笔')}
             </h2>
             <p className='panel-sub'>
-              {t('支持美元或人民币（自动按站点汇率换算），点击下方历史记录的「复用」可 2 秒续记月付成本')}
+              {t('按人民币记账，填美元会按站点汇率换成人民币；点击下方历史记录的「复用」可 2 秒续记月付成本')}
             </p>
           </div>
           {form.id ? (
@@ -701,7 +713,7 @@ const CostCard = ({
         id: record.id,
         category: record.category || 'other',
         amount: Number(record.amount || 0),
-        currency: 'USD',
+        currency: 'CNY',
         date: new Date(Number(record.occurred_at || 0) * 1000),
         note: record.note || '',
       });
@@ -713,12 +725,12 @@ const CostCard = ({
 
   const submit = async () => {
     const rate = getExchangeRate();
-    const usd = toUsdAmount(form.amount, form.currency, rate);
+    const cny = toCnyAmount(form.amount, form.currency, rate);
     if (!form.category) {
       showError(t('请选择成本类别'));
       return;
     }
-    if (!(usd > 0)) {
+    if (!(cny > 0)) {
       showError(t('请填写大于 0 的金额'));
       return;
     }
@@ -727,18 +739,11 @@ const CostCard = ({
       return;
     }
     setSaving(true);
-    let noteText = String(form.note || '').trim();
-    if (form.currency === 'CNY' && !form.id) {
-      const cnyTag = `¥${Number(form.amount).toFixed(2)}`;
-      if (!noteText.includes(cnyTag)) {
-        noteText = noteText ? `${noteText} (${cnyTag})` : cnyTag;
-      }
-    }
     const payload = {
       category: form.category,
-      amount: usd,
+      amount: cny,
       occurred_at: shanghaiDayStartTs(form.date),
-      note: noteText.slice(0, 200),
+      note: withUsdTag(form.note, form),
       title: costCategoryMeta(form.category).label,
     };
     try {
@@ -891,7 +896,7 @@ const CostCard = ({
                             id: 0,
                             category: item.category || 'other',
                             amount: Number(item.amount || 0),
-                            currency: 'USD',
+                            currency: 'CNY',
                             date: new Date(),
                             note: item.note || '',
                           })
