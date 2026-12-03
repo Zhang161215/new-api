@@ -43,6 +43,7 @@ const ScrollHome = ({ docsUrl, siteUrl, systemName }) => {
       stop?.();
       html.classList.remove('sx-home-page');
       body.classList.remove('sx-home-active', 'nx-home-active');
+      delete body.dataset.homeTheme;
     };
   }, [displayName, docsUrl, navigate, siteUrl]);
 

@@ -132,6 +132,7 @@ export function mountScrollHome(root, opts = {}) {
   const applyTheme = (theme) => {
     const isLight = theme === 'light';
     root.dataset.theme = isLight ? 'light' : 'dark';
+    document.body.dataset.homeTheme = isLight ? 'light' : 'dark';
     const txt = q('#sx-theme-text');
     if (txt) txt.textContent = isLight ? '切曜石深空' : '切极昼陶瓷';
     try {
