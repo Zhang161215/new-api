@@ -3998,6 +3998,12 @@
     "人机验证出错（错误码 {{code}}）": "Human verification error (code {{code}})",
     "验证框没有出现或一直在转圈？": "Verification box not showing or stuck loading?",
     "请先完成人机验证；验证框没出现时请点击「重新加载」": "Please complete the human verification first; if the box does not appear, click Reload",
-    "邀请码与返利管理": "Invite codes and rebates"
+    "邀请码与返利管理": "Invite codes and rebates",
+    "正在进行备用验证…": "Running backup verification…",
+    "Cloudflare 验证加载不了，已自动切换为本站验证，几秒内完成": "Cloudflare verification could not load, switched to our own check automatically. This takes a few seconds.",
+    "本站验证": "Site check",
+    "验证通过": "Verified",
+    "已通过本站备用验证": "Passed the backup verification",
+    "备用验证也没有完成，请点击重试；仍然不行请刷新页面或更换网络。": "The backup verification did not finish either. Click Retry; if it still fails, refresh the page or try another network."
   }
 }

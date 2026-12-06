@@ -103,6 +103,22 @@ func TurnstileCheck() gin.HandlerFunc {
 			c.Abort()
 			return
 		}
+		// Cloudflare 加载不了时前端改走备用的算力验证，token 以 pow1. 开头（见 pow-captcha.go）
+		if strings.HasPrefix(token, powTokenPrefix) {
+			if !powRateAllowed(c) {
+				common.SysLog("备用验证触发限流: " + c.ClientIP())
+				writeRateLimited(c, powRateWindow)
+				return
+			}
+			if err := verifyPowToken(c, token); err != nil {
+				common.SysLog("备用验证失败: " + err.Error())
+				common.ApiErrorT(c, "Turnstile verification failed, please refresh and try again!")
+				c.Abort()
+				return
+			}
+			c.Next()
+			return
+		}
 		if err := verifyTurnstileToken(token); err != nil {
 			common.SysLog("Turnstile 校验失败: " + err.Error())
 			common.ApiErrorT(c, "Turnstile verification failed, please refresh and try again!")
