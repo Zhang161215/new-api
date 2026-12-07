@@ -46,6 +46,7 @@ import {
   PixelTag,
 } from './TreasureChest';
 import CheckinRewardModal from './CheckinRewardModal';
+import { useIsMobile } from '../../../../hooks/common/useIsMobile';
 
 // 倍数去掉无意义的尾随零：2 → "2"、1.5 → "1.5"
 const formatMultiplier = (v) => String(Number(Number(v || 0).toFixed(2)));
@@ -70,7 +71,17 @@ const formatAward = (quota) => {
   return renderQuota(quota, num >= 0.01 ? 2 : 4);
 };
 
-const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
+// 本站 12-07：embedded=true 时嵌在弹窗里用（个人设置页右侧只放一个签到入口卡片，点按钮弹出这里）：
+// 不套 Card、不折叠、标题交给弹窗；onStatusChange 把最新签到状态回传给入口卡片刷新按钮文案。
+const CheckinCalendar = ({
+  t,
+  status,
+  turnstileEnabled,
+  turnstileSiteKey,
+  embedded = false,
+  onStatusChange,
+}) => {
+  const isMobile = useIsMobile();
   const [loading, setLoading] = useState(false);
   const [checkinLoading, setCheckinLoading] = useState(false);
   const [turnstileModalVisible, setTurnstileModalVisible] = useState(false);
@@ -136,6 +147,7 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
       const { success, data, message } = res.data;
       if (success) {
         setCheckinData(data);
+        onStatusChange?.(data);
         // 首次加载时，根据签到状态设置折叠状态
         if (isFirstLoad) {
           setIsCollapsed(data.stats?.checked_in_today ?? false);
@@ -253,7 +265,9 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
         >
           <div className='absolute inset-0 flex flex-col items-center justify-center cursor-pointer'>
             <ChestOpen size={32} className='mb-0.5' />
-            <div className='checkin-award-text'>{formatAward(quotaAwarded)}</div>
+            <div className='checkin-award-text'>
+              {formatAward(quotaAwarded)}
+            </div>
           </div>
         </Tooltip>
       );
@@ -281,7 +295,10 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
           >
             {/* 徽章嵌在宝箱容器内，挂在箱子右上角当数量角标 —— 两者一起浮动，
                 读起来是「一个带数量的物品」，而不是格子里两个独立元素。 */}
-            <span className='checkin-chest-closed' style={{ animationDelay: bobDelay }}>
+            <span
+              className='checkin-chest-closed'
+              style={{ animationDelay: bobDelay }}
+            >
               <ChestClosed size={32} />
               <PixelTag size='sm' className='checkin-double-badge'>
                 {label}
@@ -300,8 +317,11 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
     setCurrentMonth(month);
   };
 
+  const Shell = embedded ? 'div' : Card;
+  const shellProps = embedded ? {} : { className: '!rounded-2xl' };
+
   return (
-    <Card className='!rounded-2xl'>
+    <Shell {...shellProps}>
       <Modal
         title='Security Check'
         visible={turnstileModalVisible}
@@ -326,23 +346,27 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
       {/* 卡片头部 */}
       <div className='flex items-center justify-between'>
         <div
-          className='flex items-center flex-1 cursor-pointer'
-          onClick={() => setIsCollapsed(!isCollapsed)}
+          className={`flex items-center flex-1${embedded ? '' : ' cursor-pointer'}`}
+          onClick={embedded ? undefined : () => setIsCollapsed(!isCollapsed)}
         >
-          <Avatar size='small' color='green' className='mr-3 shadow-md'>
-            <CalendarCheck size={16} />
-          </Avatar>
+          {!embedded && (
+            <Avatar size='small' color='green' className='mr-3 shadow-md'>
+              <CalendarCheck size={16} />
+            </Avatar>
+          )}
           <div className='flex-1'>
-            <div className='flex items-center gap-2'>
-              <Typography.Text className='text-lg font-medium'>
-                {t('每日签到')}
-              </Typography.Text>
-              {isCollapsed ? (
-                <ChevronDown size={16} className='text-gray-400' />
-              ) : (
-                <ChevronUp size={16} className='text-gray-400' />
-              )}
-            </div>
+            {!embedded && (
+              <div className='flex items-center gap-2'>
+                <Typography.Text className='text-lg font-medium'>
+                  {t('每日签到')}
+                </Typography.Text>
+                {isCollapsed ? (
+                  <ChevronDown size={16} className='text-gray-400' />
+                ) : (
+                  <ChevronUp size={16} className='text-gray-400' />
+                )}
+              </div>
+            )}
             <div className='text-xs text-gray-500 dark:text-gray-400'>
               {!initialLoaded
                 ? t('正在加载签到状态...')
@@ -357,7 +381,7 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
             {/* 今日翻倍提示：与日历徽章、宝箱同一套像素语言，保证「双倍」
                 在整张卡片里是同一个视觉。已签到时也保留，让用户知道刚才
                 那笔是加倍到账的。 */}
-            {initialLoaded && todayIsDouble && (
+            {initialLoaded && todayIsDouble && !embedded && (
               <PixelTag className='mt-1'>
                 <PixelSparkle size={10} color='#2A1A0D' />
                 {t('今日额度')} ×{formatMultiplier(doubleMultiplier)}
@@ -406,12 +430,14 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
       )}
 
       {/* 可折叠内容 */}
-      <Collapsible isOpen={isCollapsed === false} keepDOM>
+      <Collapsible isOpen={embedded || isCollapsed === false} keepDOM>
         {/* 签到统计：三项合并到一条内，用竖分隔线区隔，比三个独立色块更紧凑。
             配色用 semi-color-* token —— slate/green/orange 这些默认色板在本项目
             的 tailwind 配置里被移除了，写了不生效（原来的 bg-slate-50 其实一直
             是透明的）。 */}
-        <div className='flex items-stretch mb-4 mt-4 rounded-lg bg-semi-color-fill-0 overflow-hidden'>
+        <div
+          className={`flex items-stretch rounded-lg bg-semi-color-fill-0 overflow-hidden ${embedded ? 'mt-3 mb-3' : 'mt-4 mb-4'}`}
+        >
           {[
             {
               icon: <CalendarCheck size={14} />,
@@ -557,6 +583,8 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
             @media (max-width: 640px) {
               .checkin-calendar .checkin-chest-closed { left: 3px; bottom: 3px; }
               .checkin-calendar .checkin-double-badge { top: -4px; right: -4px; }
+              /* 手机上格子只有 45px 宽，宝箱缩一号，避免压到右上角的日期 */
+              .checkin-calendar .checkin-chest-closed > svg { width: 24px; height: 24px; }
             }
             .checkin-calendar .semi-calendar {
               font-size: 13px;
@@ -590,6 +618,13 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
               font-size: 12px;
               z-index: 1;
             }
+            /* 每月 1 号显示成「12月 1日」，手机上格子只有 45px 宽会被裁掉，字号收一点 */
+            @media (max-width: 640px) {
+              .checkin-calendar .semi-calendar-month-date {
+                font-size: 10px;
+                right: 2px;
+              }
+            }
             .checkin-calendar .semi-calendar-month-same {
               background: transparent;
             }
@@ -604,6 +639,9 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
           `}</style>
             <Calendar
               mode='month'
+              // 弹窗里限定高度：Semi 月视图默认 600px 高，每行 111px，弹窗会上下顶满屏幕。
+              // 360 = 表头 43 + 5 行约 63px（6 行的月份约 53px），格子接近正方形。
+              height={embedded ? (isMobile ? 320 : 360) : undefined}
               onChange={handleMonthChange}
               dateGridRender={(dateString, date) => dateRender(dateString)}
             />
@@ -614,7 +652,13 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
             原来三条里，「每日签到可获得随机额度奖励」与卡片顶部副标题完全重复，
             「每日仅可签到一次」点一次按钮就知道了 —— 都删掉。
             双倍规则只在配置了翻倍日时才提示。 */}
-        <div className='mt-3 px-2.5 py-2 bg-semi-color-fill-0 rounded-lg'>
+        <div
+          className={
+            embedded
+              ? 'mt-2 px-1'
+              : 'mt-3 px-2.5 py-2 bg-semi-color-fill-0 rounded-lg'
+          }
+        >
           <Typography.Text type='tertiary' className='text-xs'>
             {t('签到奖励将直接添加到您的账户余额')}
             {doubleWeekdays.length > 0 &&
@@ -631,7 +675,7 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
         multiplierLabel={`×${formatMultiplier(doubleMultiplier)}`}
         onClose={() => setReward((r) => ({ ...r, visible: false }))}
       />
-    </Card>
+    </Shell>
   );
 };
 

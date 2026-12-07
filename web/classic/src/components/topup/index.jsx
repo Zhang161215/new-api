@@ -903,15 +903,21 @@ const TopUp = () => {
     return amount + ' ' + t('元');
   };
 
+  // 本站：应付金额请求的序号。连续改金额时（比如输入框失焦被纠正成最低值、紧接着又点了预设），
+  // 先发的请求可能后返回，把页面上的「待支付金额」盖回旧值；只认最后一次请求的结果。
+  const amountRequestSeq = useRef(0);
+
   const getAmount = async (value) => {
     if (value === undefined) {
       value = topUpCount;
     }
+    const seq = ++amountRequestSeq.current;
     setAmountLoading(true);
     try {
       const res = await API.post('/api/user/amount', {
         amount: parseFloat(value),
       });
+      if (seq !== amountRequestSeq.current) return;
       if (res !== undefined) {
         const { message, data } = res.data;
         if (message === 'success') {
@@ -926,7 +932,7 @@ const TopUp = () => {
     } catch (err) {
       // amount fetch failed silently
     }
-    setAmountLoading(false);
+    if (seq === amountRequestSeq.current) setAmountLoading(false);
   };
 
   const getStripeAmount = async (value) => {
@@ -986,6 +992,8 @@ const TopUp = () => {
     const discount = preset.discount || topupInfo.discount[preset.value] || 1.0;
     const discountedAmount = preset.value * priceRatio * discount;
     setAmount(discountedAmount);
+    // 本站：前端估算没算分组充值倍率，再以后端算的应付金额为准（同时作废还在路上的旧请求）
+    getAmount(preset.value);
   };
 
   // 格式化大数字显示

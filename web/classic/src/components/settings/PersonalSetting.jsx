@@ -41,7 +41,7 @@ import UserInfoHeader from './personal/components/UserInfoHeader';
 import AccountManagement from './personal/cards/AccountManagement';
 import NotificationSettings from './personal/cards/NotificationSettings';
 import PreferencesSettings from './personal/cards/PreferencesSettings';
-import CheckinCalendar from './personal/cards/CheckinCalendar';
+import CheckinEntryCard from './personal/cards/CheckinEntryCard';
 import EmailBindModal from './personal/modals/EmailBindModal';
 import WeChatBindModal from './personal/modals/WeChatBindModal';
 import AccountDeleteModal from './personal/modals/AccountDeleteModal';
@@ -628,15 +628,17 @@ const PersonalSetting = () => {
               <NotificationSettings
                 t={t}
                 notificationSettings={notificationSettings}
-                handleNotificationSettingChange={handleNotificationSettingChange}
+                handleNotificationSettingChange={
+                  handleNotificationSettingChange
+                }
                 saveNotificationSettings={saveNotificationSettings}
               />
             </div>
 
-            {/* 右侧辅栏：每日签到（启用时）+ 语言偏好 */}
+            {/* 右侧辅栏：每日签到入口（启用时，点按钮弹窗签到）+ 语言偏好 */}
             <div className='flex flex-col gap-4 md:gap-5 min-w-0 xl:sticky xl:top-[76px]'>
               {status?.checkin_enabled && (
-                <CheckinCalendar
+                <CheckinEntryCard
                   t={t}
                   status={status}
                   turnstileEnabled={turnstileEnabled}
