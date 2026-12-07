@@ -17,203 +17,209 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+/*
+对齐新版 new-api features/profile/components/profile-header.tsx：
+去掉旧版深青色封面图和红色余额角标，改为极简圆角边框资料卡 + 底部三列分隔数据条（与钱包页统一）。
+*/
+
+import React, { useState } from 'react';
+import { Avatar, Tag } from '@douyinfe/semi-ui';
 import {
-  Avatar,
-  Card,
-  Tag,
-  Divider,
-  Typography,
-  Badge,
-} from '@douyinfe/semi-ui';
-import {
+  copy,
   isRoot,
   isAdmin,
   renderQuota,
+  showSuccess,
   stringToColor,
 } from '../../../../helpers';
-import { Coins, BarChart2, Users } from 'lucide-react';
+import {
+  Activity,
+  BarChart3,
+  Check,
+  Copy,
+  WalletCards,
+} from 'lucide-react';
 
 const UserInfoHeader = ({ t, userState }) => {
-  const getUsername = () => {
-    if (userState.user) {
-      return userState.user.username;
-    } else {
-      return 'null';
+  const [copiedId, setCopiedId] = useState(false);
+  const user = userState?.user;
+  const username = user?.username || '';
+  const displayName = user?.display_name || username || '-';
+
+  const avatarText = (username || displayName || 'NA').slice(0, 2).toUpperCase();
+
+  const roleLabel = isRoot()
+    ? t('超级管理员')
+    : isAdmin()
+      ? t('管理员')
+      : t('普通用户');
+
+  const handleCopyId = async () => {
+    if (!user?.id) return;
+    if (await copy(String(user.id))) {
+      setCopiedId(true);
+      showSuccess(t('已复制用户 ID'));
+      window.setTimeout(() => setCopiedId(false), 1500);
     }
   };
 
-  const getAvatarText = () => {
-    const username = getUsername();
-    if (username && username.length > 0) {
-      return username.slice(0, 2).toUpperCase();
-    }
-    return 'NA';
-  };
+  const stats = [
+    {
+      key: 'balance',
+      label: t('当前余额'),
+      value: renderQuota(user?.quota || 0),
+      desc: t('可用于调用的剩余额度'),
+      icon: <WalletCards size={15} />,
+      iconBg: 'rgba(16, 185, 129, 0.12)',
+      iconColor: '#10b981',
+    },
+    {
+      key: 'used',
+      label: t('历史消耗'),
+      value: renderQuota(user?.used_quota || 0),
+      desc: t('累计已消耗额度'),
+      icon: <BarChart3 size={15} />,
+      iconBg: 'rgba(14, 165, 233, 0.12)',
+      iconColor: '#0ea5e9',
+    },
+    {
+      key: 'requests',
+      label: t('API 请求'),
+      value: (user?.request_count || 0).toLocaleString(),
+      desc: t('累计调用请求次数'),
+      icon: <Activity size={15} />,
+      iconBg: 'rgba(139, 92, 246, 0.12)',
+      iconColor: '#8b5cf6',
+    },
+  ];
 
   return (
-    <Card
-      className='!rounded-2xl overflow-hidden'
-      cover={
-        <div
-          className='relative h-32'
+    <div
+      className='rounded-2xl overflow-hidden border'
+      style={{
+        background: 'var(--semi-color-bg-2)',
+        borderColor: 'var(--semi-color-border)',
+      }}
+    >
+      {/* 上半部：用户基础资料 */}
+      <div className='p-4 sm:p-5 flex items-center gap-3.5 sm:gap-4'>
+        <Avatar
+          size='large'
+          shape='square'
+          color={stringToColor(username || 'user')}
           style={{
-            '--palette-primary-darkerChannel': '0 75 80',
-            backgroundImage: `linear-gradient(0deg, rgba(var(--palette-primary-darkerChannel) / 80%), rgba(var(--palette-primary-darkerChannel) / 80%)), url('/cover-4.webp')`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            backgroundRepeat: 'no-repeat',
+            width: 56,
+            height: 56,
+            borderRadius: 14,
+            fontSize: 18,
+            fontWeight: 700,
+            flexShrink: 0,
           }}
         >
-          {/* 用户信息内容 */}
-          <div className='relative z-10 h-full flex flex-col justify-end p-6'>
-            <div className='flex items-center'>
-              <div className='flex items-stretch gap-3 sm:gap-4 flex-1 min-w-0'>
-                <Avatar size='large' color={stringToColor(getUsername())}>
-                  {getAvatarText()}
-                </Avatar>
-                <div className='flex-1 min-w-0 flex flex-col justify-between'>
-                  <div
-                    className='text-3xl font-bold truncate'
-                    style={{ color: 'white' }}
-                  >
-                    {getUsername()}
-                  </div>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    {isRoot() ? (
-                      <Tag
-                        size='large'
-                        shape='circle'
-                        style={{ color: 'white' }}
-                      >
-                        {t('超级管理员')}
-                      </Tag>
-                    ) : isAdmin() ? (
-                      <Tag
-                        size='large'
-                        shape='circle'
-                        style={{ color: 'white' }}
-                      >
-                        {t('管理员')}
-                      </Tag>
-                    ) : (
-                      <Tag
-                        size='large'
-                        shape='circle'
-                        style={{ color: 'white' }}
-                      >
-                        {t('普通用户')}
-                      </Tag>
-                    )}
-                    <Tag size='large' shape='circle' style={{ color: 'white' }}>
-                      ID: {userState?.user?.id}
-                    </Tag>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      }
-    >
-      {/* 当前余额和桌面版统计信息 */}
-      <div className='flex items-start justify-between gap-6'>
-        {/* 当前余额显示 */}
-        <Badge count={t('当前余额')} position='rightTop' type='danger'>
-          <div className='text-2xl sm:text-3xl md:text-4xl font-bold tracking-wide'>
-            {renderQuota(userState?.user?.quota)}
-          </div>
-        </Badge>
+          {avatarText}
+        </Avatar>
 
-        {/* 桌面版统计信息（Semi UI 卡片） */}
-        <div className='hidden lg:block flex-shrink-0'>
-          <Card
-            size='small'
-            className='!rounded-xl'
-            bodyStyle={{ padding: '12px 16px' }}
+        <div className='min-w-0 flex-1'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <h1
+              className='m-0 text-xl sm:text-2xl font-semibold tracking-tight truncate'
+              style={{ color: 'var(--semi-color-text-0)' }}
+            >
+              {displayName}
+            </h1>
+            <Tag size='small' color='grey' shape='circle'>
+              {roleLabel}
+            </Tag>
+            {user?.id ? (
+              <button
+                type='button'
+                onClick={handleCopyId}
+                className='inline-flex items-center gap-1 h-5 px-2 rounded-full text-xs font-mono border cursor-pointer transition-opacity hover:opacity-80'
+                style={{
+                  background: 'rgba(14, 165, 233, 0.1)',
+                  borderColor: 'rgba(14, 165, 233, 0.25)',
+                  color: '#0284c7',
+                }}
+                title={t('点击复制用户 ID')}
+              >
+                <span>ID {user.id}</span>
+                {copiedId ? <Check size={11} /> : <Copy size={11} />}
+              </button>
+            ) : null}
+          </div>
+
+          <div
+            className='mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm'
+            style={{ color: 'var(--semi-color-text-2)' }}
           >
-            <div className='flex items-center gap-4'>
-              <div className='flex items-center gap-2'>
-                <Coins size={16} />
-                <Typography.Text size='small' type='tertiary'>
-                  {t('历史消耗')}
-                </Typography.Text>
-                <Typography.Text size='small' type='tertiary' strong>
-                  {renderQuota(userState?.user?.used_quota)}
-                </Typography.Text>
-              </div>
-              <Divider layout='vertical' />
-              <div className='flex items-center gap-2'>
-                <BarChart2 size={16} />
-                <Typography.Text size='small' type='tertiary'>
-                  {t('请求次数')}
-                </Typography.Text>
-                <Typography.Text size='small' type='tertiary' strong>
-                  {userState.user?.request_count || 0}
-                </Typography.Text>
-              </div>
-              <Divider layout='vertical' />
-              <div className='flex items-center gap-2'>
-                <Users size={16} />
-                <Typography.Text size='small' type='tertiary'>
-                  {t('用户分组')}
-                </Typography.Text>
-                <Typography.Text size='small' type='tertiary' strong>
-                  {userState?.user?.group || t('默认')}
-                </Typography.Text>
-              </div>
-            </div>
-          </Card>
+            {username && <span className='truncate'>@{username}</span>}
+            {user?.email && (
+              <>
+                <span style={{ opacity: 0.4 }}>•</span>
+                <span className='truncate'>{user.email}</span>
+              </>
+            )}
+            <span style={{ opacity: 0.4 }}>•</span>
+            <span className='truncate'>
+              {t('分组')}: {user?.group || t('default')}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* 移动端和中等屏幕统计信息卡片 */}
-      <div className='lg:hidden mt-2'>
-        <Card
-          size='small'
-          className='!rounded-xl'
-          bodyStyle={{ padding: '12px 16px' }}
-        >
-          <div className='space-y-3'>
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-2'>
-                <Coins size={16} />
-                <Typography.Text size='small' type='tertiary'>
-                  {t('历史消耗')}
-                </Typography.Text>
-              </div>
-              <Typography.Text size='small' type='tertiary' strong>
-                {renderQuota(userState?.user?.used_quota)}
-              </Typography.Text>
+      {/* 下半部：三列分隔数据条（对齐新版 ProfileHeader / WalletStatsCard） */}
+      <div
+        className='grid grid-cols-3 border-t'
+        style={{ borderColor: 'var(--semi-color-border)' }}
+      >
+        {stats.map((item, idx) => (
+          <div
+            key={item.key}
+            className='min-w-0 px-3 py-3 sm:px-5 sm:py-4'
+            style={
+              idx > 0
+                ? { borderLeft: '1px solid var(--semi-color-border)' }
+                : undefined
+            }
+          >
+            <div className='flex items-center gap-2'>
+              <span
+                className='inline-flex items-center justify-center rounded-lg flex-shrink-0'
+                style={{
+                  width: 28,
+                  height: 28,
+                  background: item.iconBg,
+                  color: item.iconColor,
+                }}
+              >
+                {item.icon}
+              </span>
+              <span
+                className='text-xs font-medium truncate'
+                style={{ color: 'var(--semi-color-text-2)' }}
+              >
+                {item.label}
+              </span>
             </div>
-            <Divider margin='8px' />
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-2'>
-                <BarChart2 size={16} />
-                <Typography.Text size='small' type='tertiary'>
-                  {t('请求次数')}
-                </Typography.Text>
-              </div>
-              <Typography.Text size='small' type='tertiary' strong>
-                {userState.user?.request_count || 0}
-              </Typography.Text>
+            <div
+              className='mt-2 font-mono text-base sm:text-2xl font-bold tracking-tight truncate'
+              style={{
+                color: 'var(--semi-color-text-0)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {item.value}
             </div>
-            <Divider margin='8px' />
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-2'>
-                <Users size={16} />
-                <Typography.Text size='small' type='tertiary'>
-                  {t('用户分组')}
-                </Typography.Text>
-              </div>
-              <Typography.Text size='small' type='tertiary' strong>
-                {userState?.user?.group || t('默认')}
-              </Typography.Text>
+            <div
+              className='mt-0.5 text-xs hidden sm:block truncate'
+              style={{ color: 'var(--semi-color-text-2)', opacity: 0.8 }}
+            >
+              {item.desc}
             </div>
           </div>
-        </Card>
+        ))}
       </div>
-    </Card>
+    </div>
   );
 };
 

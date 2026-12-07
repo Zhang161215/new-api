@@ -599,25 +599,13 @@ const PersonalSetting = () => {
     <div className='mt-[60px]'>
       <div className='flex justify-center'>
         <div className='w-full px-2'>
-          {/* 顶部用户信息区域 */}
+          {/* 顶部用户信息区域（对齐新版 ProfileHeader） */}
           <UserInfoHeader t={t} userState={userState} />
 
-          {/* 签到日历 - 仅在启用时显示 */}
-          {status?.checkin_enabled && (
-            <div className='mt-4 md:mt-6'>
-              <CheckinCalendar
-                t={t}
-                status={status}
-                turnstileEnabled={turnstileEnabled}
-                turnstileSiteKey={turnstileSiteKey}
-              />
-            </div>
-          )}
-
-          {/* 账户管理和其他设置 */}
-          <div className='grid grid-cols-1 xl:grid-cols-2 items-start gap-4 md:gap-6 mt-4 md:mt-6'>
-            {/* 左侧：账户管理设置 */}
-            <div className='flex flex-col gap-4 md:gap-6'>
+          {/* 主体非对称双栏（对齐新版 features/profile/index.tsx）：左主设置 / 右侧签到与偏好 */}
+          <div className='grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.52fr)] items-start gap-4 md:gap-5 mt-4 md:mt-5 pb-8'>
+            {/* 左侧主栏：账户管理 + 通知与告警设置 */}
+            <div className='flex flex-col gap-4 md:gap-5 min-w-0'>
               <AccountManagement
                 t={t}
                 userState={userState}
@@ -637,17 +625,27 @@ const PersonalSetting = () => {
                 onPasskeyDelete={handleRemovePasskey}
               />
 
-              {/* 偏好设置（语言等） */}
-              <PreferencesSettings t={t} />
+              <NotificationSettings
+                t={t}
+                notificationSettings={notificationSettings}
+                handleNotificationSettingChange={handleNotificationSettingChange}
+                saveNotificationSettings={saveNotificationSettings}
+              />
             </div>
 
-            {/* 右侧：其他设置 */}
-            <NotificationSettings
-              t={t}
-              notificationSettings={notificationSettings}
-              handleNotificationSettingChange={handleNotificationSettingChange}
-              saveNotificationSettings={saveNotificationSettings}
-            />
+            {/* 右侧辅栏：每日签到（启用时）+ 语言偏好 */}
+            <div className='flex flex-col gap-4 md:gap-5 min-w-0 xl:sticky xl:top-[76px]'>
+              {status?.checkin_enabled && (
+                <CheckinCalendar
+                  t={t}
+                  status={status}
+                  turnstileEnabled={turnstileEnabled}
+                  turnstileSiteKey={turnstileSiteKey}
+                />
+              )}
+
+              <PreferencesSettings t={t} />
+            </div>
           </div>
         </div>
       </div>

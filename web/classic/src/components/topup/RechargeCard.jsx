@@ -18,17 +18,16 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /*
-本站 12-07：充值卡片改版（参考新版前端 features/wallet/components/recharge-form-card.tsx）。
-- 1 选择金额（预设 + 其他金额在同一组里）→ 2 选择支付方式 → 底部结算条「立即充值」。
-- 整页只有「立即充值」一个实心主按钮，作为操作重点；品牌色 #009767。
-- 不再显示按汇率换算的「实付 $x / 节省 $x」；有充值赠送时显示赠送和到账。
-- 兑换码挪到页面右侧单独的卡片（RedeemCard）。
+对齐新版钱包左侧「站内充值」卡片：
+- 3 列预设金额网格（含充值赠送角标）
+- 自定义金额胶囊输入框 + 待支付金额胶囊并排
+- 付款方式卡片网格 + 通栏天蓝「立即充值」主按钮（与右侧「兑换额度」对称）
 */
 
 import React, { useState } from 'react';
-import { Banner, Button, Card, InputNumber, Spin } from '@douyinfe/semi-ui';
+import { Banner, Card, InputNumber, Spin } from '@douyinfe/semi-ui';
 import { SiAlipay, SiWechat, SiStripe } from 'react-icons/si';
-import { Check, CreditCard, Wallet } from 'lucide-react';
+import { Check, CreditCard, WalletCards } from 'lucide-react';
 import { useActualTheme } from '../../context/Theme';
 import { getCurrencyConfig } from '../../helpers/render';
 import {
@@ -40,16 +39,16 @@ import {
 
 const payMethodIcon = (payMethod, actualTheme) => {
   if (payMethod.type === 'alipay')
-    return <SiAlipay size={20} color='#1677FF' />;
-  if (payMethod.type === 'wxpay') return <SiWechat size={20} color='#07C160' />;
+    return <SiAlipay size={18} color='#1677FF' />;
+  if (payMethod.type === 'wxpay') return <SiWechat size={18} color='#07C160' />;
   if (payMethod.type === 'stripe')
-    return <SiStripe size={20} color='#635BFF' />;
+    return <SiStripe size={18} color='#635BFF' />;
   if (payMethod.icon) {
     return (
       <img
         src={payMethod.icon}
         alt={payMethod.name}
-        style={{ width: 20, height: 20, objectFit: 'contain' }}
+        style={{ width: 18, height: 18, objectFit: 'contain' }}
       />
     );
   }
@@ -62,19 +61,18 @@ const payMethodIcon = (payMethod, actualTheme) => {
             : '/waffo-logo-light.svg'
         }
         alt='Waffo'
-        style={{ width: 20, height: 20, objectFit: 'contain' }}
+        style={{ width: 18, height: 18, objectFit: 'contain' }}
       />
     );
   }
   return (
     <CreditCard
-      size={20}
+      size={18}
       color={payMethod.color || 'var(--semi-color-text-2)'}
     />
   );
 };
 
-// 易支付（支付宝/微信/自定义）应付金额是人民币；Stripe、Waffo 的金额在各自支付页确认
 const isEpayMethod = (type) =>
   !!type &&
   type !== 'stripe' &&
@@ -117,7 +115,6 @@ const RechargeCard = ({
     enableWaffoPancakeTopUp;
 
   const { symbol, rate, type: currencyType } = getCurrencyConfig();
-  // 金额用短格式（$100 而不是 $100.00）
   const shortMoney = (value) => {
     if (currencyType === 'TOKENS') return renderQuotaWithAmount(value);
     const n = Number(value) * rate;
@@ -129,9 +126,6 @@ const RechargeCard = ({
   const amountNumber = Number(topUpCount || 0);
   const inputBonusPercent = getTopupBonusPercent(bonusConfig, amountNumber);
   const inputBonusAmount = getTopupBonusAmount(bonusConfig, amountNumber);
-  const isCustomActive = !presetAmounts.some(
-    (preset) => preset.value === selectedPreset,
-  );
 
   const onAmountChange = (value) => {
     const n = Number.parseInt(value, 10);
@@ -159,7 +153,6 @@ const RechargeCard = ({
     };
   };
 
-  // 选中的支付方式不可用（比如金额低于它的最低充值）时，自动落到第一个可用的
   const enabledPayMethods = regularPayMethods.filter(
     (payMethod) => !isPayMethodDisabled(payMethod).disabled,
   );
@@ -176,23 +169,21 @@ const RechargeCard = ({
     <div className='wallet-card wallet-card-main'>
       <div className='wallet-card-head'>
         <div className='wallet-card-title'>
-          <span className='wallet-card-icon'>
-            <Wallet size={16} />
+          <span className='wallet-icon-badge tone-success'>
+            <WalletCards size={15} />
           </span>
           <div className='min-w-0'>
-            <div className='wallet-card-name'>{t('账户充值')}</div>
-            <div className='wallet-card-desc'>
-              {t('选择金额和支付方式，支付完成后自动到账')}
-            </div>
+            <div className='wallet-card-name'>{t('站内充值')}</div>
+            <div className='wallet-card-desc'>{t('选择金额和支付方式')}</div>
           </div>
         </div>
         {bonusTiers.length > 0 && (
-          <span className='wallet-bonus-chip'>
-            {t('充值赠送')}{' '}
+          <span className='wallet-bonus-pill'>
+            {t('满送')}{' '}
             {bonusTiers
               .map(
                 (tier) =>
-                  `${t('满')} ${shortMoney(tier.threshold)} ${t('送')} ${formatBonusPercent(tier.percent)}`,
+                  `${shortMoney(tier.threshold)}+${formatBonusPercent(tier.percent)}`,
               )
               .join(' · ')}
           </span>
@@ -207,85 +198,89 @@ const RechargeCard = ({
         ) : hasOnlineTopUp || enableCreemTopUp ? (
           <>
             {hasOnlineTopUp && (
-              <div>
-                <div className='wallet-label'>
-                  <span className='wallet-step'>1</span>
-                  <span>{t('选择充值金额')}</span>
-                  <span className='wallet-label-note'>
-                    {t('最低充值 {{amount}}', {
-                      amount: shortMoney(minTopUp),
-                    })}
-                    {currencyType !== 'USD' &&
-                      currencyType !== 'TOKENS' &&
-                      ` · 1 $ = ${rate.toFixed(2)} ${symbol}`}
-                  </span>
-                </div>
-                <div className='wallet-presets'>
-                  {presetAmounts.map((preset) => {
-                    const discount =
-                      preset.discount ||
-                      topupInfo?.discount?.[preset.value] ||
-                      1.0;
-                    const hasDiscount = discount < 1.0;
-                    const presetBonusPercent = getTopupBonusPercent(
-                      bonusConfig,
-                      preset.value,
-                    );
-                    const presetBonus = getTopupBonusAmount(
-                      bonusConfig,
-                      preset.value,
-                    );
-                    return (
-                      <button
-                        type='button'
-                        key={preset.value}
-                        className={`wallet-preset${selectedPreset === preset.value ? ' is-active' : ''}`}
-                        onClick={() => selectPresetAmount(preset)}
-                      >
-                        <div className='wallet-preset-top'>
-                          <span className='wallet-preset-value'>
-                            {shortMoney(preset.value)}
-                          </span>
-                          {presetBonus > 0 ? (
-                            <span className='wallet-preset-badge'>
-                              {t('送')} {formatBonusPercent(presetBonusPercent)}
+              <>
+                {presetAmounts.length > 0 && (
+                  <div className='wallet-section'>
+                    <div className='wallet-section-head'>
+                      <span className='wallet-section-label-plain'>
+                        {t('金额')}
+                      </span>
+                      <span className='wallet-section-note'>
+                        {t('最低充值 {{amount}}', {
+                          amount: shortMoney(minTopUp),
+                        })}
+                        {currencyType !== 'USD' &&
+                          currencyType !== 'TOKENS' &&
+                          ` · 1 $ = ${rate.toFixed(2)} ${symbol}`}
+                      </span>
+                    </div>
+                    <div className='wallet-presets'>
+                      {presetAmounts.map((preset) => {
+                        const discount =
+                          preset.discount ||
+                          topupInfo?.discount?.[preset.value] ||
+                          1.0;
+                        const hasDiscount = discount < 1.0;
+                        const presetBonusPercent = getTopupBonusPercent(
+                          bonusConfig,
+                          preset.value,
+                        );
+                        const presetBonus = getTopupBonusAmount(
+                          bonusConfig,
+                          preset.value,
+                        );
+                        return (
+                          <button
+                            type='button'
+                            key={preset.value}
+                            className={`wallet-preset${selectedPreset === preset.value ? ' is-active' : ''}`}
+                            onClick={() => selectPresetAmount(preset)}
+                          >
+                            <div className='wallet-preset-top'>
+                              <span className='wallet-preset-value'>
+                                {shortMoney(preset.value)}
+                              </span>
+                              {presetBonus > 0 ? (
+                                <span className='wallet-preset-badge'>
+                                  +{formatBonusPercent(presetBonusPercent)}
+                                </span>
+                              ) : hasDiscount ? (
+                                <span className='wallet-preset-badge'>
+                                  {(discount * 10).toFixed(1)}
+                                  {t('折')}
+                                </span>
+                              ) : null}
+                            </div>
+                            <span className='wallet-preset-sub'>
+                              {presetBonus > 0
+                                ? `${t('赠送')} ${renderQuotaWithAmount(presetBonus)}`
+                                : `${t('到账')} ${renderQuotaWithAmount(preset.value)}`}
                             </span>
-                          ) : hasDiscount ? (
-                            <span className='wallet-preset-badge'>
-                              {(discount * 10).toFixed(1)}
-                              {t('折')}
-                            </span>
-                          ) : null}
-                        </div>
-                        {presetBonus > 0 && (
-                          <span className='wallet-preset-sub'>
-                            {t('赠送')} {renderQuotaWithAmount(presetBonus)}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                  <div
-                    className={`wallet-preset wallet-preset-custom${isCustomActive ? ' is-active' : ''}`}
-                  >
-                    <span className='wallet-preset-custom-label'>
-                      {t('其他金额')}
-                    </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className='wallet-section'>
+                  <div className='wallet-section-label-plain'>
+                    {t('自定义金额')}
+                  </div>
+                  <div className='wallet-custom-row'>
                     <InputNumber
-                      className='wallet-amount-input'
-                      value={isCustomActive ? topUpCount : ''}
+                      className='wallet-custom-input'
+                      size='large'
+                      value={topUpCount}
                       min={minTopUp}
                       max={999999999}
                       step={1}
                       precision={0}
                       hideButtons
-                      borderless
                       prefix={currencyType === 'TOKENS' ? undefined : symbol}
                       placeholder={t('输入金额')}
                       onChange={onAmountChange}
                       onBlur={(e) => {
-                        // 选着预设时没输入就离开，保持预设金额不动
-                        if (!isCustomActive) return;
                         const value = Number.parseInt(e.target.value, 10);
                         if (!value || value < 1) {
                           setTopUpCount(minTopUp || 1);
@@ -293,70 +288,118 @@ const RechargeCard = ({
                         }
                       }}
                     />
+                    <div className='wallet-pay-preview'>
+                      <span className='wallet-pay-preview-label'>
+                        {showPayAmount ? t('待支付金额：') : t('预计到账：')}
+                      </span>
+                      <span className='wallet-pay-preview-val'>
+                        {showPayAmount
+                          ? payAmountLoading
+                            ? '…'
+                            : `¥${Number(payAmount || 0).toFixed(2)}`
+                          : renderQuotaWithAmount(amountNumber + inputBonusAmount)}
+                      </span>
+                    </div>
                   </div>
+                  {inputBonusAmount > 0 && (
+                    <div className='wallet-bonus-note'>
+                      {t('本笔赠送')}{' '}
+                      <strong>
+                        +{renderQuotaWithAmount(inputBonusAmount)}（
+                        {formatBonusPercent(inputBonusPercent)}）
+                      </strong>
+                      ，{t('预计入账')}{' '}
+                      <strong>
+                        {renderQuotaWithAmount(amountNumber + inputBonusAmount)}
+                      </strong>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
 
-            {hasOnlineTopUp && regularPayMethods.length > 0 && (
-              <div>
-                <div className='wallet-label'>
-                  <span className='wallet-step'>2</span>
-                  <span>{t('选择支付方式')}</span>
-                </div>
-                <div className='wallet-pay-methods'>
-                  {regularPayMethods.map((payMethod) => {
-                    const { disabled, belowMin, minTopupVal } =
-                      isPayMethodDisabled(payMethod);
-                    const active = activePay?.type === payMethod.type;
-                    return (
-                      <button
-                        type='button'
-                        key={payMethod.type}
-                        className={`wallet-pay${active ? ' is-active' : ''}`}
-                        disabled={disabled}
-                        onClick={() => setSelectedPay(payMethod.type)}
-                      >
-                        <span className='wallet-pay-icon'>
-                          {payMethodIcon(payMethod, actualTheme)}
-                        </span>
-                        <span className='wallet-pay-text'>
-                          <span className='wallet-pay-name'>
-                            {payMethod.name}
-                          </span>
-                          {disabled && belowMin && (
-                            <span className='wallet-pay-note'>
-                              {t('最低充值')} {minTopupVal}
+                {regularPayMethods.length > 0 && (
+                  <div className='wallet-section'>
+                    <div className='wallet-section-label-plain'>
+                      {t('付款方式')}
+                    </div>
+                    <div className='wallet-pay-methods'>
+                      {regularPayMethods.map((payMethod) => {
+                        const { disabled, belowMin, minTopupVal } =
+                          isPayMethodDisabled(payMethod);
+                        const active = activePay?.type === payMethod.type;
+                        return (
+                          <button
+                            type='button'
+                            key={payMethod.type}
+                            className={`wallet-pay${active ? ' is-active' : ''}`}
+                            disabled={disabled}
+                            onClick={() => setSelectedPay(payMethod.type)}
+                          >
+                            <span className='wallet-pay-icon'>
+                              {payMethodIcon(payMethod, actualTheme)}
                             </span>
-                          )}
-                        </span>
-                        {active && (
-                          <span className='wallet-pay-check'>
-                            <Check size={12} strokeWidth={3} />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                            <span className='wallet-pay-text'>
+                              <span className='wallet-pay-name'>
+                                {payMethod.name}
+                              </span>
+                              {disabled && belowMin ? (
+                                <span className='wallet-pay-note'>
+                                  {t('最低充值')} {minTopupVal}
+                                </span>
+                              ) : inputBonusAmount > 0 &&
+                                isEpayMethod(payMethod.type) ? (
+                                <span className='wallet-pay-bonus'>
+                                  {t('赠送')} {formatBonusPercent(inputBonusPercent)}
+                                </span>
+                              ) : null}
+                            </span>
+                            {active && (
+                              <span className='wallet-pay-check'>
+                                <Check size={11} strokeWidth={3} />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type='button'
+                      className='wallet-primary-pill-btn'
+                      disabled={!canPay || !!paymentLoading}
+                      onClick={() => activePay && preTopUp(activePay.type)}
+                    >
+                      {paymentLoading
+                        ? t('正在发起支付...')
+                        : belowMinTopUp
+                          ? t('最低充值 {{amount}}', {
+                              amount: shortMoney(minTopUp),
+                            })
+                          : showPayAmount && !payAmountLoading
+                            ? `${t('立即充值')} · ¥${Number(payAmount || 0).toFixed(2)}`
+                            : t('立即充值')}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
 
             {enableCreemTopUp && creemProducts.length > 0 && (
-              <div>
-                <div className='wallet-label'>{t('Creem 充值')}</div>
-                <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3'>
+              <div className='wallet-section'>
+                <div className='wallet-section-label-plain'>
+                  {t('Creem 充值')}
+                </div>
+                <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
                   {creemProducts.map((product, index) => (
                     <Card
                       key={index}
                       onClick={() => creemPreTopUp(product)}
                       className='cursor-pointer !rounded-xl transition-all hover:shadow-md'
-                      bodyStyle={{ textAlign: 'center', padding: '16px' }}
+                      bodyStyle={{ textAlign: 'center', padding: '14px' }}
                     >
-                      <div className='font-medium text-lg mb-2'>
+                      <div className='font-medium text-base mb-1'>
                         {product.name}
                       </div>
-                      <div className='text-sm mb-2'>
+                      <div className='text-xs mb-2 text-[var(--semi-color-text-2)]'>
                         {t('充值额度')}: {product.quota}
                       </div>
                       <div className='text-lg font-semibold'>
@@ -380,47 +423,6 @@ const RechargeCard = ({
           />
         )}
       </div>
-
-      {!statusLoading && hasOnlineTopUp && regularPayMethods.length > 0 && (
-        <div className='wallet-checkout'>
-          <div className='wallet-checkout-info'>
-            {showPayAmount && (
-              <div className='wallet-checkout-pay'>
-                <span className='wallet-checkout-label'>{t('应付')}</span>
-                <span className='wallet-checkout-amount'>
-                  {payAmountLoading
-                    ? '…'
-                    : `¥${Number(payAmount || 0).toFixed(2)}`}
-                </span>
-              </div>
-            )}
-            <div className='wallet-checkout-credit'>
-              {t('到账')}{' '}
-              <strong>
-                {renderQuotaWithAmount(amountNumber + inputBonusAmount)}
-              </strong>
-              {inputBonusAmount > 0 && (
-                <span className='wallet-checkout-bonus'>
-                  {t('含赠送')} {renderQuotaWithAmount(inputBonusAmount)}（
-                  {formatBonusPercent(inputBonusPercent)}）
-                </span>
-              )}
-            </div>
-          </div>
-          <Button
-            className='wallet-checkout-btn'
-            theme='solid'
-            size='large'
-            disabled={!canPay}
-            loading={paymentLoading}
-            onClick={() => activePay && preTopUp(activePay.type)}
-          >
-            {belowMinTopUp
-              ? t('最低充值 {{amount}}', { amount: shortMoney(minTopUp) })
-              : t('立即充值')}
-          </Button>
-        </div>
-      )}
     </div>
   );
 };

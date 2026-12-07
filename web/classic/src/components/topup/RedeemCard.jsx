@@ -18,13 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /*
-本站 12-07：钱包页右侧的兑换码卡片（原来在充值卡片底部）。按钮用浅色，不和「立即充值」抢视线。
+对齐新版钱包右侧「兑换码充值」卡片：
+柔和琥珀图标徽章 + 可选购卡引导卡 + 胶囊输入框 + 通栏天蓝「兑换额度」主按钮。
 */
 
 import React from 'react';
-import { Banner, Button, Input } from '@douyinfe/semi-ui';
-import { IconGift } from '@douyinfe/semi-icons';
-import { Ticket } from 'lucide-react';
+import { Banner, Input } from '@douyinfe/semi-ui';
+import { ExternalLink, Gift, Ticket } from 'lucide-react';
 
 const RedeemCard = ({
   t,
@@ -39,49 +39,65 @@ const RedeemCard = ({
   <div className='wallet-card'>
     <div className='wallet-card-head'>
       <div className='wallet-card-title'>
-        <span className='wallet-card-icon is-muted'>
-          <Ticket size={16} />
+        <span className='wallet-icon-badge tone-amber'>
+          <Gift size={15} />
         </span>
         <div className='min-w-0'>
           <div className='wallet-card-name'>{t('兑换码充值')}</div>
-          <div className='wallet-card-desc'>
-            {t('输入兑换码，额度立即到账')}
-          </div>
+          <div className='wallet-card-desc'>{t('输入您的兑换码')}</div>
         </div>
       </div>
     </div>
-    <div className='wallet-card-body wallet-card-body-tight'>
+
+    <div className='wallet-card-body'>
       {enableRedemption ? (
         <>
-          <div className='flex gap-2'>
+          {topUpLink && (
+            <div className='wallet-buy-card'>
+              <div className='wallet-buy-card-top'>
+                <span className='wallet-buy-card-ico'>
+                  <Ticket size={15} />
+                </span>
+                <div>
+                  <div className='wallet-buy-card-title'>{t('购买兑换码')}</div>
+                  <div className='wallet-buy-card-desc'>
+                    {t('先去购卡站购买充值卡，再把兑换码粘贴到下方完成充值。')}
+                  </div>
+                </div>
+              </div>
+              <button
+                type='button'
+                className='wallet-buy-card-btn'
+                onClick={openTopUpLink}
+              >
+                <span>{t('前往购卡站')}</span>
+                <ExternalLink size={13} />
+              </button>
+            </div>
+          )}
+
+          <div className='wallet-section'>
+            <div className='wallet-section-label-plain'>
+              {t('有兑换码吗？')}
+            </div>
             <Input
+              className='wallet-pill-input'
+              size='large'
               value={redemptionCode}
               onChange={(value) => setRedemptionCode(value)}
-              placeholder={t('请输入兑换码')}
-              prefix={<IconGift />}
+              placeholder={t('输入您的兑换码')}
               showClear
               onEnterPress={topUp}
             />
-            <Button
-              theme='light'
-              type='tertiary'
+            <button
+              type='button'
+              className='wallet-primary-pill-btn'
+              disabled={isSubmitting || !String(redemptionCode || '').trim()}
               onClick={topUp}
-              loading={isSubmitting}
             >
-              {t('兑换')}
-            </Button>
+              {isSubmitting ? t('兑换中...') : t('兑换额度')}
+            </button>
           </div>
-          {topUpLink && (
-            <div className='wallet-hint'>
-              {t('在找兑换码？')}
-              <span
-                className='cursor-pointer underline'
-                onClick={openTopUpLink}
-              >
-                {t('购买兑换码')}
-              </span>
-            </div>
-          )}
         </>
       ) : (
         <Banner

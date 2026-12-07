@@ -35,11 +35,12 @@ import { UserContext } from '../../context/User';
 import { StatusContext } from '../../context/Status';
 
 import RechargeCard from './RechargeCard';
-import InviteStrip from './InviteStrip';
 import RedeemCard from './RedeemCard';
+import InviteStrip from './InviteStrip';
 import WalletStats from './WalletStats';
 import SubscriptionPlansCard from './SubscriptionPlansCard';
-import { Receipt, Sparkles } from 'lucide-react';
+import TopupHistoryCard from './TopupHistoryCard';
+import { Sparkles } from 'lucide-react';
 import './wallet.css';
 import TransferModal from './modals/TransferModal';
 import PaymentConfirmModal from './modals/PaymentConfirmModal';
@@ -1076,20 +1077,8 @@ const TopUp = () => {
         )}
       </Modal>
 
-      {/* 主布局区域（本站 12-07 改版：余额主卡片 → 充值（左）+ 兑换码/邀请（右）→ 订阅套餐） */}
+      {/* 主布局区域：三列统计条 → 左「站内充值」+ 右「兑换码充值」等宽双栏 → 可选订阅套餐 → 底部内嵌「历史账单」→ 邀请奖励条 */}
       <div className='wallet-page'>
-        <div className='wallet-header'>
-          <div>
-            <h2 className='wallet-title'>{t('钱包管理')}</h2>
-            <div className='wallet-subtitle'>
-              {t('充值余额、购买套餐、使用兑换码')}
-            </div>
-          </div>
-          <Button icon={<Receipt size={14} />} onClick={handleOpenHistory}>
-            {t('账单')}
-          </Button>
-        </div>
-
         <WalletStats
           t={t}
           user={userState?.user}
@@ -1097,7 +1086,7 @@ const TopUp = () => {
           loading={!userState?.user}
         />
 
-        <div className='wallet-main-grid'>
+        <div className='wallet-two-col'>
           <RechargeCard
             t={t}
             enableOnlineTopUp={enableOnlineTopUp}
@@ -1125,37 +1114,24 @@ const TopUp = () => {
             topupInfo={topupInfo}
           />
 
-          <div className='wallet-side'>
-            <RedeemCard
-              t={t}
-              enableRedemption={topupInfo.enable_redemption !== false}
-              redemptionCode={redemptionCode}
-              setRedemptionCode={setRedemptionCode}
-              topUp={topUp}
-              isSubmitting={isSubmitting}
-              topUpLink={topUpLink}
-              openTopUpLink={openTopUpLink}
-            />
-            <InviteStrip
-              t={t}
-              userState={userState}
-              renderQuota={renderQuota}
-              setOpenTransfer={setOpenTransfer}
-              affLink={affLink}
-              handleAffLinkClick={handleAffLinkClick}
-              complianceConfirmed={
-                topupInfo.payment_compliance_confirmed !== false
-              }
-            />
-          </div>
+          <RedeemCard
+            t={t}
+            enableRedemption={topupInfo.enable_redemption !== false}
+            redemptionCode={redemptionCode}
+            setRedemptionCode={setRedemptionCode}
+            topUp={topUp}
+            isSubmitting={isSubmitting}
+            topUpLink={topUpLink}
+            openTopUpLink={openTopUpLink}
+          />
         </div>
 
         {hasSubscriptionPlans && (
           <div className='wallet-card'>
             <div className='wallet-card-head'>
               <div className='wallet-card-title'>
-                <span className='wallet-card-icon is-muted'>
-                  <Sparkles size={16} />
+                <span className='wallet-icon-badge tone-info'>
+                  <Sparkles size={15} />
                 </span>
                 <div className='min-w-0'>
                   <div className='wallet-card-name'>{t('订阅套餐')}</div>
@@ -1186,6 +1162,20 @@ const TopUp = () => {
             </div>
           </div>
         )}
+
+        <TopupHistoryCard t={t} />
+
+        <InviteStrip
+          t={t}
+          userState={userState}
+          renderQuota={renderQuota}
+          setOpenTransfer={setOpenTransfer}
+          affLink={affLink}
+          handleAffLinkClick={handleAffLinkClick}
+          complianceConfirmed={
+            topupInfo.payment_compliance_confirmed !== false
+          }
+        />
       </div>
     </div>
   );

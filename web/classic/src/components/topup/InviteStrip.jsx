@@ -18,14 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /*
-本站 12-07：钱包页右侧的邀请奖励小卡片（参考新版前端 affiliate-rewards-card.tsx）。
-完整功能（专属邀请码、已邀请用户、返利记录）在 /console/invite，这里只放概况、链接和划转。
+对齐新版 new-api features/wallet/components/affiliate-rewards-card.tsx：
+底部单行三段通栏邀请奖励卡片（标题说明 | 三项统计 | 邀请链接 + 复制 + 划转 + 进入邀请管理）。
 */
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Input } from '@douyinfe/semi-ui';
-import { ArrowRight, Copy, Gift } from 'lucide-react';
+import { ArrowRight, Copy, Share2 } from 'lucide-react';
 import { API } from '../../helpers';
 
 const InviteStrip = ({
@@ -47,8 +47,8 @@ const InviteStrip = ({
       try {
         const res = await API.get('/api/user/affiliate/config');
         if (res?.data?.success) setPercent(res.data.data?.percent ?? null);
-      } catch (e) {
-        // 拿不到比例就只显示通用文案
+      } catch {
+        // ignore
       }
     })();
   }, []);
@@ -60,59 +60,61 @@ const InviteStrip = ({
   ];
 
   return (
-    <div className='wallet-card'>
-      <div className='wallet-card-head'>
-        <div className='wallet-card-title'>
-          <span className='wallet-card-icon is-muted'>
-            <Gift size={16} />
-          </span>
-          <div className='min-w-0'>
-            <div className='wallet-card-name'>{t('邀请奖励')}</div>
-            <div className='wallet-card-desc'>
-              {percent
-                ? t('好友每次充值，你可获得 {{p}}% 返利', { p: percent })
-                : t('邀请好友充值获得返利')}
-            </div>
+    <div className='wallet-card wallet-affiliate-bar'>
+      <div className='wallet-aff-left'>
+        <span className='wallet-icon-badge tone-violet'>
+          <Share2 size={15} />
+        </span>
+        <div className='min-w-0'>
+          <div className='wallet-card-name truncate'>{t('邀请奖励')}</div>
+          <div className='wallet-card-desc truncate'>
+            {percent
+              ? t('好友充值即返 {{p}}%，可随时转入账户余额', { p: percent })
+              : t('邀请好友注册充值获得返利，可随时转入余额')}
           </div>
         </div>
+      </div>
+
+      <div className='wallet-aff-stats'>
+        {stats.map(([label, value]) => (
+          <div key={label} className='wallet-aff-stat'>
+            <div className='wallet-aff-stat-label truncate'>{label}</div>
+            <div className='wallet-aff-stat-val truncate'>{value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className='wallet-aff-actions'>
+        <Input
+          value={affLink}
+          readonly
+          className='wallet-aff-input'
+        />
+        <Button
+          theme='outline'
+          type='tertiary'
+          icon={<Copy size={14} />}
+          onClick={handleAffLinkClick}
+          aria-label={t('复制邀请链接')}
+        />
+        {affQuota > 0 && (
+          <Button
+            theme='solid'
+            disabled={!complianceConfirmed}
+            onClick={() => setOpenTransfer(true)}
+          >
+            {t('划转')}
+          </Button>
+        )}
         <Button
           theme='borderless'
-          size='small'
+          type='tertiary'
           icon={<ArrowRight size={14} />}
           iconPosition='right'
           onClick={() => navigate('/console/invite')}
         >
           {t('管理')}
         </Button>
-      </div>
-      <div className='wallet-card-body wallet-card-body-tight'>
-        <div className='wallet-invite-stats'>
-          {stats.map(([label, value]) => (
-            <div key={label} className='wallet-invite-stat'>
-              <div className='wallet-invite-stat-label truncate'>{label}</div>
-              <div className='wallet-invite-stat-value truncate'>{value}</div>
-            </div>
-          ))}
-        </div>
-        <div className='flex gap-2'>
-          <Input value={affLink} readonly />
-          <Button icon={<Copy size={14} />} onClick={handleAffLinkClick}>
-            {t('复制')}
-          </Button>
-        </div>
-        {affQuota > 0 && (
-          <Button
-            block
-            theme='light'
-            type='tertiary'
-            disabled={!complianceConfirmed}
-            onClick={() => setOpenTransfer(true)}
-          >
-            {t('把 {{amount}} 收益划转到余额', {
-              amount: renderQuota(affQuota),
-            })}
-          </Button>
-        )}
       </div>
     </div>
   );

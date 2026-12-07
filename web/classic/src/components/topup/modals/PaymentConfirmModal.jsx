@@ -29,8 +29,7 @@ import {
 
 const { Text } = Typography;
 
-// 本站 12-07：改成「确认付款」样式——充值金额、赠送明细、实际支付（人民币）、付款方式。
-// 不再显示美元换算的「实付」，避免用户误以为要付美元。
+// 对齐新版 new-api PaymentConfirmDialog，完整保留充值赠送与人民币实付明细
 
 const renderPayIcon = (payWay, payMethod) => {
   const type = payMethod?.type || payWay;
@@ -95,9 +94,11 @@ const PaymentConfirmModal = ({
     <Modal
       title={
         <div>
-          <div className='text-lg font-semibold'>{t('确认付款')}</div>
+          <div className='text-lg font-semibold leading-tight'>
+            {t('确认付款')}
+          </div>
           <div className='text-xs font-normal mt-1 text-[var(--semi-color-text-2)]'>
-            {t('查看您的付款详情')}
+            {t('请核对本次充值金额与付款方式')}
           </div>
         </div>
       }
@@ -107,40 +108,60 @@ const PaymentConfirmModal = ({
       okText={t('确认付款')}
       cancelText={t('取消')}
       maskClosable={false}
-      size='small'
+      width={420}
       centered
       confirmLoading={confirmLoading}
       okButtonProps={{ disabled: amountLoading }}
     >
-      <div className='space-y-4 py-1'>
+      <div className='space-y-3.5 py-1'>
         <div className='flex justify-between items-center'>
-          <Text type='secondary'>{t('充值金额')}</Text>
-          <Text strong style={{ fontSize: 18 }}>
-            {renderQuotaWithAmount(topUpCount)}
+          <Text type='secondary' size='small'>
+            {t('充值金额')}
           </Text>
+          <span
+            className='font-mono font-semibold text-base'
+            style={{ fontVariantNumeric: 'tabular-nums' }}
+          >
+            {renderQuotaWithAmount(topUpCount)}
+          </span>
         </div>
 
         {hasBonus && (
-          <div className='rounded-xl px-4 py-3 space-y-2 bg-[var(--semi-color-fill-0)]'>
-            <div className='flex justify-between items-center'>
-              <Text type='secondary'>
-                {t('赠送')} {formatBonusPercent(bonusPercent)}
+          <div className='rounded-xl px-3.5 py-2.5 space-y-1.5 bg-[var(--semi-color-fill-0)] border border-[var(--semi-color-border)]'>
+            <div className='flex justify-between items-center text-sm'>
+              <Text type='secondary' size='small'>
+                {t('充值赠送')}（{formatBonusPercent(bonusPercent)}）
               </Text>
-              <Text strong style={{ color: 'var(--semi-color-success)' }}>
+              <span
+                className='font-mono font-semibold text-sm'
+                style={{
+                  color: 'var(--semi-color-success)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
                 +{renderQuotaWithAmount(bonusAmount)}
-              </Text>
+              </span>
             </div>
-            <div className='flex justify-between items-center'>
-              <Text type='secondary'>{t('预计入账（含赠送）')}</Text>
-              <Text strong>{renderQuotaWithAmount(creditedAmount)}</Text>
+            <div className='flex justify-between items-center text-sm'>
+              <Text type='secondary' size='small'>
+                {t('预计入账（含赠送）')}
+              </Text>
+              <span
+                className='font-mono font-semibold text-sm'
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {renderQuotaWithAmount(creditedAmount)}
+              </span>
             </div>
           </div>
         )}
 
         <div className='flex justify-between items-center'>
-          <Text type='secondary'>{t('您支付')}</Text>
+          <Text type='secondary' size='small'>
+            {t('您支付')}
+          </Text>
           {amountLoading ? (
-            <Skeleton.Title style={{ width: 80, height: 22 }} />
+            <Skeleton.Title style={{ width: 88, height: 24 }} />
           ) : (
             <div className='flex items-baseline gap-2'>
               {hasDiscount && (
@@ -149,10 +170,13 @@ const PaymentConfirmModal = ({
                   {originalAmount.toFixed(2)}
                 </Text>
               )}
-              <Text strong style={{ fontSize: 22 }}>
+              <span
+                className='font-mono font-bold text-2xl tracking-tight'
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
                 {paySymbol}
                 {payValue}
-              </Text>
+              </span>
             </div>
           )}
         </div>
@@ -160,7 +184,9 @@ const PaymentConfirmModal = ({
         <div className='border-t border-[var(--semi-color-border)]' />
 
         <div className='flex justify-between items-center'>
-          <Text type='secondary'>{t('付款方式')}</Text>
+          <Text type='secondary' size='small'>
+            {t('付款方式')}
+          </Text>
           <div className='flex items-center gap-2'>
             {renderPayIcon(payWay, payMethod)}
             <Text strong>{payName}</Text>

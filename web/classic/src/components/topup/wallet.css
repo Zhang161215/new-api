@@ -1,180 +1,143 @@
 /*
-本站 12-07：钱包页改版（参考新版前端 features/wallet 的排版）。
-层级：余额主卡片（品牌色实底）→ 充值卡片（唯一实心主按钮「立即充值」）→ 兑换码/邀请/订阅（中性色）。
-品牌色 #009767 只用在「余额、选中项、赠送、主按钮」上，其余一律走 Semi 中性变量，暗色模式自动跟随。
+钱包页样式 — 1:1 对齐参考截图与新版 new-api（顶部三列统计条 + 左站内充值/右兑换码等宽双栏 + 底部内嵌历史账单）
 */
 
 .wallet-page {
-  --wallet-accent: #009767;
-  --wallet-accent-hover: #008259;
-  --wallet-accent-active: #006e4b;
-  --wallet-accent-text: #009767;
-  --wallet-accent-soft: rgba(0, 151, 103, 0.08);
-  --wallet-accent-soft-strong: rgba(0, 151, 103, 0.14);
-  --wallet-accent-ring: rgba(0, 151, 103, 0.18);
+  --w-surface: var(--semi-color-bg-2, #ffffff);
+  --w-soft: var(--semi-color-fill-0, #f7f8fa);
+  --w-border: var(--semi-color-border, #e7ebf0);
+  --w-ink: var(--semi-color-text-0, #111827);
+  --w-ink-2: var(--semi-color-text-1, #374151);
+  --w-muted: var(--semi-color-text-2, #6b7280);
+  --w-ok: #059669;
+  --w-ok-soft: rgba(16, 185, 129, 0.11);
+  --w-info: #2589f2;
+  --w-info-soft: rgba(56, 152, 248, 0.12);
+  --w-amber: #d97706;
+  --w-amber-soft: rgba(245, 158, 11, 0.12);
+  --w-violet: #8b5cf6;
+  --w-violet-soft: rgba(139, 92, 246, 0.12);
+  --w-primary: #3898f8;
+  --w-primary-hover: #2185eb;
+  --w-teal: #009485;
+  --w-teal-hover: #007f72;
 
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-bottom: 32px;
-  color: var(--semi-color-text-0);
+  padding-top: 8px;
+  padding-bottom: 36px;
+  color: var(--w-ink);
 }
 
 body[theme-mode='dark'] .wallet-page {
-  --wallet-accent-text: #34c795;
-  --wallet-accent-soft: rgba(0, 151, 103, 0.16);
-  --wallet-accent-soft-strong: rgba(0, 151, 103, 0.26);
-  --wallet-accent-ring: rgba(52, 199, 149, 0.25);
+  --w-ok: #34d399;
+  --w-ok-soft: rgba(52, 211, 153, 0.14);
+  --w-info: #38bdf8;
+  --w-info-soft: rgba(56, 189, 248, 0.14);
+  --w-amber: #fbbf24;
+  --w-amber-soft: rgba(251, 191, 36, 0.14);
+  --w-violet: #a78bfa;
+  --w-violet-soft: rgba(167, 139, 250, 0.14);
 }
 
-.wallet-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 8px;
-}
-
-.wallet-title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 650;
-}
-
-.wallet-subtitle {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--semi-color-text-2);
-}
-
-/* ---------- 余额主卡片 ---------- */
-.wallet-hero {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 24px 28px;
-  border-radius: 16px;
-  color: #fff;
-  background: linear-gradient(120deg, #009767 0%, #00a874 55%, #008a5e 100%);
-  overflow: hidden;
-  isolation: isolate;
-}
-
-body[theme-mode='dark'] .wallet-hero {
-  background: linear-gradient(120deg, #00714d 0%, #008559 55%, #006a48 100%);
-}
-
-/* 右上角两道淡色圆弧，做一点层次 */
-.wallet-hero::before,
-.wallet-hero::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
+/* 通用柔和图标徽章 */
+.wallet-icon-badge {
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.wallet-hero::before {
-  width: 320px;
-  height: 320px;
-  right: -80px;
-  top: -170px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.wallet-hero::after {
-  width: 220px;
-  height: 220px;
-  right: 120px;
-  bottom: -150px;
-}
-
-.wallet-hero-main {
-  min-width: 0;
-}
-
-.wallet-hero-label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.wallet-hero-value {
-  margin-top: 6px;
-  font-size: 38px;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  word-break: break-all;
-}
-
-.wallet-hero-hint {
-  margin-top: 6px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.wallet-hero-side {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(140px, auto));
-  gap: 10px;
+  justify-content: center;
   flex-shrink: 0;
 }
 
-.wallet-hero-stat {
-  min-width: 0;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+.wallet-icon-badge.tone-success {
+  background: var(--w-ok-soft);
+  color: var(--w-ok);
 }
 
-.wallet-hero-stat-label {
+.wallet-icon-badge.tone-info {
+  background: var(--w-info-soft);
+  color: var(--w-info);
+}
+
+.wallet-icon-badge.tone-amber {
+  background: var(--w-amber-soft);
+  color: var(--w-amber);
+}
+
+.wallet-icon-badge.tone-violet {
+  background: var(--w-violet-soft);
+  color: var(--w-violet);
+}
+
+/* ================= 顶部三列分隔数据条 ================= */
+.wallet-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 16px;
+  border: 1px solid var(--w-border);
+  background: var(--w-surface);
+  overflow: hidden;
+}
+
+.wallet-stat-cell {
+  min-width: 0;
+  padding: 16px 22px;
+}
+
+.wallet-stat-cell + .wallet-stat-cell {
+  border-left: 1px solid var(--w-border);
+}
+
+.wallet-stat-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.wallet-stat-label {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
+  font-weight: 500;
+  color: var(--w-muted);
 }
 
-.wallet-hero-stat-value {
-  margin-top: 4px;
-  font-size: 18px;
-  font-weight: 650;
+.wallet-stat-value {
+  margin-top: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 26px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  color: var(--w-ink);
+  word-break: break-all;
 }
 
-/* ---------- 主体两栏：充值（左） + 兑换码/邀请（右） ---------- */
-.wallet-main-grid {
+.wallet-stat-desc {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--w-muted);
+  opacity: 0.8;
+}
+
+/* ================= 中间等宽双栏（左站内充值 + 右兑换码充值） ================= */
+.wallet-two-col {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
-.wallet-side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-/* ---------- 卡片 ---------- */
 .wallet-card {
   min-width: 0;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 14px;
-  background: var(--semi-color-bg-1);
-}
-
-.wallet-card-main {
+  border: 1px solid var(--w-border);
+  border-radius: 16px;
+  background: var(--w-surface);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .wallet-card-head {
@@ -184,135 +147,105 @@ body[theme-mode='dark'] .wallet-hero {
   gap: 12px;
   flex-wrap: wrap;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--semi-color-border);
+  border-bottom: 1px solid var(--w-border);
 }
 
 .wallet-card-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
 }
 
-.wallet-card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  color: var(--wallet-accent-text);
-  background: var(--wallet-accent-soft-strong);
-}
-
-.wallet-card-icon.is-muted {
-  color: var(--semi-color-text-1);
-  background: var(--semi-color-fill-0);
-}
-
 .wallet-card-name {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 15.5px;
+  font-weight: 650;
+  color: var(--w-ink);
+  line-height: 1.3;
 }
 
 .wallet-card-desc {
   font-size: 12px;
-  color: var(--semi-color-text-2);
+  color: var(--w-muted);
+  margin-top: 2px;
 }
 
 .wallet-card-body {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 18px;
   padding: 18px 20px 20px;
+  flex: 1;
 }
 
-.wallet-card-body-tight {
-  gap: 12px;
-  padding: 14px 16px 16px;
+.wallet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.wallet-side .wallet-card-head {
-  padding: 14px 16px;
-}
-
-.wallet-label {
+.wallet-section-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--semi-color-text-0);
 }
 
-.wallet-label-note {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--semi-color-text-3);
+.wallet-section-label-plain {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--w-ink-2);
 }
 
-.wallet-step {
+.wallet-section-note {
+  font-size: 11.5px;
+  color: var(--w-muted);
+}
+
+.wallet-bonus-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: 650;
-  color: #fff;
-  background: var(--wallet-accent);
-}
-
-.wallet-bonus-chip {
-  display: inline-block;
-  padding: 3px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--wallet-accent-text);
-  background: var(--wallet-accent-soft-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--w-ok);
+  background: var(--w-ok-soft);
 }
 
-/* ---------- 金额选择（预设 + 其他金额同一组） ---------- */
+/* 3 列预设金额网格（对齐参考截图） */
 .wallet-presets {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
 .wallet-preset {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  min-height: 72px;
-  padding: 10px 14px;
-  border: 1px solid var(--semi-color-border);
+  min-height: 64px;
+  padding: 10px 13px;
+  border: 1px solid var(--w-border);
   border-radius: 12px;
-  background: var(--semi-color-bg-0);
-  color: var(--semi-color-text-0);
+  background: var(--w-surface);
+  color: var(--w-ink);
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background-color 0.15s,
-    box-shadow 0.15s;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .wallet-preset:hover {
-  border-color: var(--wallet-accent);
+  border-color: var(--w-primary);
+  background: rgba(56, 152, 248, 0.04);
 }
 
 .wallet-preset.is-active {
-  border-color: var(--wallet-accent);
-  background: var(--wallet-accent-soft);
-  box-shadow: 0 0 0 1px var(--wallet-accent) inset;
+  border-color: var(--w-primary);
+  background: rgba(56, 152, 248, 0.07);
+  box-shadow: 0 0 0 1px var(--w-primary) inset;
 }
 
 .wallet-preset-top {
@@ -324,114 +257,121 @@ body[theme-mode='dark'] .wallet-hero {
 }
 
 .wallet-preset-value {
-  font-size: 19px;
-  font-weight: 650;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .wallet-preset-badge {
   flex-shrink: 0;
-  padding: 0 6px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
-  color: #fff;
-  background: var(--wallet-accent);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--w-ok);
+  background: var(--w-ok-soft);
 }
 
 .wallet-preset-sub {
   margin-top: 4px;
-  font-size: 12px;
-  color: var(--wallet-accent-text);
+  font-size: 11.5px;
+  color: var(--w-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-/* 其他金额：占两格，里面是无边框输入框 */
-.wallet-preset-custom {
-  grid-column: span 2;
-  cursor: text;
-  padding: 8px 14px 6px;
+/* 自定义金额 + 待支付金额胶囊 */
+.wallet-custom-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
 }
 
-.wallet-preset-custom:focus-within {
-  border-color: var(--wallet-accent);
-  box-shadow:
-    0 0 0 1px var(--wallet-accent) inset,
-    0 0 0 3px var(--wallet-accent-ring);
-}
-
-.wallet-preset-custom-label {
-  font-size: 12px;
-  color: var(--semi-color-text-2);
-}
-
-.wallet-amount-input {
+.wallet-custom-input {
   width: 100%;
+}
+
+.wallet-custom-input .semi-input-wrapper {
+  border-radius: 999px;
+  height: 38px;
+  padding-left: 12px;
+}
+
+.wallet-pay-preview {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--w-border);
+  background: var(--w-soft);
 }
 
-.wallet-preset-custom .wallet-amount-input .semi-input-wrapper {
-  flex: 1;
-  height: 32px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+.wallet-pay-preview-label {
+  font-size: 12px;
+  color: var(--w-muted);
+  white-space: nowrap;
 }
 
-.wallet-preset-custom .wallet-amount-input .semi-input {
-  height: 32px;
-  padding-left: 0;
-  font-size: 19px;
+.wallet-pay-preview-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--w-ink);
+  white-space: nowrap;
+}
+
+.wallet-bonus-note {
+  font-size: 12px;
+  color: var(--w-muted);
+}
+
+.wallet-bonus-note strong {
+  color: var(--w-ok);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
-.wallet-preset-custom .wallet-amount-input .semi-input-prefix {
-  margin: 0 4px 0 0;
-  font-size: 19px;
-  font-weight: 650;
-  color: var(--semi-color-text-0);
-}
-
-/* ---------- 支付方式：可选卡片 ---------- */
+/* 付款方式网格 */
 .wallet-pay-methods {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
 }
 
 .wallet-pay {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 8px 14px;
-  border: 1px solid var(--semi-color-border);
+  gap: 9px;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 1px solid var(--w-border);
   border-radius: 12px;
-  background: var(--semi-color-bg-0);
-  color: var(--semi-color-text-0);
+  background: var(--w-surface);
+  color: var(--w-ink);
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background-color 0.15s;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .wallet-pay:hover:not(:disabled) {
-  border-color: var(--wallet-accent);
+  border-color: var(--w-primary);
+  background: rgba(56, 152, 248, 0.04);
 }
 
 .wallet-pay.is-active {
-  border-color: var(--wallet-accent);
-  background: var(--wallet-accent-soft);
-  box-shadow: 0 0 0 1px var(--wallet-accent) inset;
+  border-color: var(--w-primary);
+  background: rgba(56, 152, 248, 0.07);
+  box-shadow: 0 0 0 1px var(--w-primary) inset;
 }
 
 .wallet-pay:disabled {
+  opacity: 0.48;
   cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .wallet-pay-icon {
@@ -446,182 +386,289 @@ body[theme-mode='dark'] .wallet-hero {
 }
 
 .wallet-pay-name {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wallet-pay-note {
   font-size: 11px;
-  color: var(--semi-color-text-2);
+  color: var(--w-muted);
+}
+
+.wallet-pay-bonus {
+  font-size: 11px;
+  color: var(--w-ok);
+  font-weight: 550;
 }
 
 .wallet-pay-check {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   margin-left: auto;
   border-radius: 50%;
-  color: #fff;
-  background: var(--wallet-accent);
+  color: #ffffff;
+  background: var(--w-primary);
+  flex-shrink: 0;
 }
 
-/* ---------- 结算条：应付 / 到账 / 立即充值 ---------- */
-.wallet-checkout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 16px 20px;
-  border-top: 1px solid var(--semi-color-border);
-  background: var(--semi-color-fill-0);
+/* 通栏天蓝主按钮（左右两卡视觉对称，且与邀请页一致） */
+.wallet-primary-pill-btn {
+  width: 100%;
+  height: 38px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--w-primary);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
 }
 
-.wallet-checkout-info {
+.wallet-primary-pill-btn:hover:not(:disabled) {
+  background: var(--w-primary-hover);
+}
+
+.wallet-primary-pill-btn:disabled {
+  background: rgba(56, 152, 248, 0.45);
+  cursor: not-allowed;
+}
+
+/* 右侧兑换码卡 — 购卡引导盒 */
+.wallet-buy-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #effcf8;
+  border: 1px solid #b5f0df;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 12px;
+}
+
+body[theme-mode='dark'] .wallet-buy-card {
+  background: rgba(0, 148, 133, 0.12);
+  border-color: rgba(45, 212, 191, 0.28);
+}
+
+.wallet-buy-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wallet-buy-card-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 148, 133, 0.14);
+  color: var(--w-teal);
+  flex-shrink: 0;
+}
+
+.wallet-buy-card-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--w-ink);
+}
+
+.wallet-buy-card-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--w-muted);
+}
+
+.wallet-buy-card-btn {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--w-teal);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.wallet-buy-card-btn:hover {
+  background: var(--w-teal-hover);
+}
+
+.wallet-pill-input .semi-input-wrapper {
+  border-radius: 999px;
+  height: 38px;
+  padding-left: 14px;
+}
+
+/* ================= 底部内嵌「历史账单」通栏 ================= */
+.wallet-history-body {
+  gap: 14px;
+}
+
+.wallet-history-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wallet-history-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+.wallet-history-search .semi-input-wrapper {
+  border-radius: 999px;
+}
+
+.wallet-history-select {
+  width: 150px;
+}
+
+.wallet-history-select .semi-select {
+  border-radius: 999px;
+}
+
+.wallet-history-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--w-border);
+  background: var(--w-surface);
+  color: var(--w-ink-2);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.wallet-history-refresh:hover:not(:disabled) {
+  border-color: var(--w-primary);
+  color: var(--w-primary);
+}
+
+.wallet-history-table .semi-table-body,
+.wallet-history-table .semi-table-container {
+  overflow-x: auto;
+}
+
+.wallet-history-table table {
+  min-width: 720px;
+}
+
+.wallet-history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px 16px;
+  color: var(--w-muted);
+  font-size: 13px;
+}
+
+/* ================= 底部邀请奖励通栏 ================= */
+.wallet-affiliate-bar {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) minmax(200px, 0.72fr) minmax(300px, 1.15fr);
+  gap: 16px;
+  align-items: center;
+  padding: 15px 20px;
+  background: var(--w-soft);
+}
+
+.wallet-aff-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
   min-width: 0;
 }
 
-.wallet-checkout-pay {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.wallet-checkout-label {
-  font-size: 13px;
-  color: var(--semi-color-text-2);
-}
-
-.wallet-checkout-amount {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-
-.wallet-checkout-credit {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  font-size: 13px;
-  color: var(--semi-color-text-1);
-}
-
-.wallet-checkout-credit strong {
-  font-weight: 650;
-  color: var(--semi-color-text-0);
-  font-variant-numeric: tabular-nums;
-}
-
-.wallet-checkout-bonus {
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--wallet-accent-text);
-  background: var(--wallet-accent-soft-strong);
-}
-
-.wallet-page .semi-button.wallet-checkout-btn {
-  min-width: 180px;
-  height: 46px;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
-  color: #fff;
-  background: var(--wallet-accent);
-}
-
-.wallet-page .semi-button.wallet-checkout-btn:hover {
-  background: var(--wallet-accent-hover);
-}
-
-.wallet-page .semi-button.wallet-checkout-btn:active {
-  background: var(--wallet-accent-active);
-}
-
-.wallet-page .semi-button.wallet-checkout-btn.semi-button-disabled {
-  color: var(--semi-color-disabled-text);
-  background: var(--semi-color-disabled-bg);
-}
-
-/* ---------- 侧栏小卡片 ---------- */
-.wallet-hint {
-  font-size: 12px;
-  color: var(--semi-color-text-3);
-}
-
-.wallet-invite-stats {
+.wallet-aff-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  text-align: center;
 }
 
-.wallet-invite-stat {
-  min-width: 0;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--semi-color-fill-0);
-}
-
-.wallet-invite-stat-label {
+.wallet-aff-stat-label {
   font-size: 11px;
-  color: var(--semi-color-text-2);
+  font-weight: 500;
+  color: var(--w-muted);
 }
 
-.wallet-invite-stat-value {
+.wallet-aff-stat-val {
   margin-top: 2px;
-  font-size: 15px;
-  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  color: var(--w-ink);
 }
 
-/* ---------- 响应式 ---------- */
-@media (max-width: 1279px) {
-  .wallet-main-grid {
+.wallet-aff-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wallet-aff-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wallet-aff-input .semi-input-wrapper {
+  border-radius: 999px;
+  background: var(--w-surface);
+}
+
+/* ================= 响应式 ================= */
+@media (max-width: 1100px) {
+  .wallet-two-col {
     grid-template-columns: minmax(0, 1fr);
   }
-  .wallet-side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+  .wallet-affiliate-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .wallet-aff-stats {
+    text-align: left;
   }
 }
 
 @media (max-width: 767px) {
-  .wallet-hero {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-    padding: 20px;
+  .wallet-stat-cell {
+    padding: 12px;
   }
-  .wallet-hero-value {
-    font-size: 32px;
+  .wallet-stat-value {
+    font-size: 17px;
   }
-  .wallet-hero-side {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .wallet-side {
-    grid-template-columns: minmax(0, 1fr);
+  .wallet-stat-desc {
+    display: none;
   }
   .wallet-presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .wallet-card-head,
-  .wallet-card-body {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-  .wallet-checkout {
-    padding: 14px;
-  }
-  .wallet-page .semi-button.wallet-checkout-btn {
-    width: 100%;
+  .wallet-custom-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

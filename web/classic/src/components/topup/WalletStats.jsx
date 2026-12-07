@@ -18,61 +18,60 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 /*
-本站 12-07：钱包页顶部余额主卡片。
-余额是这一页最重要的数字，单独做成整块品牌色卡片当视觉重点；
-历史消耗、请求次数降为右侧的次要信息。
+对齐新版 new-api features/wallet/components/wallet-stats-card.tsx：
+极简三列分隔卡片（当前余额 / 历史消耗 / API 请求），柔和彩色图标徽章 + 等宽大数字。
 */
 
 import React from 'react';
 import { Skeleton } from '@douyinfe/semi-ui';
-import { Activity, BarChart3, Wallet } from 'lucide-react';
+import { Activity, BarChart3, WalletCards } from 'lucide-react';
 
 const WalletStats = ({ t, user, renderQuota, loading }) => {
-  const side = [
+  const stats = [
+    {
+      key: 'balance',
+      tone: 'success',
+      icon: <WalletCards size={15} />,
+      label: t('当前余额'),
+      value: renderQuota(user?.quota || 0),
+      desc: t('可用于调用的剩余额度'),
+    },
     {
       key: 'used',
-      icon: <BarChart3 size={14} />,
+      tone: 'info',
+      icon: <BarChart3 size={15} />,
       label: t('历史消耗'),
       value: renderQuota(user?.used_quota || 0),
+      desc: t('累计已消耗额度'),
     },
     {
       key: 'requests',
-      icon: <Activity size={14} />,
-      label: t('请求次数'),
+      tone: 'violet',
+      icon: <Activity size={15} />,
+      label: t('API 请求'),
       value: (user?.request_count || 0).toLocaleString(),
+      desc: t('累计调用请求次数'),
     },
   ];
+
   return (
-    <div className='wallet-hero'>
-      <div className='wallet-hero-main'>
-        <div className='wallet-hero-label'>
-          <Wallet size={15} />
-          <span>{t('当前余额')}</span>
-        </div>
-        {loading ? (
-          <Skeleton.Title
-            style={{ width: 180, height: 40, marginTop: 10, opacity: 0.4 }}
-          />
-        ) : (
-          <div className='wallet-hero-value'>
-            {renderQuota(user?.quota || 0)}
-          </div>
-        )}
-        <div className='wallet-hero-hint'>{t('可用于调用的余额')}</div>
-      </div>
-      <div className='wallet-hero-side'>
-        {side.map((item) => (
-          <div className='wallet-hero-stat' key={item.key}>
-            <div className='wallet-hero-stat-label'>
+    <div className='wallet-stats-bar'>
+      {stats.map((item) => (
+        <div className='wallet-stat-cell' key={item.key}>
+          <div className='wallet-stat-head'>
+            <span className={`wallet-icon-badge tone-${item.tone}`}>
               {item.icon}
-              <span className='truncate'>{item.label}</span>
-            </div>
-            <div className='wallet-hero-stat-value'>
-              {loading ? '-' : item.value}
-            </div>
+            </span>
+            <span className='wallet-stat-label truncate'>{item.label}</span>
           </div>
-        ))}
-      </div>
+          {loading ? (
+            <Skeleton.Title style={{ width: 110, height: 26, marginTop: 10 }} />
+          ) : (
+            <div className='wallet-stat-value'>{item.value}</div>
+          )}
+          <div className='wallet-stat-desc'>{item.desc}</div>
+        </div>
+      ))}
     </div>
   );
 };
