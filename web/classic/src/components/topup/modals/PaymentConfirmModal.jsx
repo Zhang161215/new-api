@@ -25,6 +25,7 @@ import {
   formatBonusPercent,
   getTopupBonusAmount,
   getTopupBonusPercent,
+  isBonusPayMethod,
 } from '../topupBonus';
 
 const { Text } = Typography;
@@ -72,8 +73,14 @@ const PaymentConfirmModal = ({
     discountRate && discountRate > 0 && discountRate < 1 && amountNumber > 0;
   const originalAmount = hasDiscount ? amountNumber / discountRate : 0;
 
-  const bonusPercent = getTopupBonusPercent(bonusConfig, topUpCount);
-  const bonusAmount = getTopupBonusAmount(bonusConfig, topUpCount);
+  // 后端只给易支付订单记赠送，Stripe/Waffo 不显示
+  const bonusEligible = isBonusPayMethod(payWay);
+  const bonusPercent = bonusEligible
+    ? getTopupBonusPercent(bonusConfig, topUpCount)
+    : 0;
+  const bonusAmount = bonusEligible
+    ? getTopupBonusAmount(bonusConfig, topUpCount)
+    : 0;
   const hasBonus = bonusAmount > 0;
   const creditedAmount = Number(topUpCount || 0) + bonusAmount;
 

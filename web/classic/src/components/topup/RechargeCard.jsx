@@ -35,6 +35,7 @@ import {
   getTopupBonusAmount,
   getTopupBonusPercent,
   getTopupBonusTiers,
+  isBonusPayMethod,
 } from './topupBonus';
 
 const payMethodIcon = (payMethod, actualTheme) => {
@@ -73,11 +74,7 @@ const payMethodIcon = (payMethod, actualTheme) => {
   );
 };
 
-const isEpayMethod = (type) =>
-  !!type &&
-  type !== 'stripe' &&
-  type !== 'waffo_pancake' &&
-  !String(type).startsWith('waffo:');
+const isEpayMethod = isBonusPayMethod;
 
 const RechargeCard = ({
   t,
@@ -124,8 +121,6 @@ const RechargeCard = ({
   const bonusConfig = topupInfo?.bonus;
   const bonusTiers = getTopupBonusTiers(bonusConfig);
   const amountNumber = Number(topUpCount || 0);
-  const inputBonusPercent = getTopupBonusPercent(bonusConfig, amountNumber);
-  const inputBonusAmount = getTopupBonusAmount(bonusConfig, amountNumber);
 
   const onAmountChange = (value) => {
     const n = Number.parseInt(value, 10);
@@ -164,6 +159,14 @@ const RechargeCard = ({
   const canPay = !!activePay && amountNumber > 0 && !belowMinTopUp;
   const showPayAmount =
     activePay && isEpayMethod(activePay.type) && !belowMinTopUp;
+  // 赠送只对易支付生效；选了 Stripe/Waffo 时金额格子、到账预览、赠送提示都不显示赠送
+  const bonusEligible = !activePay || isEpayMethod(activePay.type);
+  const inputBonusPercent = bonusEligible
+    ? getTopupBonusPercent(bonusConfig, amountNumber)
+    : 0;
+  const inputBonusAmount = bonusEligible
+    ? getTopupBonusAmount(bonusConfig, amountNumber)
+    : 0;
 
   return (
     <div className='wallet-card wallet-card-main'>
@@ -221,14 +224,12 @@ const RechargeCard = ({
                           topupInfo?.discount?.[preset.value] ||
                           1.0;
                         const hasDiscount = discount < 1.0;
-                        const presetBonusPercent = getTopupBonusPercent(
-                          bonusConfig,
-                          preset.value,
-                        );
-                        const presetBonus = getTopupBonusAmount(
-                          bonusConfig,
-                          preset.value,
-                        );
+                        const presetBonusPercent = bonusEligible
+                          ? getTopupBonusPercent(bonusConfig, preset.value)
+                          : 0;
+                        const presetBonus = bonusEligible
+                          ? getTopupBonusAmount(bonusConfig, preset.value)
+                          : 0;
                         return (
                           <button
                             type='button'
@@ -297,7 +298,9 @@ const RechargeCard = ({
                           ? payAmountLoading
                             ? '…'
                             : `¥${Number(payAmount || 0).toFixed(2)}`
-                          : renderQuotaWithAmount(amountNumber + inputBonusAmount)}
+                          : renderQuotaWithAmount(
+                              amountNumber + inputBonusAmount,
+                            )}
                       </span>
                     </div>
                   </div>
@@ -348,7 +351,8 @@ const RechargeCard = ({
                               ) : inputBonusAmount > 0 &&
                                 isEpayMethod(payMethod.type) ? (
                                 <span className='wallet-pay-bonus'>
-                                  {t('赠送')} {formatBonusPercent(inputBonusPercent)}
+                                  {t('赠送')}{' '}
+                                  {formatBonusPercent(inputBonusPercent)}
                                 </span>
                               ) : null}
                             </span>

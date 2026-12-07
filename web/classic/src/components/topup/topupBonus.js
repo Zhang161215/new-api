@@ -70,6 +70,18 @@ export function getTopupBonusTiers(bonusConfig) {
     }));
 }
 
+// 只有易支付（支付宝/微信/自定义易支付通道）下单时后端才记赠送（controller.RequestEpay 写 bonus_quota）；
+// Stripe、Waffo、Creem 都不送，前端不能给这些方式显示赠送
+export function isBonusPayMethod(type) {
+  if (!type) return false;
+  const value = String(type);
+  return (
+    value !== 'stripe' &&
+    value !== 'waffo_pancake' &&
+    !value.startsWith('waffo:')
+  );
+}
+
 export function formatBonusPercent(percent) {
   return `${Number(percent.toFixed(2))}%`;
 }

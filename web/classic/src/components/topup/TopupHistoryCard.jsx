@@ -36,7 +36,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { Coins, Receipt, RefreshCw, Search } from 'lucide-react';
-import { API, timestamp2string } from '../../helpers';
+import { API, renderQuota, timestamp2string } from '../../helpers';
 import { isAdmin } from '../../helpers/utils';
 import { PAYMENT_METHOD_MAP } from '../../constants';
 import ReceiptModal from './modals/ReceiptModal';
@@ -206,6 +206,14 @@ const TopupHistoryCard = ({ t, refreshTick = 0 }) => {
             <span className='inline-flex items-center gap-1 font-mono'>
               <Coins size={14} />
               <span>{amount}</span>
+              {Number(record?.bonus_quota) > 0 && (
+                <span
+                  className='text-xs'
+                  style={{ color: 'var(--semi-color-success)' }}
+                >
+                  +{renderQuota(record.bonus_quota)} {t('赠送')}
+                </span>
+              )}
             </span>
           );
         },
