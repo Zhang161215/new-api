@@ -56,78 +56,131 @@
 }
 
 .inv-num,
-.inv-stat-value,
-.inv-transfer-amount {
+.inv-strip-value,
+.inv-hero-amount {
   font-variant-numeric: tabular-nums;
 }
 
-/* 统计卡 */
-.inv-stats {
+/* 12-07 改版：主卡（邀请链接 + 可转入余额） */
+.inv-hero {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--inv-gap);
-}
-
-.inv-stat {
-  position: relative;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) 280px;
   border-radius: var(--inv-radius);
-  padding: 16px 18px;
-  background: var(--semi-color-bg-1);
   border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-bg-1);
+  overflow: hidden;
 }
 
-.inv-stat::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--inv-accent);
+.inv-hero-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 22px;
 }
 
-.inv-stat-blue {
-  --inv-accent: var(--semi-color-primary);
-}
-.inv-stat-green {
-  --inv-accent: var(--semi-color-success);
-}
-.inv-stat-orange {
-  --inv-accent: var(--semi-color-warning);
-}
-.inv-stat-purple {
-  --inv-accent: var(--semi-purple-5, #8a5cf5);
+.inv-hero-label {
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.inv-stat-head {
+.inv-hero-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--semi-color-text-1);
+  gap: 6px;
+  flex-wrap: wrap;
   font-size: 13px;
+  color: var(--semi-color-text-1);
 }
 
-.inv-stat-icon {
-  display: inline-flex;
-  align-items: center;
+.inv-code-inline {
+  margin-left: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--semi-color-text-0);
+}
+
+.inv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inv-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+}
+
+.inv-hero-side {
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  color: var(--inv-accent);
+  gap: 8px;
+  padding: 20px 22px;
+  border-left: 1px solid var(--semi-color-border);
   background: var(--semi-color-fill-0);
 }
 
-.inv-stat-value {
-  margin-top: 12px;
-  font-size: 26px;
-  font-weight: 650;
+.inv-hero-side-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--semi-color-text-1);
+}
+
+.inv-hero-amount {
+  font-size: 30px;
+  font-weight: 700;
   line-height: 1.15;
 }
 
-.inv-stat-hint {
-  margin-top: 6px;
+/* 统计条 */
+.inv-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: var(--inv-radius);
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-bg-1);
+  overflow: hidden;
+}
+
+.inv-strip-cell {
+  min-width: 0;
+  padding: 12px 18px;
+}
+
+.inv-strip-cell + .inv-strip-cell {
+  border-left: 1px solid var(--semi-color-border);
+}
+
+.inv-strip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   color: var(--semi-color-text-2);
+}
+
+.inv-strip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--semi-color-fill-0);
+}
+
+.inv-strip-value {
+  margin-top: 6px;
+  font-size: 20px;
+  font-weight: 650;
+  word-break: break-all;
 }
 
 /* 通用卡片 */
@@ -159,35 +212,8 @@
   margin-bottom: 14px;
 }
 
-/* 默认邀请码 */
-.inv-code-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 12px 0 16px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--semi-color-fill-0);
-  border: 1px dashed var(--semi-color-border);
-}
-
-.inv-code-text {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  word-break: break-all;
-}
-
-.inv-field-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
-  margin-bottom: 6px;
-  color: var(--semi-color-text-1);
+.inv-card-head > .semi-tag {
+  flex-shrink: 0;
 }
 
 .inv-link-row {
@@ -307,30 +333,6 @@
   max-width: 420px;
 }
 
-/* 转余额 */
-.inv-transfer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.inv-transfer-side {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.inv-transfer-amount {
-  font-size: 22px;
-  font-weight: 650;
-}
-
-.inv-transfer-note {
-  flex-basis: 100%;
-}
-
 .inv-user {
   display: inline-flex;
   align-items: center;
@@ -338,8 +340,21 @@
 }
 
 @media (max-width: 960px) {
-  .inv-stats {
+  .inv-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inv-hero-side {
+    border-left: none;
+    border-top: 1px solid var(--semi-color-border);
+  }
+  .inv-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inv-strip-cell:nth-child(3) {
+    border-left: none;
+  }
+  .inv-strip-cell:nth-child(n + 3) {
+    border-top: 1px solid var(--semi-color-border);
   }
   .inv-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -347,8 +362,12 @@
 }
 
 @media (max-width: 520px) {
-  .inv-stat-value {
-    font-size: 20px;
+  .inv-strip-value {
+    font-size: 16px;
+  }
+  .inv-hero-main,
+  .inv-hero-side {
+    padding: 16px;
   }
   .inv-link-row,
   .inv-create {
@@ -361,4 +380,14 @@
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* 已邀请用户表：宽屏铺满，窄屏横向滑动 */
+.inv-table .semi-table-body,
+.inv-table .semi-table-container {
+  overflow-x: auto;
+}
+
+.inv-table table {
+  min-width: 560px;
 }

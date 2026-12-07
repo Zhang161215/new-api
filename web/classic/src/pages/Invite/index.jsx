@@ -1,9 +1,10 @@
 /*
 本站：邀请返利页（/console/invite）
-- 顶部 4 张卡：返利比例、邀请人数、可转返利额度（含待到账）、历史返利额度
-- 默认邀请码 + 链接、使用说明
-- 专属邀请码：默认码不可改，最多再建 9 个；删除后链接立即失效
-- 返利额度一键转余额；已邀请用户列表（邮箱脱敏）
+12-07 改版：
+- 顶部主卡：左边是邀请链接、邀请码和规则要点，右边是可转入余额 + 一键转入（原来单独的「转余额」卡并进来）
+- 统计条：返利比例 / 邀请人数 / 待到账 / 累计返利
+- 专属邀请码（默认码 + 最多 9 个自定义码）和使用说明并排
+- 已邀请用户列表（邮箱脱敏）
 */
 
 import React, { useCallback, useContext, useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ import {
 } from '@douyinfe/semi-ui';
 import {
   ArrowRightLeft,
+  Clock,
   Copy,
   Gift,
   History,
@@ -54,17 +56,6 @@ const formatPercent = (p) => {
   const n = Number(p || 0);
   return `${Number.isInteger(n) ? n : n.toFixed(2).replace(/0+$/, '')}%`;
 };
-
-const StatCard = ({ icon, label, value, hint, accent }) => (
-  <div className={`inv-stat inv-stat-${accent}`}>
-    <div className='inv-stat-head'>
-      <span className='inv-stat-icon'>{icon}</span>
-      <span className='inv-stat-label'>{label}</span>
-    </div>
-    <div className='inv-stat-value'>{value}</div>
-    {hint ? <div className='inv-stat-hint'>{hint}</div> : null}
-  </div>
-);
 
 const CopyButton = ({ text, label, t, size = 'default', theme = 'light' }) => (
   <Button
@@ -299,19 +290,50 @@ const Invite = () => {
     );
   }
 
+  const defaultLink = defaultCode.code ? inviteLink(defaultCode.code) : '';
+  const ruleChips = [
+    overview?.every_top_up
+      ? t('好友每次充值返 {{p}}', { p: percentText })
+      : t('好友首次充值返 {{p}}', { p: percentText }),
+    overview?.delay_days > 0
+      ? t('{{d}} 天后到账', { d: overview.delay_days })
+      : t('即时到账'),
+    t('可随时转入余额'),
+  ];
+  const stats = [
+    {
+      key: 'percent',
+      icon: <Percent size={14} color='var(--semi-color-primary)' />,
+      label: t('返利比例'),
+      value: percentText,
+    },
+    {
+      key: 'count',
+      icon: <Users size={14} color='var(--semi-color-success)' />,
+      label: t('邀请人数'),
+      value: overview?.invite_count || 0,
+    },
+    {
+      key: 'pending',
+      icon: <Clock size={14} color='var(--semi-color-warning)' />,
+      label: t('待到账'),
+      value: renderQuota(pendingQuota),
+    },
+    {
+      key: 'history',
+      icon: <Gift size={14} color='rgba(var(--semi-purple-5), 1)' />,
+      label: t('累计返利'),
+      value: renderQuota(overview?.aff_history_quota || 0),
+    },
+  ];
+
   return (
-    <div className='inv-page w-full max-w-7xl mx-auto mt-[60px] px-2'>
+    <div className='inv-page w-full mt-[60px] px-2'>
       <div className='inv-header'>
         <div>
-          <h2 className='inv-title'>{t('邀请返利')}</h2>
+          <h2 className='inv-title'>{t('邀请奖励')}</h2>
           <div className='inv-subtitle'>
-            {overview?.every_top_up
-              ? t('邀请好友注册，好友每次充值你都能获得 {{p}} 返利', {
-                  p: percentText,
-                })
-              : t('邀请好友注册，好友首次充值你可获得 {{p}} 返利', {
-                  p: percentText,
-                })}
+            {t('分享你的邀请链接，好友充值后你获得返利')}
           </div>
         </div>
         <div className='inv-header-actions'>
@@ -321,13 +343,16 @@ const Invite = () => {
           >
             {t('返利记录')}
           </Button>
-          <Button
-            icon={<RefreshCw size={14} />}
-            onClick={() => {
-              loadOverview();
-              loadInvitees(inviteePage);
-            }}
-          />
+          <Tooltip content={t('刷新')}>
+            <Button
+              icon={<RefreshCw size={14} />}
+              aria-label={t('刷新')}
+              onClick={() => {
+                loadOverview();
+                loadInvitees(inviteePage);
+              }}
+            />
+          </Tooltip>
         </div>
       </div>
 
@@ -335,85 +360,196 @@ const Invite = () => {
         <div className='inv-banner'>{t('邀请返利活动暂未开启')}</div>
       )}
 
-      <div className='inv-stats'>
-        <StatCard
-          accent='blue'
-          icon={<Percent size={16} />}
-          label={t('我的返利比例')}
-          value={percentText}
-          hint={
-            overview?.every_top_up
-              ? t('被邀请用户每次充值后你可获得的返利比例')
-              : t('被邀请用户首次充值后你可获得的返利比例')
-          }
-        />
-        <StatCard
-          accent='green'
-          icon={<Users size={16} />}
-          label={t('邀请人数')}
-          value={overview?.invite_count || 0}
-          hint={t('通过你的邀请码注册的用户')}
-        />
-        <StatCard
-          accent='orange'
-          icon={<Wallet size={16} />}
-          label={t('可转返利额度')}
-          value={renderQuota(affQuota)}
-          hint={
-            pendingQuota > 0
-              ? t('另有 {{amount}} 待到账', {
-                  amount: renderQuota(pendingQuota),
-                })
-              : t('已到账、可转入余额的返利')
-          }
-        />
-        <StatCard
-          accent='purple'
-          icon={<Gift size={16} />}
-          label={t('历史返利额度')}
-          value={renderQuota(overview?.aff_history_quota || 0)}
-          hint={t('累计已到账的返利')}
-        />
-      </div>
-
-      <div className='inv-grid'>
-        <section className='inv-card'>
-          <div className='inv-card-title'>{t('我的邀请码')}</div>
-          <div className='inv-code-hero'>
-            <span className='inv-code-text'>{defaultCode.code || '-'}</span>
-            <CopyButton
-              t={t}
-              text={defaultCode.code || ''}
-              label={t('复制邀请码')}
-              size='small'
-            />
-          </div>
-          <div className='inv-field-label'>
-            <span>{t('邀请链接')}</span>
-            <span className='inv-muted'>{codeStatsText(defaultCode)}</span>
-          </div>
+      <section className='inv-hero'>
+        <div className='inv-hero-main'>
+          <div className='inv-hero-label'>{t('我的邀请链接')}</div>
           <div className='inv-link-row'>
             <Input
               readonly
-              value={defaultCode.code ? inviteLink(defaultCode.code) : ''}
+              size='large'
+              value={defaultLink}
               prefix={<Link2 size={14} className='inv-link-icon' />}
             />
             <CopyButton
               t={t}
-              text={defaultCode.code ? inviteLink(defaultCode.code) : ''}
+              text={defaultLink}
               label={t('复制链接')}
               theme='solid'
+              size='large'
             />
+          </div>
+          <div className='inv-hero-meta'>
+            <span>
+              {t('邀请码')}
+              <span className='inv-code-inline'>{defaultCode.code || '-'}</span>
+            </span>
+            <Button
+              size='small'
+              theme='borderless'
+              icon={<Copy size={12} />}
+              onClick={async () => {
+                if (await copy(defaultCode.code || ''))
+                  showSuccess(t('已复制到剪贴板'));
+                else showError(t('复制失败，请手动复制'));
+              }}
+            >
+              {t('复制')}
+            </Button>
+            <span className='inv-muted'>{codeStatsText(defaultCode)}</span>
+          </div>
+          <div className='inv-chips'>
+            {ruleChips.map((c) => (
+              <span className='inv-chip' key={c}>
+                {c}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className='inv-hero-side'>
+          <div className='inv-hero-side-label'>
+            <Wallet size={14} />
+            {t('可转入余额')}
+          </div>
+          <div className='inv-hero-amount'>{renderQuota(affQuota)}</div>
+          <div className='inv-muted'>
+            {pendingQuota > 0
+              ? t('另有 {{amount}} 待到账', {
+                  amount: renderQuota(pendingQuota),
+                })
+              : t('已到账的返利可随时转入')}
+          </div>
+          <Button
+            theme='solid'
+            block
+            icon={<ArrowRightLeft size={14} />}
+            loading={transferring}
+            disabled={!overview?.transfer_enabled || affQuota <= 0}
+            onClick={transferAll}
+          >
+            {t('一键转入余额')}
+          </Button>
+          {overview && !overview.transfer_enabled && (
+            <div className='inv-muted'>
+              {t('邀请奖励划转已禁用，管理员需先确认合规声明。')}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className='inv-strip'>
+        {stats.map((item) => (
+          <div className='inv-strip-cell' key={item.key}>
+            <div className='inv-strip-head'>
+              <span className='inv-strip-icon'>{item.icon}</span>
+              <span>{item.label}</span>
+            </div>
+            <div className='inv-strip-value'>{item.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className='inv-grid'>
+        <section className='inv-card'>
+          <div className='inv-card-head'>
+            <div>
+              <div className='inv-card-title'>{t('专属邀请码')}</div>
+              <div className='inv-muted'>
+                {t(
+                  '可额外创建 {{n}} 个好记的邀请码，分别统计效果；删除后对应链接立即失效。',
+                  { n: maxCodes },
+                )}
+              </div>
+            </div>
+            <Tag
+              size='large'
+              color={codes.length >= maxCodes ? 'orange' : 'grey'}
+            >
+              {t('已用 {{used}} / {{max}}', {
+                used: codes.length,
+                max: maxCodes,
+              })}
+            </Tag>
+          </div>
+
+          <div className='inv-code-list'>
+            <div className='inv-code-row'>
+              <div className='inv-code-main'>
+                <Tag color='blue' size='small'>
+                  {t('默认')}
+                </Tag>
+                <span className='inv-code-name'>{defaultCode.code}</span>
+                <span className='inv-muted'>{codeStatsText(defaultCode)}</span>
+              </div>
+              <div className='inv-code-actions'>
+                <CopyButton
+                  t={t}
+                  text={defaultLink}
+                  label={t('复制链接')}
+                  size='small'
+                />
+              </div>
+            </div>
+            {codes.map((item) => (
+              <div className='inv-code-row' key={item.id}>
+                <div className='inv-code-main'>
+                  <span className='inv-code-name'>{item.code}</span>
+                  <span className='inv-muted'>{codeStatsText(item)}</span>
+                </div>
+                <div className='inv-code-actions'>
+                  <CopyButton
+                    t={t}
+                    text={inviteLink(item.code)}
+                    label={t('复制链接')}
+                    size='small'
+                  />
+                  <Tooltip content={t('删除')}>
+                    <Button
+                      size='small'
+                      type='danger'
+                      theme='borderless'
+                      icon={<Trash2 size={14} />}
+                      onClick={() => deleteCode(item)}
+                      aria-label={t('删除')}
+                    />
+                  </Tooltip>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className='inv-create'>
+            <Input
+              value={newCode}
+              onChange={setNewCode}
+              maxLength={32}
+              placeholder={
+                codes.length >= maxCodes
+                  ? t('已达上限，删除一个后才能再创建')
+                  : t('输入新邀请码：4~32 位字母/数字/下划线/连字符')
+              }
+              disabled={codes.length >= maxCodes}
+              onEnterPress={createCode}
+            />
+            <Button
+              theme='solid'
+              icon={<Plus size={14} />}
+              loading={creating}
+              disabled={codes.length >= maxCodes || !newCode.trim()}
+              onClick={createCode}
+            >
+              {t('创建')}
+            </Button>
           </div>
         </section>
 
         <section className='inv-card'>
-          <div className='inv-card-title'>{t('使用说明')}</div>
+          <div className='inv-card-title'>{t('规则说明')}</div>
           <ol className='inv-steps'>
-            {steps.map((s, i) => (
+            {steps.map((step, i) => (
               <li key={i}>
                 <span className='inv-step-no'>{i + 1}</span>
-                <span>{s}</span>
+                <span>{step}</span>
               </li>
             ))}
           </ol>
@@ -429,143 +565,23 @@ const Invite = () => {
 
       <section className='inv-card'>
         <div className='inv-card-head'>
-          <div>
-            <div className='inv-card-title'>{t('我的专属邀请码')}</div>
-            <div className='inv-muted'>
-              {t(
-                '默认邀请码不可修改；你最多可额外创建 {{n}} 个自定义邀请码，删除后对应链接立即失效。',
-                { n: maxCodes },
-              )}
-            </div>
-          </div>
-          <Tag
-            size='large'
-            color={codes.length >= maxCodes ? 'orange' : 'grey'}
-          >
-            {t('已用 {{used}} / {{max}}', {
-              used: codes.length,
-              max: maxCodes,
-            })}
-          </Tag>
-        </div>
-
-        <div className='inv-code-list'>
-          <div className='inv-code-row'>
-            <div className='inv-code-main'>
-              <Tag color='blue' size='small'>
-                {t('默认')}
-              </Tag>
-              <span className='inv-code-name'>{defaultCode.code}</span>
-              <span className='inv-muted'>{codeStatsText(defaultCode)}</span>
-            </div>
-            <div className='inv-code-actions'>
-              <CopyButton
-                t={t}
-                text={defaultCode.code ? inviteLink(defaultCode.code) : ''}
-                label={t('复制链接')}
-                size='small'
-              />
-            </div>
-          </div>
-          {codes.length === 0 ? (
-            <div className='inv-empty'>{t('还没有自定义邀请码')}</div>
-          ) : (
-            codes.map((item) => (
-              <div className='inv-code-row' key={item.id}>
-                <div className='inv-code-main'>
-                  <span className='inv-code-name'>{item.code}</span>
-                  <span className='inv-muted'>{codeStatsText(item)}</span>
-                </div>
-                <div className='inv-code-actions'>
-                  <CopyButton
-                    t={t}
-                    text={inviteLink(item.code)}
-                    label={t('复制链接')}
-                    size='small'
-                  />
-                  <Button
-                    size='small'
-                    type='danger'
-                    theme='borderless'
-                    icon={<Trash2 size={14} />}
-                    onClick={() => deleteCode(item)}
-                    aria-label={t('删除')}
-                  />
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className='inv-create'>
-          <Input
-            value={newCode}
-            onChange={setNewCode}
-            maxLength={32}
-            placeholder={t('4~32 位字母/数字/下划线/连字符')}
-            disabled={codes.length >= maxCodes}
-            onEnterPress={createCode}
-          />
-          <Button
-            theme='solid'
-            icon={<Plus size={14} />}
-            loading={creating}
-            disabled={codes.length >= maxCodes || !newCode.trim()}
-            onClick={createCode}
-          >
-            {t('创建邀请码')}
-          </Button>
-        </div>
-      </section>
-
-      <section className='inv-card inv-transfer'>
-        <div>
-          <div className='inv-card-title'>{t('返利额度转余额')}</div>
-          <div className='inv-muted'>
-            {t('将当前可用返利额度一键转入账户余额')}
-          </div>
-        </div>
-        <div className='inv-transfer-side'>
-          {affQuota > 0 ? (
-            <>
-              <span className='inv-transfer-amount'>
-                {renderQuota(affQuota)}
-              </span>
-              <Button
-                theme='solid'
-                icon={<ArrowRightLeft size={14} />}
-                loading={transferring}
-                disabled={!overview?.transfer_enabled}
-                onClick={transferAll}
-              >
-                {t('一键转入余额')}
-              </Button>
-            </>
-          ) : (
-            <span className='inv-muted'>{t('当前没有可转入额度')}</span>
-          )}
-        </div>
-        {overview && !overview.transfer_enabled && (
-          <div className='inv-muted inv-transfer-note'>
-            {t('邀请奖励划转已禁用，管理员需先确认合规声明。')}
-          </div>
-        )}
-      </section>
-
-      <section className='inv-card'>
-        <div className='inv-card-head'>
           <div className='inv-card-title'>{t('已邀请用户')}</div>
           <span className='inv-muted'>
             {t('共 {{n}} 人', { n: inviteeTotal })}
           </span>
         </div>
         <Table
+          className='inv-table'
           size='small'
           rowKey={(r) => `${r.username}-${r.register_time}`}
           columns={inviteeColumns}
           dataSource={invitees}
           loading={inviteeLoading}
-          empty={<div className='inv-empty'>{t('还没有邀请到用户')}</div>}
+          empty={
+            <div className='inv-empty'>
+              {t('还没有邀请到用户，复制上方链接发给好友试试')}
+            </div>
+          }
           pagination={
             inviteeTotal > PAGE_SIZE
               ? {

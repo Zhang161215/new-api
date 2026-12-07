@@ -29,13 +29,18 @@ import {
   copy,
   getQuotaPerUnit,
 } from '../../helpers';
-import { Modal, Toast } from '@douyinfe/semi-ui';
+import { Button, Modal, Toast } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../context/User';
 import { StatusContext } from '../../context/Status';
 
 import RechargeCard from './RechargeCard';
-import InvitationCard from './InvitationCard';
+import InviteStrip from './InviteStrip';
+import RedeemCard from './RedeemCard';
+import WalletStats from './WalletStats';
+import SubscriptionPlansCard from './SubscriptionPlansCard';
+import { Receipt, Sparkles } from 'lucide-react';
+import './wallet.css';
 import TransferModal from './modals/TransferModal';
 import PaymentConfirmModal from './modals/PaymentConfirmModal';
 import TopupHistoryModal from './modals/TopupHistoryModal';
@@ -879,6 +884,20 @@ const TopUp = () => {
     }
   }, [statusState?.status]);
 
+  // 本站：首次加载时默认金额（最低充值）正好是某个预设，就直接选中那个预设，而不是高亮「其他金额」
+  useEffect(() => {
+    if (selectedPreset !== null) return;
+    const hit = presetAmounts.find(
+      (preset) => Number(preset.value) === Number(topUpCount),
+    );
+    if (hit) setSelectedPreset(hit.value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetAmounts]);
+
+  // 有可购买的套餐才显示订阅卡片（和原来的标签页逻辑一致）
+  const hasSubscriptionPlans =
+    !subscriptionLoading && (subscriptionPlans || []).length > 0;
+
   const renderAmount = () => {
     return amount + ' ' + t('元');
   };
@@ -982,7 +1001,7 @@ const TopUp = () => {
   };
 
   return (
-    <div className='w-full max-w-7xl mx-auto relative min-h-screen lg:min-h-0 mt-[60px] px-2'>
+    <div className='w-full relative min-h-screen lg:min-h-0 mt-[60px] px-2'>
       {/* 划转模态框 */}
       <TransferModal
         t={t}
@@ -1057,65 +1076,116 @@ const TopUp = () => {
         )}
       </Modal>
 
-      {/* 主布局区域 */}
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
-        <RechargeCard
+      {/* 主布局区域（本站 12-07 改版：余额主卡片 → 充值（左）+ 兑换码/邀请（右）→ 订阅套餐） */}
+      <div className='wallet-page'>
+        <div className='wallet-header'>
+          <div>
+            <h2 className='wallet-title'>{t('钱包管理')}</h2>
+            <div className='wallet-subtitle'>
+              {t('充值余额、购买套餐、使用兑换码')}
+            </div>
+          </div>
+          <Button icon={<Receipt size={14} />} onClick={handleOpenHistory}>
+            {t('账单')}
+          </Button>
+        </div>
+
+        <WalletStats
           t={t}
-          enableOnlineTopUp={enableOnlineTopUp}
-          enableStripeTopUp={enableStripeTopUp}
-          enableCreemTopUp={enableCreemTopUp}
-          creemProducts={creemProducts}
-          creemPreTopUp={creemPreTopUp}
-          enableWaffoTopUp={enableWaffoTopUp}
-          enableWaffoPancakeTopUp={enableWaffoPancakeTopUp}
-          presetAmounts={presetAmounts}
-          selectedPreset={selectedPreset}
-          selectPresetAmount={selectPresetAmount}
-          formatLargeNumber={formatLargeNumber}
-          priceRatio={priceRatio}
-          topUpCount={topUpCount}
-          minTopUp={minTopUp}
-          renderQuotaWithAmount={renderQuotaWithAmount}
-          getAmount={getAmount}
-          setTopUpCount={setTopUpCount}
-          setSelectedPreset={setSelectedPreset}
-          renderAmount={renderAmount}
-          amountLoading={amountLoading}
-          payMethods={confirmPayMethods}
-          preTopUp={preTopUp}
-          paymentLoading={paymentLoading}
-          payWay={payWay}
-          redemptionCode={redemptionCode}
-          setRedemptionCode={setRedemptionCode}
-          topUp={topUp}
-          isSubmitting={isSubmitting}
-          topUpLink={topUpLink}
-          openTopUpLink={openTopUpLink}
-          userState={userState}
+          user={userState?.user}
           renderQuota={renderQuota}
-          statusLoading={statusLoading}
-          topupInfo={topupInfo}
-          onOpenHistory={handleOpenHistory}
-          subscriptionLoading={subscriptionLoading}
-          subscriptionPlans={subscriptionPlans}
-          billingPreference={billingPreference}
-          onChangeBillingPreference={updateBillingPreference}
-          preferredSubscriptionId={preferredSubscriptionId}
-          onChangePreferredSubscription={updatePreferredSubscription}
-          activeSubscriptions={activeSubscriptions}
-          allSubscriptions={allSubscriptions}
-          reloadSubscriptionSelf={getSubscriptionSelf}
-          enableRedemption={topupInfo.enable_redemption !== false}
+          loading={!userState?.user}
         />
-        <InvitationCard
-          t={t}
-          userState={userState}
-          renderQuota={renderQuota}
-          setOpenTransfer={setOpenTransfer}
-          affLink={affLink}
-          handleAffLinkClick={handleAffLinkClick}
-          complianceConfirmed={topupInfo.payment_compliance_confirmed !== false}
-        />
+
+        <div className='wallet-main-grid'>
+          <RechargeCard
+            t={t}
+            enableOnlineTopUp={enableOnlineTopUp}
+            enableStripeTopUp={enableStripeTopUp}
+            enableCreemTopUp={enableCreemTopUp}
+            creemProducts={creemProducts}
+            creemPreTopUp={creemPreTopUp}
+            enableWaffoTopUp={enableWaffoTopUp}
+            enableWaffoPancakeTopUp={enableWaffoPancakeTopUp}
+            presetAmounts={presetAmounts}
+            selectedPreset={selectedPreset}
+            selectPresetAmount={selectPresetAmount}
+            topUpCount={topUpCount}
+            minTopUp={minTopUp}
+            renderQuotaWithAmount={renderQuotaWithAmount}
+            getAmount={getAmount}
+            setTopUpCount={setTopUpCount}
+            setSelectedPreset={setSelectedPreset}
+            payMethods={confirmPayMethods}
+            preTopUp={preTopUp}
+            paymentLoading={paymentLoading}
+            payAmount={amount}
+            payAmountLoading={amountLoading}
+            statusLoading={statusLoading}
+            topupInfo={topupInfo}
+          />
+
+          <div className='wallet-side'>
+            <RedeemCard
+              t={t}
+              enableRedemption={topupInfo.enable_redemption !== false}
+              redemptionCode={redemptionCode}
+              setRedemptionCode={setRedemptionCode}
+              topUp={topUp}
+              isSubmitting={isSubmitting}
+              topUpLink={topUpLink}
+              openTopUpLink={openTopUpLink}
+            />
+            <InviteStrip
+              t={t}
+              userState={userState}
+              renderQuota={renderQuota}
+              setOpenTransfer={setOpenTransfer}
+              affLink={affLink}
+              handleAffLinkClick={handleAffLinkClick}
+              complianceConfirmed={
+                topupInfo.payment_compliance_confirmed !== false
+              }
+            />
+          </div>
+        </div>
+
+        {hasSubscriptionPlans && (
+          <div className='wallet-card'>
+            <div className='wallet-card-head'>
+              <div className='wallet-card-title'>
+                <span className='wallet-card-icon is-muted'>
+                  <Sparkles size={16} />
+                </span>
+                <div className='min-w-0'>
+                  <div className='wallet-card-name'>{t('订阅套餐')}</div>
+                  <div className='wallet-card-desc'>
+                    {t('按周期享受固定额度，到期自动失效')}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className='wallet-card-body'>
+              <SubscriptionPlansCard
+                t={t}
+                loading={subscriptionLoading}
+                plans={subscriptionPlans}
+                payMethods={confirmPayMethods}
+                enableOnlineTopUp={enableOnlineTopUp}
+                enableStripeTopUp={enableStripeTopUp}
+                enableCreemTopUp={enableCreemTopUp}
+                billingPreference={billingPreference}
+                onChangeBillingPreference={updateBillingPreference}
+                preferredSubscriptionId={preferredSubscriptionId}
+                onChangePreferredSubscription={updatePreferredSubscription}
+                activeSubscriptions={activeSubscriptions}
+                allSubscriptions={allSubscriptions}
+                reloadSubscriptionSelf={getSubscriptionSelf}
+                withCard={false}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
