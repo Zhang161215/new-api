@@ -20,11 +20,16 @@ var siteMessageTranslations = map[string]map[string]string{
 		"Generated an access token":                                               "生成了访问令牌",
 		"Reset active subscriptions for plan {{plan_id}}":                         "重置了套餐 {{plan_id}} 的有效订阅",
 		"Reset active plan {{plan_id}} subscriptions for user {{target_user_id}}": "重置了用户 {{target_user_id}} 的套餐 {{plan_id}} 有效订阅",
+		// 充值赠送（model/topup.go）
+		"Online top-up succeeded, amount added: {{quota}} (including bonus {{bonus}}), payment amount: {{amount}}":           "在线充值成功，充值额度: {{quota}}（含赠送 {{bonus}}），支付金额: {{amount}}",
+		"Administrator completed the order, amount added: {{quota}} (including bonus {{bonus}}), payment amount: {{amount}}": "管理员补单成功，充值额度: {{quota}}（含赠送 {{bonus}}），支付金额: {{amount}}",
 	},
 	"zh-TW": {
-		"Generated an access token":                                               "已產生存取令牌",
-		"Reset active subscriptions for plan {{plan_id}}":                         "已重設方案 {{plan_id}} 的有效訂閱",
-		"Reset active plan {{plan_id}} subscriptions for user {{target_user_id}}": "已重設使用者 {{target_user_id}} 的方案 {{plan_id}} 有效訂閱",
+		"Generated an access token":                                                                                          "已產生存取令牌",
+		"Reset active subscriptions for plan {{plan_id}}":                                                                    "已重設方案 {{plan_id}} 的有效訂閱",
+		"Reset active plan {{plan_id}} subscriptions for user {{target_user_id}}":                                            "已重設使用者 {{target_user_id}} 的方案 {{plan_id}} 有效訂閱",
+		"Online top-up succeeded, amount added: {{quota}} (including bonus {{bonus}}), payment amount: {{amount}}":           "線上儲值成功，儲值額度: {{quota}}（含贈送 {{bonus}}），支付金額: {{amount}}",
+		"Administrator completed the order, amount added: {{quota}} (including bonus {{bonus}}), payment amount: {{amount}}": "管理員補單成功，儲值額度: {{quota}}（含贈送 {{bonus}}），支付金額: {{amount}}",
 	},
 }
 

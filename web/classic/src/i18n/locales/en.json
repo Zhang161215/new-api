@@ -4004,6 +4004,21 @@
     "本站验证": "Site check",
     "验证通过": "Verified",
     "已通过本站备用验证": "Passed the backup verification",
-    "备用验证也没有完成，请点击重试；仍然不行请刷新页面或更换网络。": "The backup verification did not finish either. Click Retry; if it still fails, refresh the page or try another network."
+    "备用验证也没有完成，请点击重试；仍然不行请刷新页面或更换网络。": "The backup verification did not finish either. Click Retry; if it still fails, refresh the page or try another network.",
+    "确认付款": "Confirm payment",
+    "查看您的付款详情": "Review your payment details",
+    "充值金额": "Top-up amount",
+    "赠送": "Bonus",
+    "预计入账（含赠送）": "Expected credit (incl. bonus)",
+    "预计入账": "Expected credit",
+    "您支付": "You pay",
+    "付款方式": "Payment method",
+    "充值赠送": "Top-up bonus",
+    "满": "Over",
+    "送": "get",
+    "充值赠送配置": "Top-up bonus",
+    "充值赠送配置不是合法的 JSON 对象": "Top-up bonus is not a valid JSON object",
+    "为一个 JSON 对象，例如：{\"100\": 2, \"500\": 5}": "A JSON object, e.g. {\"100\": 2, \"500\": 5}",
+    "键为充值数量门槛，值为赠送百分比，取不超过充值数量的最高一档。例如 {\"100\": 2, \"500\": 5}：充 100～499 送 2%，充 500 及以上送 5%。留空或 {} 表示不送。只对在线钱包充值生效，订阅不送；邀请返利和抽奖次数仍按实付金额计算。": "Keys are top-up thresholds and values are bonus percentages; the highest threshold not above the top-up amount applies. E.g. {\"100\": 2, \"500\": 5}: 100–499 gets 2%, 500 and above gets 5%. Leave empty or {} for no bonus. Applies to online wallet top-ups only, not subscriptions; invite rebates and lottery tickets still use the amount actually paid."
   }
 }

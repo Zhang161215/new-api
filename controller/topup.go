@@ -129,6 +129,7 @@ func GetTopUpInfo(c *gin.Context) {
 		"waffo_pancake_min_topup": setting.WaffoPancakeMinTopUp,
 		"amount_options":          operation_setting.GetPaymentSetting().AmountOptions,
 		"discount":                operation_setting.GetPaymentSetting().AmountDiscount,
+		"bonus":                   operation_setting.GetPaymentSetting().AmountBonus,
 		"topup_link":              common.TopUpLink,
 	}
 	common.ApiSuccess(c, data)
@@ -193,6 +194,25 @@ func getPayMoney(amount int64, group string) float64 {
 	payMoney := dAmount.Mul(dPrice).Mul(dTopupGroupRatio).Mul(dDiscount)
 
 	return payMoney.InexactFloat64()
+}
+
+// topUpBonusQuota 本站：充值赠送。amount 是充值的美元数量，按「不超过 amount 的最高一档」的比例
+// 算出赠送额度，向下取整（宁可少送一点也不多送）。只用于易支付钱包充值，订阅不送。
+func topUpBonusQuota(amount int64) int {
+	pct := operation_setting.TopUpBonusPercent(amount)
+	if pct <= 0 || amount <= 0 {
+		return 0
+	}
+	bonus := decimal.NewFromInt(amount).
+		Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
+		Mul(decimal.NewFromFloat(pct)).
+		Div(decimal.NewFromInt(100)).
+		Floor()
+	value, err := common.WalletQuotaFromDecimalStrict(bonus)
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
 }
 
 func getMinTopup() int64 {
@@ -363,6 +383,7 @@ func RequestEpay(c *gin.Context) {
 		UserId:          id,
 		Amount:          amount,
 		Money:           payMoney,
+		BonusQuota:      topUpBonusQuota(amount),
 		TradeNo:         tradeNo,
 		PaymentMethod:   req.PaymentMethod,
 		PaymentProvider: model.PaymentProviderEpay,

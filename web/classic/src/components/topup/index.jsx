@@ -135,6 +135,7 @@ const TopUp = () => {
   const [topupInfo, setTopupInfo] = useState({
     amount_options: [],
     discount: {},
+    bonus: {},
     enable_redemption: true,
     payment_compliance_confirmed: true,
   });
@@ -665,6 +666,7 @@ const TopUp = () => {
         setTopupInfo({
           amount_options: data.amount_options || [],
           discount: data.discount || {},
+          bonus: data.bonus || {},
         });
 
         // 处理支付方式
@@ -1017,6 +1019,7 @@ const TopUp = () => {
         payMethods={confirmPayMethods}
         amountNumber={amount}
         discountRate={topupInfo?.discount?.[topUpCount] || 1.0}
+        bonusConfig={topupInfo?.bonus}
       />
 
       {/* 充值账单模态框 */}

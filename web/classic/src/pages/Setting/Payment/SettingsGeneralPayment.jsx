@@ -39,6 +39,7 @@ export default function SettingsGeneralPayment(props) {
     PayMethods: '',
     AmountOptions: '',
     AmountDiscount: '',
+    AmountBonus: '',
   });
   const [originInputs, setOriginInputs] = useState({});
   const formApiRef = useRef(null);
@@ -52,6 +53,7 @@ export default function SettingsGeneralPayment(props) {
         PayMethods: props.options.PayMethods || '',
         AmountOptions: props.options.AmountOptions || '',
         AmountDiscount: props.options.AmountDiscount || '',
+        AmountBonus: props.options.AmountBonus || '',
       };
       setInputs(currentInputs);
       setOriginInputs({ ...currentInputs });
@@ -98,6 +100,15 @@ export default function SettingsGeneralPayment(props) {
       return;
     }
 
+    if (
+      originInputs.AmountBonus !== inputs.AmountBonus &&
+      inputs.AmountBonus.trim() !== '' &&
+      !verifyJSON(inputs.AmountBonus)
+    ) {
+      showError(t('充值赠送配置不是合法的 JSON 对象'));
+      return;
+    }
+
     setLoading(true);
     try {
       const options = [
@@ -129,6 +140,12 @@ export default function SettingsGeneralPayment(props) {
         options.push({
           key: 'payment_setting.amount_discount',
           value: inputs.AmountDiscount,
+        });
+      }
+      if (originInputs.AmountBonus !== inputs.AmountBonus) {
+        options.push({
+          key: 'payment_setting.amount_bonus',
+          value: inputs.AmountBonus.trim() === '' ? '{}' : inputs.AmountBonus,
         });
       }
 
@@ -234,6 +251,19 @@ export default function SettingsGeneralPayment(props) {
                 autosize
                 extraText={t(
                   '设置不同充值金额对应的折扣，键为充值金额，值为折扣率，例如：{"100": 0.95, "200": 0.9, "500": 0.85}',
+                )}
+              />
+            </Col>
+          </Row>
+          <Row style={{ marginTop: 16 }}>
+            <Col span={24}>
+              <Form.TextArea
+                field='AmountBonus'
+                label={t('充值赠送配置')}
+                placeholder={t('为一个 JSON 对象，例如：{"100": 2, "500": 5}')}
+                autosize
+                extraText={t(
+                  '键为充值数量门槛，值为赠送百分比，取不超过充值数量的最高一档。例如 {"100": 2, "500": 5}：充 100～499 送 2%，充 500 及以上送 5%。留空或 {} 表示不送。只对在线钱包充值生效，订阅不送；邀请返利和抽奖次数仍按实付金额计算。',
                 )}
               />
             </Col>

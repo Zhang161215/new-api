@@ -18,11 +18,41 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { Modal, Typography, Card, Skeleton } from '@douyinfe/semi-ui';
+import { Modal, Typography, Skeleton } from '@douyinfe/semi-ui';
 import { SiAlipay, SiWechat, SiStripe } from 'react-icons/si';
 import { CreditCard } from 'lucide-react';
+import {
+  formatBonusPercent,
+  getTopupBonusAmount,
+  getTopupBonusPercent,
+} from '../topupBonus';
 
 const { Text } = Typography;
+
+// 本站 12-07：改成「确认付款」样式——充值金额、赠送明细、实际支付（人民币）、付款方式。
+// 不再显示美元换算的「实付」，避免用户误以为要付美元。
+
+const renderPayIcon = (payWay, payMethod) => {
+  const type = payMethod?.type || payWay;
+  if (type === 'alipay') return <SiAlipay size={16} color='#1677FF' />;
+  if (type === 'wxpay') return <SiWechat size={16} color='#07C160' />;
+  if (type === 'stripe') return <SiStripe size={16} color='#635BFF' />;
+  if (payMethod?.icon) {
+    return (
+      <img
+        src={payMethod.icon}
+        alt={payMethod.name}
+        style={{ width: 16, height: 16, objectFit: 'contain' }}
+      />
+    );
+  }
+  return (
+    <CreditCard
+      size={16}
+      color={payMethod?.color || 'var(--semi-color-text-2)'}
+    />
+  );
+};
 
 const PaymentConfirmModal = ({
   t,
@@ -33,186 +63,109 @@ const PaymentConfirmModal = ({
   topUpCount,
   renderQuotaWithAmount,
   amountLoading,
-  renderAmount,
   payWay,
   payMethods,
-  // 新增：用于显示折扣明细
   amountNumber,
   discountRate,
+  bonusConfig,
 }) => {
   const hasDiscount =
     discountRate && discountRate > 0 && discountRate < 1 && amountNumber > 0;
   const originalAmount = hasDiscount ? amountNumber / discountRate : 0;
-  const discountAmount = hasDiscount ? originalAmount - amountNumber : 0;
+
+  const bonusPercent = getTopupBonusPercent(bonusConfig, topUpCount);
+  const bonusAmount = getTopupBonusAmount(bonusConfig, topUpCount);
+  const hasBonus = bonusAmount > 0;
+  const creditedAmount = Number(topUpCount || 0) + bonusAmount;
+
+  const payMethod = (payMethods || []).find((m) => m.type === payWay);
+  const payName =
+    payMethod?.name ||
+    (payWay === 'alipay'
+      ? t('支付宝')
+      : payWay === 'stripe'
+        ? 'Stripe'
+        : payWay === 'wxpay'
+          ? t('微信')
+          : payWay);
+  const paySymbol = payWay === 'stripe' ? '$' : '¥';
+  const payValue = Number(amountNumber || 0).toFixed(2);
+
   return (
     <Modal
       title={
-        <div className='flex items-center'>
-          <CreditCard className='mr-2' size={18} />
-          {t('充值确认')}
+        <div>
+          <div className='text-lg font-semibold'>{t('确认付款')}</div>
+          <div className='text-xs font-normal mt-1 text-[var(--semi-color-text-2)]'>
+            {t('查看您的付款详情')}
+          </div>
         </div>
       }
       visible={open}
       onOk={onlineTopUp}
       onCancel={handleCancel}
+      okText={t('确认付款')}
+      cancelText={t('取消')}
       maskClosable={false}
       size='small'
       centered
       confirmLoading={confirmLoading}
+      okButtonProps={{ disabled: amountLoading }}
     >
-      <div className='space-y-4'>
-        <Card className='!rounded-xl !border-0 bg-slate-50 dark:bg-slate-800'>
-          <div className='space-y-3'>
+      <div className='space-y-4 py-1'>
+        <div className='flex justify-between items-center'>
+          <Text type='secondary'>{t('充值金额')}</Text>
+          <Text strong style={{ fontSize: 18 }}>
+            {renderQuotaWithAmount(topUpCount)}
+          </Text>
+        </div>
+
+        {hasBonus && (
+          <div className='rounded-xl px-4 py-3 space-y-2 bg-[var(--semi-color-fill-0)]'>
             <div className='flex justify-between items-center'>
-              <Text strong className='text-slate-700 dark:text-slate-200'>
-                {t('充值数量')}：
+              <Text type='secondary'>
+                {t('赠送')} {formatBonusPercent(bonusPercent)}
               </Text>
-              <Text className='text-slate-900 dark:text-slate-100'>
-                {renderQuotaWithAmount(topUpCount)}
+              <Text strong style={{ color: 'var(--semi-color-success)' }}>
+                +{renderQuotaWithAmount(bonusAmount)}
               </Text>
             </div>
             <div className='flex justify-between items-center'>
-              <Text strong className='text-slate-700 dark:text-slate-200'>
-                {t('实付金额')}：
-              </Text>
-              {amountLoading ? (
-                <Skeleton.Title style={{ width: '60px', height: '16px' }} />
-              ) : (
-                <div className='flex items-baseline space-x-2'>
-                  <Text strong className='font-bold' style={{ color: 'red' }}>
-                    {renderAmount()}
-                  </Text>
-                  {hasDiscount && (
-                    <Text size='small' className='text-rose-500'>
-                      {Math.round(discountRate * 100)}%
-                    </Text>
-                  )}
-                </div>
-              )}
-            </div>
-            {hasDiscount && !amountLoading && (
-              <>
-                <div className='flex justify-between items-center'>
-                  <Text className='text-slate-500 dark:text-slate-400'>
-                    {t('原价')}：
-                  </Text>
-                  <Text delete className='text-slate-500 dark:text-slate-400'>
-                    {`${originalAmount.toFixed(2)} ${t('元')}`}
-                  </Text>
-                </div>
-                <div className='flex justify-between items-center'>
-                  <Text className='text-slate-500 dark:text-slate-400'>
-                    {t('优惠')}：
-                  </Text>
-                  <Text className='text-emerald-600 dark:text-emerald-400'>
-                    {`- ${discountAmount.toFixed(2)} ${t('元')}`}
-                  </Text>
-                </div>
-              </>
-            )}
-            <div className='flex justify-between items-center'>
-              <Text strong className='text-slate-700 dark:text-slate-200'>
-                {t('支付方式')}：
-              </Text>
-              <div className='flex items-center'>
-                {(() => {
-                  const payMethod = payMethods.find(
-                    (method) => method.type === payWay,
-                  );
-                  if (payMethod) {
-                    return (
-                      <>
-                        {payMethod.type === 'alipay' ? (
-                          <SiAlipay
-                            className='mr-2'
-                            size={16}
-                            color='#1677FF'
-                          />
-                        ) : payMethod.type === 'wxpay' ? (
-                          <SiWechat
-                            className='mr-2'
-                            size={16}
-                            color='#07C160'
-                          />
-                        ) : payMethod.type === 'stripe' ? (
-                          <SiStripe
-                            className='mr-2'
-                            size={16}
-                            color='#635BFF'
-                          />
-                        ) : payMethod.icon ? (
-                          <img
-                            src={payMethod.icon}
-                            alt={payMethod.name}
-                            className='mr-2'
-                            style={{
-                              width: 16,
-                              height: 16,
-                              objectFit: 'contain',
-                            }}
-                          />
-                        ) : (
-                          <CreditCard
-                            className='mr-2'
-                            size={16}
-                            color={
-                              payMethod.color || 'var(--semi-color-text-2)'
-                            }
-                          />
-                        )}
-                        <Text className='text-slate-900 dark:text-slate-100'>
-                          {payMethod.name}
-                        </Text>
-                      </>
-                    );
-                  } else {
-                    // 默认充值方式
-                    if (payWay === 'alipay') {
-                      return (
-                        <>
-                          <SiAlipay
-                            className='mr-2'
-                            size={16}
-                            color='#1677FF'
-                          />
-                          <Text className='text-slate-900 dark:text-slate-100'>
-                            {t('支付宝')}
-                          </Text>
-                        </>
-                      );
-                    } else if (payWay === 'stripe') {
-                      return (
-                        <>
-                          <SiStripe
-                            className='mr-2'
-                            size={16}
-                            color='#635BFF'
-                          />
-                          <Text className='text-slate-900 dark:text-slate-100'>
-                            Stripe
-                          </Text>
-                        </>
-                      );
-                    } else {
-                      return (
-                        <>
-                          <SiWechat
-                            className='mr-2'
-                            size={16}
-                            color='#07C160'
-                          />
-                          <Text className='text-slate-900 dark:text-slate-100'>
-                            {t('微信')}
-                          </Text>
-                        </>
-                      );
-                    }
-                  }
-                })()}
-              </div>
+              <Text type='secondary'>{t('预计入账（含赠送）')}</Text>
+              <Text strong>{renderQuotaWithAmount(creditedAmount)}</Text>
             </div>
           </div>
-        </Card>
+        )}
+
+        <div className='flex justify-between items-center'>
+          <Text type='secondary'>{t('您支付')}</Text>
+          {amountLoading ? (
+            <Skeleton.Title style={{ width: 80, height: 22 }} />
+          ) : (
+            <div className='flex items-baseline gap-2'>
+              {hasDiscount && (
+                <Text delete type='tertiary' size='small'>
+                  {paySymbol}
+                  {originalAmount.toFixed(2)}
+                </Text>
+              )}
+              <Text strong style={{ fontSize: 22 }}>
+                {paySymbol}
+                {payValue}
+              </Text>
+            </div>
+          )}
+        </div>
+
+        <div className='border-t border-[var(--semi-color-border)]' />
+
+        <div className='flex justify-between items-center'>
+          <Text type='secondary'>{t('付款方式')}</Text>
+          <div className='flex items-center gap-2'>
+            {renderPayIcon(payWay, payMethod)}
+            <Text strong>{payName}</Text>
+          </div>
+        </div>
       </div>
     </Modal>
   );

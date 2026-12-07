@@ -307,6 +307,11 @@ func UpdateOption(c *gin.Context) {
 			})
 			return
 		}
+	case "payment_setting.amount_bonus":
+		if err = operation_setting.ValidateAmountBonus(option.Value.(string)); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	case "GroupRatio":
 		err = ratio_setting.CheckGroupRatio(option.Value.(string))
 		if err != nil {

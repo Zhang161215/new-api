@@ -50,6 +50,12 @@ import { useMinimumLoadingTime } from '../../hooks/common/useMinimumLoadingTime'
 import { useActualTheme } from '../../context/Theme';
 import { getCurrencyConfig } from '../../helpers/render';
 import SubscriptionPlansCard from './SubscriptionPlansCard';
+import {
+  formatBonusPercent,
+  getTopupBonusAmount,
+  getTopupBonusPercent,
+  getTopupBonusTiers,
+} from './topupBonus';
 
 const { Text } = Typography;
 
@@ -110,6 +116,18 @@ const RechargeCard = ({
   const shouldShowSubscription =
     !subscriptionLoading && subscriptionPlans.length > 0;
   const regularPayMethods = payMethods || [];
+  // 本站：充值赠送
+  const bonusConfig = topupInfo?.bonus;
+  const bonusTiers = getTopupBonusTiers(bonusConfig);
+  const inputBonusPercent = getTopupBonusPercent(bonusConfig, topUpCount);
+  const inputBonusAmount = getTopupBonusAmount(bonusConfig, topUpCount);
+  // 门槛金额用短格式（$100 而不是 $100.00）
+  const shortMoney = (value) => {
+    const { symbol, rate, type } = getCurrencyConfig();
+    if (type === 'TOKENS') return renderQuotaWithAmount(value);
+    const n = Number(value) * rate;
+    return symbol + (Number.isInteger(n) ? n : n.toFixed(2));
+  };
 
   useEffect(() => {
     if (initialTabSetRef.current) return;
@@ -284,26 +302,21 @@ const RechargeCard = ({
                         value ? parseInt(value.replace(/[^\d]/g, '')) : 0
                       }
                       extraText={
-                        <Skeleton
-                          loading={showAmountSkeleton}
-                          active
-                          placeholder={
-                            <Skeleton.Title
-                              style={{
-                                width: 120,
-                                height: 20,
-                                borderRadius: 6,
-                              }}
-                            />
-                          }
-                        >
-                          <Text type='secondary' className='text-red-600'>
-                            {t('实付金额：')}
-                            <span style={{ color: 'red' }}>
-                              {renderAmount()}
-                            </span>
+                        inputBonusAmount > 0 ? (
+                          <Text
+                            size='small'
+                            style={{ color: 'var(--semi-color-success)' }}
+                          >
+                            {t('赠送')} {formatBonusPercent(inputBonusPercent)}
+                            {' +'}
+                            {renderQuotaWithAmount(inputBonusAmount)}
+                            {'，'}
+                            {t('预计入账')}{' '}
+                            {renderQuotaWithAmount(
+                              Number(topUpCount || 0) + inputBonusAmount,
+                            )}
                           </Text>
-                        </Skeleton>
+                        ) : null
                       }
                       style={{ width: '100%' }}
                     />
@@ -416,8 +429,28 @@ const RechargeCard = ({
               {(enableOnlineTopUp || enableStripeTopUp || enableWaffoTopUp) && (
                 <Form.Slot
                   label={
-                    <div className='flex items-center gap-2'>
-                      <span>{t('选择充值额度')}</span>
+                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                      <span className='whitespace-nowrap'>
+                        {t('选择充值额度')}
+                      </span>
+                      {bonusTiers.length > 0 && (
+                        <span
+                          className='text-xs font-normal rounded px-1.5 py-0.5'
+                          style={{
+                            color: 'var(--semi-color-success)',
+                            background:
+                              'var(--semi-color-success-light-default)',
+                          }}
+                        >
+                          {t('充值赠送')}{' '}
+                          {bonusTiers
+                            .map(
+                              (tier) =>
+                                `${t('满')} ${shortMoney(tier.threshold)} ${t('送')} ${formatBonusPercent(tier.percent)}`,
+                            )
+                            .join(' · ')}
+                        </span>
+                      )}
                       {(() => {
                         const { symbol, rate, type } = getCurrencyConfig();
                         if (type === 'USD') return null;
@@ -443,39 +476,16 @@ const RechargeCard = ({
                         preset.discount ||
                         topupInfo?.discount?.[preset.value] ||
                         1.0;
-                      const originalPrice = preset.value * priceRatio;
-                      const discountedPrice = originalPrice * discount;
                       const hasDiscount = discount < 1.0;
-                      const actualPay = discountedPrice;
-                      const save = originalPrice - discountedPrice;
-
-                      // 根据当前货币类型换算显示金额和数量
+                      // 本站：不再显示按汇率换算的「实付 $x / 节省 $x」，改为显示赠送
+                      const presetBonus = getTopupBonusAmount(
+                        bonusConfig,
+                        preset.value,
+                      );
                       const { symbol, rate, type } = getCurrencyConfig();
-                      const statusStr = localStorage.getItem('status');
-                      let usdRate = 7; // 默认CNY汇率
-                      try {
-                        if (statusStr) {
-                          const s = JSON.parse(statusStr);
-                          usdRate = s?.usd_exchange_rate || 7;
-                        }
-                      } catch (e) {}
-
-                      let displayValue = preset.value; // 显示的数量
-                      let displayActualPay = actualPay;
-                      let displaySave = save;
-
-                      if (type === 'USD') {
-                        // 数量保持USD，价格从CNY转USD
-                        displayActualPay = actualPay / usdRate;
-                        displaySave = save / usdRate;
-                      } else if (type === 'CNY') {
-                        // 数量转CNY，价格已是CNY
-                        displayValue = preset.value * usdRate;
-                      } else if (type === 'CUSTOM') {
-                        // 数量和价格都转自定义货币
-                        displayValue = preset.value * rate;
-                        displayActualPay = (actualPay / usdRate) * rate;
-                        displaySave = (save / usdRate) * rate;
+                      let displayValue = preset.value;
+                      if (type === 'CNY' || type === 'CUSTOM') {
+                        displayValue = Number((preset.value * rate).toFixed(2));
                       }
 
                       return (
@@ -518,19 +528,17 @@ const RechargeCard = ({
                                 </Tag>
                               )}
                             </Typography.Title>
-                            <div
-                              style={{
-                                color: 'var(--semi-color-text-2)',
-                                fontSize: '12px',
-                                margin: '4px 0',
-                              }}
-                            >
-                              {t('实付')} {symbol}
-                              {displayActualPay.toFixed(2)}，
-                              {hasDiscount
-                                ? `${t('节省')} ${symbol}${displaySave.toFixed(2)}`
-                                : `${t('节省')} ${symbol}0.00`}
-                            </div>
+                            {presetBonus > 0 && (
+                              <div
+                                style={{
+                                  color: 'var(--semi-color-success)',
+                                  fontSize: '12px',
+                                  margin: '4px 0',
+                                }}
+                              >
+                                {t('赠送')} {renderQuotaWithAmount(presetBonus)}
+                              </div>
+                            )}
                           </div>
                         </Card>
                       );

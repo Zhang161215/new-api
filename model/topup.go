@@ -65,6 +65,9 @@ type TopUp struct {
 	CreateTime      int64   `json:"create_time"`
 	CompleteTime    int64   `json:"complete_time"`
 	Status          string  `json:"status"`
+	// 本站：充值赠送的额度。下单时按当时的赠送规则算好存进来，到账时和充值额度一起加；
+	// 之后改规则不影响已下的单。邀请返利、抽奖次数仍按实付金额 Money 算，不含赠送。
+	BonusQuota int `json:"bonus_quota" gorm:"default:0"`
 
 	// 以下两个字段不入库（gorm:"-"），由 controller 按 payment_method 现算后下发。
 	// Money 的币种取决于支付渠道，前端不下发就只能猜 —— 原先账单列表把所有金额
@@ -99,6 +102,22 @@ var (
 	ErrTopUpQuotaLimitExceeded  error = common.NewMessage("Top-up quota limit exceeded")
 	ErrWalletQuotaLimitExceeded error = common.NewMessage("Wallet quota limit exceeded")
 )
+
+// topUpBonusQuota 订单上记的赠送额度；异常值（负数）按 0 处理。
+func topUpBonusQuota(topUp *TopUp) int {
+	if topUp == nil || topUp.BonusQuota < 0 {
+		return 0
+	}
+	return topUp.BonusQuota
+}
+
+// topUpSucceededMessage 在线充值成功的日志文案；有赠送时注明其中赠送多少。
+func topUpSucceededMessage(quotaToAdd int, bonusQuota int, amount string) *common.Message {
+	if bonusQuota > 0 {
+		return common.NewMessage("Online top-up succeeded, amount added: {{quota}} (including bonus {{bonus}}), payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "bonus": logger.FormatQuota(bonusQuota), "amount": amount})
+	}
+	return common.NewMessage("Online top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "amount": amount})
+}
 
 func (topUp *TopUp) Insert() error {
 	var err error
@@ -253,7 +272,8 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 		}
 		var quotaErr error
 		quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
-			decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
+			decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
+				Add(decimal.NewFromInt(int64(topUpBonusQuota(topUp)))),
 		)
 		if quotaErr != nil || quotaToAdd <= 0 {
 			return ErrInvalidTopUpQuota
@@ -277,7 +297,7 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, common.LogText("epay topup"))
 
 	common.SysLog(common.LogText("Epay top-up succeeded trade_no=%s user_id=%d quota_to_add=%d money=%.2f", topUp.TradeNo, topUp.UserId, quotaToAdd, topUp.Money))
-	RecordTopupLog(topUp.UserId, common.NewMessage("Online top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%f", topUp.Money)}), callerIp, topUp.PaymentMethod, PaymentProviderEpay)
+	RecordTopupLog(topUp.UserId, topUpSucceededMessage(quotaToAdd, topUpBonusQuota(topUp), fmt.Sprintf("%f", topUp.Money)), callerIp, topUp.PaymentMethod, PaymentProviderEpay)
 	// 本站定制：邀请返利。事务已提交且不是重复回调（alreadyDone 在上面已返回），只会触发一次。
 	fireAffiliateRebate(topUp)
 	return false, nil
@@ -511,6 +531,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 
 	var userId int
 	var quotaToAdd int
+	var bonusQuota int
 	var payMoney float64
 	var paymentMethod string
 
@@ -540,8 +561,10 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 			)
 		} else {
 			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
-				decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
+				decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
+					Add(decimal.NewFromInt(int64(topUpBonusQuota(topUp)))),
 			)
+			bonusQuota = topUpBonusQuota(topUp)
 		}
 		if quotaErr != nil || quotaToAdd <= 0 {
 			return ErrInvalidTopUpQuota
@@ -571,7 +594,11 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 
 	// 事务外记录日志，避免阻塞
 	syncCreditUserQuotaCache(userId, quotaToAdd, common.LogText("manual topup"))
-	RecordTopupLog(userId, common.NewMessage("Administrator completed the order, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%f", payMoney)}), callerIp, paymentMethod, "admin")
+	if bonusQuota > 0 {
+		RecordTopupLog(userId, common.NewMessage("Administrator completed the order, amount added: {{quota}} (including bonus {{bonus}}), payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "bonus": logger.FormatQuota(bonusQuota), "amount": fmt.Sprintf("%f", payMoney)}), callerIp, paymentMethod, "admin")
+	} else {
+		RecordTopupLog(userId, common.NewMessage("Administrator completed the order, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%f", payMoney)}), callerIp, paymentMethod, "admin")
+	}
 
 	// 取最新的 topup 状态触发返利（前面 commit 之后的视图）
 	if completed := GetTopUpByTradeNo(tradeNo); completed != nil {

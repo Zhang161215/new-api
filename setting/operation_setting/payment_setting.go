@@ -1,6 +1,8 @@
 package operation_setting
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/Calcium-Ion/go-epay/epay"
@@ -11,6 +13,9 @@ import (
 type PaymentSetting struct {
 	AmountOptions  []int           `json:"amount_options"`
 	AmountDiscount map[int]float64 `json:"amount_discount"` // 充值金额对应的折扣，例如 100 元 0.9 表示 100 元充值享受 9 折优惠
+	// 本站：充值赠送（百分比）。键是充值数量门槛，值是赠送百分比，取不超过充值数量的最高一档；
+	// 例如 {"100": 2, "500": 5}：充 100～499 送 2%，充 500 及以上送 5%。不配置就不送。
+	AmountBonus map[int]float64 `json:"amount_bonus"`
 
 	ComplianceConfirmed    bool   `json:"compliance_confirmed"`
 	ComplianceTermsVersion string `json:"compliance_terms_version"`
@@ -39,6 +44,7 @@ const (
 var paymentSetting = PaymentSetting{
 	AmountOptions:  []int{10, 20, 50, 100, 200, 500},
 	AmountDiscount: map[int]float64{},
+	AmountBonus:    map[int]float64{},
 	// 没有保存过签名方式的站点按 MD5 运行，升级后行为不变。
 	EpaySignType: EpaySignTypeMD5,
 }
@@ -50,6 +56,47 @@ func init() {
 
 func GetPaymentSetting() *PaymentSetting {
 	return &paymentSetting
+}
+
+// TopUpBonusMaxPercent 赠送比例上限，防止后台把 5 误填成 500。
+const TopUpBonusMaxPercent = 100.0
+
+// TopUpBonusPercent 返回充值 amount 可得的赠送百分比：取不超过 amount 的最高一档，
+// 该档填 0 或负数表示不送；没有任何一档满足时返回 0。
+func TopUpBonusPercent(amount int64) float64 {
+	best, pct := 0, 0.0
+	for threshold, p := range paymentSetting.AmountBonus {
+		if threshold > 0 && int64(threshold) <= amount && threshold > best {
+			best, pct = threshold, p
+		}
+	}
+	if pct <= 0 {
+		return 0
+	}
+	if pct > TopUpBonusMaxPercent {
+		return TopUpBonusMaxPercent
+	}
+	return pct
+}
+
+// ValidateAmountBonus 校验后台保存的充值赠送配置：门槛为正整数，比例在 0～100 之间。
+func ValidateAmountBonus(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	var bonus map[int]float64
+	if err := common.Unmarshal([]byte(value), &bonus); err != nil {
+		return errors.New("充值赠送配置不是合法的 JSON，格式如 {\"100\": 2, \"500\": 5}")
+	}
+	for threshold, pct := range bonus {
+		if threshold <= 0 {
+			return fmt.Errorf("充值赠送的门槛必须大于 0：%d", threshold)
+		}
+		if pct < 0 || pct > TopUpBonusMaxPercent {
+			return fmt.Errorf("充值赠送比例要在 0～%g 之间：充 %d 填了 %g", TopUpBonusMaxPercent, threshold, pct)
+		}
+	}
+	return nil
 }
 
 func IsPaymentComplianceConfirmed() bool {
