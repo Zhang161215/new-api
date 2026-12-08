@@ -20,6 +20,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { showError, formatMessageForAPI, isValidMessage } from './utils';
 import axios from 'axios';
 import { MESSAGE_ROLES } from '../constants/playground.constants';
+import i18n from '../i18n/i18n';
+import { normalizeLanguage } from '../i18n/language';
 import {
   applyAuthBundle,
   applyAuthRotation,
@@ -148,8 +150,21 @@ function installAuthInterceptors(instance) {
   );
 }
 
+// 后端提示（工单问题类型、各种报错）按请求头 Accept-Language 翻译。浏览器自动带的是系统语言，
+// 和界面里选的语言不一定一样：界面切到英文、系统是中文时，后端返回的还是中文。这里统一带界面语言。
+function installLanguageInterceptor(instance) {
+  instance.interceptors.request.use((config) => {
+    const lang = normalizeLanguage(i18n.language || '');
+    if (lang && config.headers) {
+      config.headers['Accept-Language'] = lang;
+    }
+    return config;
+  });
+}
+
 patchAPIInstance(API);
 installAuthInterceptors(API);
+installLanguageInterceptor(API);
 
 // 以前登录后要重建实例来更新 New-Api-User 头；现在 token 由拦截器动态补上，保留空实现兼容旧调用。
 export function updateAPI() {}

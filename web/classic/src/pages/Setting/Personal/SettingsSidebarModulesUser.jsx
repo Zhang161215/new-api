@@ -95,6 +95,7 @@ export default function SettingsSidebarModulesUser() {
         enabled: true,
         topup: isSidebarModuleAllowed('personal', 'topup'),
         invite: isSidebarModuleAllowed('personal', 'invite'),
+        ticket: isSidebarModuleAllowed('personal', 'ticket'),
         personal: isSidebarModuleAllowed('personal', 'personal'),
       };
     }
@@ -330,6 +331,11 @@ export default function SettingsSidebarModulesUser() {
           key: 'invite',
           title: t('邀请返利'),
           description: t('邀请码与返利管理'),
+        },
+        {
+          key: 'ticket',
+          title: t('我的工单'),
+          description: t('提交和查看客服工单'),
         },
         {
           key: 'personal',

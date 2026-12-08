@@ -40,40 +40,11 @@ export default function SettingsSidebarModulesAdmin(props) {
   const [statusState, statusDispatch] = useContext(StatusContext);
 
   // 左侧边栏模块管理状态（管理员全局控制）
-  const [sidebarModulesAdmin, setSidebarModulesAdmin] = useState({
-    chat: {
-      enabled: true,
-      playground: true,
-      chat: true,
-    },
-    console: {
-      enabled: true,
-      detail: true,
-      token: true,
-      log: true,
-      midjourney: true,
-      task: true,
-    },
-    personal: {
-      enabled: true,
-      topup: true,
-      invite: true,
-      personal: true,
-    },
-    admin: {
-      enabled: true,
-      channel: true,
-      models: true,
-      deployment: true,
-      redemption: true,
-      lottery: true,
-      user: true,
-      subscription: true,
-      affiliateRebates: true,
-      promptAudit: true,
-      setting: true,
-    },
-  });
+  // 默认值统一取 useSidebar 的 DEFAULT_ADMIN_CONFIG，别在这里再抄一份：
+  // 抄的几份已经对不上了（工单、返利管理漏了），新增模块时只改那一处
+  const [sidebarModulesAdmin, setSidebarModulesAdmin] = useState(() =>
+    mergeAdminConfig(null),
+  );
 
   // 处理区域级别开关变更
   function handleSectionChange(sectionKey) {
@@ -105,40 +76,7 @@ export default function SettingsSidebarModulesAdmin(props) {
 
   // 重置为默认配置
   function resetSidebarModules() {
-    const defaultModules = {
-      chat: {
-        enabled: true,
-        playground: true,
-        chat: true,
-      },
-      console: {
-        enabled: true,
-        detail: true,
-        token: true,
-        log: true,
-        midjourney: true,
-        task: true,
-      },
-      personal: {
-        enabled: true,
-        topup: true,
-        invite: true,
-        personal: true,
-      },
-      admin: {
-        enabled: true,
-        channel: true,
-        models: true,
-        deployment: true,
-        redemption: true,
-        lottery: true,
-        user: true,
-        subscription: true,
-        affiliateRebates: true,
-        promptAudit: true,
-        setting: true,
-      },
-    };
+    const defaultModules = mergeAdminConfig(null);
     setSidebarModulesAdmin(defaultModules);
     showSuccess(t('已重置为默认配置'));
   }
@@ -186,30 +124,7 @@ export default function SettingsSidebarModulesAdmin(props) {
         setSidebarModulesAdmin(mergeAdminConfig(modules));
       } catch (error) {
         // 使用默认配置
-        const defaultModules = {
-          chat: { enabled: true, playground: true, chat: true },
-          console: {
-            enabled: true,
-            detail: true,
-            token: true,
-            log: true,
-            midjourney: true,
-            task: true,
-          },
-          personal: { enabled: true, topup: true, invite: true, personal: true },
-          admin: {
-            enabled: true,
-            channel: true,
-            models: true,
-            deployment: true,
-            redemption: true,
-            lottery: true,
-            user: true,
-            subscription: true,
-            promptAudit: true,
-            setting: true,
-          },
-        };
+        const defaultModules = mergeAdminConfig(null);
         setSidebarModulesAdmin(defaultModules);
       }
     }
@@ -258,6 +173,11 @@ export default function SettingsSidebarModulesAdmin(props) {
           description: t('邀请码与返利管理'),
         },
         {
+          key: 'ticket',
+          title: t('我的工单'),
+          description: t('提交和查看客服工单'),
+        },
+        {
           key: 'personal',
           title: t('个人设置'),
           description: t('个人信息设置'),
@@ -291,6 +211,11 @@ export default function SettingsSidebarModulesAdmin(props) {
           key: 'affiliateRebates',
           title: t('返利管理'),
           description: t('邀请充值返利记录管理'),
+        },
+        {
+          key: 'ticketAdmin',
+          title: t('工单管理'),
+          description: t('处理用户提交的工单'),
         },
         {
           key: 'promptAudit',

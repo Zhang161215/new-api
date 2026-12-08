@@ -81,6 +81,7 @@ const NotificationSettings = ({
       enabled: true,
       topup: true,
       invite: true,
+      ticket: true,
       personal: true,
     },
     admin: {
@@ -166,7 +167,13 @@ const NotificationSettings = ({
         midjourney: true,
         task: true,
       },
-      personal: { enabled: true, topup: true, invite: true, personal: true },
+      personal: {
+        enabled: true,
+        topup: true,
+        invite: true,
+        ticket: true,
+        personal: true,
+      },
       admin: {
         enabled: true,
         channel: true,
@@ -284,6 +291,11 @@ const NotificationSettings = ({
           key: 'invite',
           title: t('邀请返利'),
           description: t('邀请码与返利管理'),
+        },
+        {
+          key: 'ticket',
+          title: t('我的工单'),
+          description: t('提交和查看客服工单'),
         },
         {
           key: 'personal',

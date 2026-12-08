@@ -64,6 +64,11 @@ func TestGetAdminTicketContextFillsTopUpCurrency(t *testing.T) {
 				CurrencyCode   string `json:"currency_code"`
 				CurrencySymbol string `json:"currency_symbol"`
 			} `json:"recent_topups"`
+			TopupTotals []struct {
+				CurrencyCode   string  `json:"currency_code"`
+				CurrencySymbol string  `json:"currency_symbol"`
+				Amount         float64 `json:"amount"`
+			} `json:"topup_totals"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp), w.Body.String())
@@ -76,4 +81,22 @@ func TestGetAdminTicketContextFillsTopUpCurrency(t *testing.T) {
 	}
 	assert.Equal(t, [2]string{"USD", "$"}, got["ctx-stripe-1"])
 	assert.Equal(t, [2]string{"CNY", "¥"}, got["ctx-epay-1"])
+
+	// 累计充值按币种分开：¥20 + $73 不能加成 ¥93；美元金额大，排在前面
+	require.Len(t, resp.Data.TopupTotals, 2)
+	assert.Equal(t, "USD", resp.Data.TopupTotals[0].CurrencyCode)
+	assert.Equal(t, "$", resp.Data.TopupTotals[0].CurrencySymbol)
+	assert.InDelta(t, 73, resp.Data.TopupTotals[0].Amount, 0.001)
+	assert.Equal(t, "CNY", resp.Data.TopupTotals[1].CurrencyCode)
+	assert.InDelta(t, 20, resp.Data.TopupTotals[1].Amount, 0.001)
+}
+
+func TestTicketTopupTotalsMergesSameCurrency(t *testing.T) {
+	totals := ticketTopupTotals(map[string]float64{"alipay": 100, "wxpay": 50, "offline": 200, "stripe": 0})
+	require.Len(t, totals, 2, "支付宝和微信都是人民币，合成一条；金额为 0 的渠道不显示")
+	assert.Equal(t, "USD", totals[0].CurrencyCode)
+	assert.InDelta(t, 200, totals[0].Amount, 0.001)
+	assert.Equal(t, "CNY", totals[1].CurrencyCode)
+	assert.InDelta(t, 150, totals[1].Amount, 0.001)
+	assert.Empty(t, ticketTopupTotals(nil))
 }

@@ -5,6 +5,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -413,9 +414,42 @@ func GetAdminTicketContext(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{
 		"user":          ctx.User,
 		"stats":         ctx.Stats,
+		"topup_totals":  ticketTopupTotals(ctx.Stats.TopupByMethod),
 		"tickets":       gin.H{"total": ctx.Tickets.Total, "open": ctx.Tickets.Open, "recent": recent},
 		"recent_topups": ctx.RecentTopups,
 	})
+}
+
+type ticketCurrencyTotal struct {
+	CurrencyCode   string  `json:"currency_code"`
+	CurrencySymbol string  `json:"currency_symbol"`
+	Amount         float64 `json:"amount"`
+}
+
+// ticketTopupTotals 把按支付方式汇总的金额换成按币种汇总（币种规则同收据），金额大的在前。
+// stats.topup_total 是不分币种直接相加的，人民币和美元混在一起时不能直接显示。
+func ticketTopupTotals(byMethod map[string]float64) []ticketCurrencyTotal {
+	totals := make([]ticketCurrencyTotal, 0, 2)
+	index := map[string]int{}
+	for method, amount := range byMethod {
+		if amount == 0 {
+			continue
+		}
+		code, symbol := receiptCurrency(method)
+		if i, ok := index[code]; ok {
+			totals[i].Amount += amount
+			continue
+		}
+		index[code] = len(totals)
+		totals = append(totals, ticketCurrencyTotal{CurrencyCode: code, CurrencySymbol: symbol, Amount: amount})
+	}
+	sort.Slice(totals, func(i, j int) bool {
+		if totals[i].Amount != totals[j].Amount {
+			return totals[i].Amount > totals[j].Amount
+		}
+		return totals[i].CurrencyCode < totals[j].CurrencyCode
+	})
+	return totals
 }
 
 // ReplyAdminTicket POST /api/ticket/admin/:id/messages

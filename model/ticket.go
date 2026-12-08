@@ -558,6 +558,9 @@ type TicketUserContext struct {
 	Stats struct {
 		// TopupTotal 累计成功付费金额（元），含订阅订单，口径同签到门槛。
 		TopupTotal float64 `json:"topup_total"`
+		// TopupByMethod 同一口径按支付方式分开的金额：各渠道收的币种不同（Stripe、线下是美元），
+		// 换成币种由 controller 做（币种规则在 controller/receipt.go）。
+		TopupByMethod map[string]float64 `json:"-"`
 		// BonusTotal 累计充值赠送额度（quota）。
 		BonusTotal int64 `json:"bonus_total"`
 	} `json:"stats"`
@@ -567,6 +570,29 @@ type TicketUserContext struct {
 		Recent []*Ticket `json:"recent"`
 	} `json:"tickets"`
 	RecentTopups []*TopUp `json:"recent_topups"`
+}
+
+// getUserPaidAmountByMethod 按支付方式汇总用户成功付费金额，口径同 GetUserTotalTopUpAmount（充值 + 订阅）。
+func getUserPaidAmountByMethod(userId int) (map[string]float64, error) {
+	type row struct {
+		PaymentMethod string
+		Total         float64
+	}
+	totals := map[string]float64{}
+	for _, table := range []any{&TopUp{}, &SubscriptionOrder{}} {
+		var rows []row
+		if err := DB.Model(table).
+			Select("payment_method, COALESCE(SUM(money), 0) AS total").
+			Where("user_id = ? AND status = ?", userId, common.TopUpStatusSuccess).
+			Group("payment_method").
+			Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			totals[r.PaymentMethod] += r.Total
+		}
+	}
+	return totals, nil
 }
 
 func GetTicketUserContext(userId int) (*TicketUserContext, error) {
@@ -581,6 +607,9 @@ func GetTicketUserContext(userId int) (*TicketUserContext, error) {
 	u.RequestCount, u.CreatedAt, u.LastLoginAt = user.RequestCount, user.CreatedAt, user.LastLoginAt
 
 	if ctx.Stats.TopupTotal, err = GetUserTotalTopUpAmount(userId); err != nil {
+		return nil, err
+	}
+	if ctx.Stats.TopupByMethod, err = getUserPaidAmountByMethod(userId); err != nil {
 		return nil, err
 	}
 	if err = DB.Model(&TopUp{}).

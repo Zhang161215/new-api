@@ -122,6 +122,20 @@ const TicketUserContextPanel = ({
   const stats = context?.stats || {};
   const tickets = context?.tickets || { total: 0, open: 0, recent: [] };
   const recentTopups = context?.recent_topups || [];
+  // 后端按币种分开给（易支付是人民币，Stripe / 线下是美元），不同币种不能直接相加
+  const topupTotals = context?.topup_totals || [];
+  const topupTotalText =
+    topupTotals.length > 0
+      ? topupTotals
+          .map((item) =>
+            formatTopupMoney({
+              money: item.amount,
+              currency_code: item.currency_code,
+              currency_symbol: item.currency_symbol,
+            }),
+          )
+          .join(' + ')
+      : formatTopupMoney({ money: 0, currency_symbol: '¥' });
   const displayName = user.display_name || user.username || '-';
   const initial = (user.username || displayName || 'U')
     .slice(0, 1)
@@ -189,9 +203,7 @@ const TicketUserContextPanel = ({
           </div>
           <div className='tk-ctx-kv'>
             <span>{t('累计充值')}</span>
-            <strong className='tk-mono'>
-              ¥{Number(stats.topup_total || 0).toFixed(2)}
-            </strong>
+            <strong className='tk-mono'>{topupTotalText}</strong>
           </div>
           <div className='tk-ctx-kv'>
             <span>{t('累计赠送')}</span>
