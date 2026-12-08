@@ -73,6 +73,25 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/prompt_audit/test":        accessTokenScopeRule("option:write"),
 	"POST /api/prompt_audit/test_notify": accessTokenScopeRule("option:write"),
 
+	// 工单（用户）：自己的工单归到个人资料范围
+	"GET /api/ticket/config":             accessTokenScopeRule("profile:read"),
+	"GET /api/ticket/self":               accessTokenScopeRule("profile:read"),
+	"GET /api/ticket/self/unread":        accessTokenScopeRule("profile:read"),
+	"GET /api/ticket/self/:id":           accessTokenScopeRule("profile:read"),
+	"POST /api/ticket":                   accessTokenScopeRule("profile:write"),
+	"POST /api/ticket/self/:id/messages": accessTokenScopeRule("profile:write"),
+	"POST /api/ticket/self/:id/close":    accessTokenScopeRule("profile:write"),
+
+	// 工单（管理）：归到用户管理范围
+	"GET /api/ticket/admin":               accessTokenScopeRule("user:read"),
+	"GET /api/ticket/admin/stats":         accessTokenScopeRule("user:read"),
+	"GET /api/ticket/admin/:id":           accessTokenScopeRule("user:read"),
+	"GET /api/ticket/admin/:id/context":   accessTokenScopeRule("user:read"),
+	"POST /api/ticket/admin/:id/messages": accessTokenScopeRule("user:write"),
+	"POST /api/ticket/admin/:id/close":    accessTokenScopeRule("user:write"),
+	"POST /api/ticket/admin/:id/reopen":   accessTokenScopeRule("user:write"),
+	"POST /api/ticket/admin/batch-close":  accessTokenScopeRule("user:write"),
+
 	// classic 仍在用、上游已删的接口
 	"POST /api/option/migrate_console_setting": accessTokenScopeRule("option:write"),
 	"DELETE /api/log/":                         accessTokenScopeRule("ops:write"),
