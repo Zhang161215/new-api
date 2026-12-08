@@ -31,6 +31,8 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/privacy-policy",
 	"GET /api/about",
 	"GET /api/subscription-agreement", // 本站：订阅协议页，匿名可读
+	"GET /api/ticket/attachment/:id",  // 本站：工单截图，靠签名地址访问，不走登录
+	"GET /api/captcha/pow",            // 本站：人机验证备用算力题，登录前匿名取题
 	"GET /api/home_page_content",
 	"GET /api/ratio_config",
 	"GET /api/user/groups",
