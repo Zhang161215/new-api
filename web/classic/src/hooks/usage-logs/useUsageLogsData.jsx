@@ -95,11 +95,15 @@ export const useLogsData = () => {
     token: 0,
   });
 
-  // Form state
+  // Form state (support ?username= deep link from TicketUserContextPanel)
   const [formApi, setFormApi] = useState(null);
+  const initialUsername =
+    typeof window !== 'undefined' && isAdminUser
+      ? new URLSearchParams(window.location.search).get('username') || ''
+      : '';
   let now = new Date();
   const formInitValues = {
-    username: '',
+    username: initialUsername,
     token_name: '',
     model_name: '',
     channel: '',
@@ -253,7 +257,12 @@ export const useLogsData = () => {
     }
 
     return {
-      username: formValues.username || '',
+      username:
+        formValues.username !== undefined
+          ? formValues.username
+          : formApi
+            ? ''
+            : initialUsername,
       token_name: formValues.token_name || '',
       model_name: formValues.model_name || '',
       start_timestamp,

@@ -63,6 +63,9 @@ const About = lazy(() => import('./pages/About'));
 const UserAgreement = lazy(() => import('./pages/UserAgreement'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const Invite = lazy(() => import('./pages/Invite'));
+const UserTicketList = lazy(() => import('./pages/Ticket/UserTicketList'));
+const AdminTicketList = lazy(() => import('./pages/Ticket/AdminTicketList'));
+const TicketChatDetail = lazy(() => import('./pages/Ticket/TicketChatDetail'));
 
 function DynamicOAuth2Callback() {
   const { provider } = useParams();
@@ -317,6 +320,46 @@ function App() {
                 <Invite />
               </Suspense>
             </PrivateRoute>
+          }
+        />
+        <Route
+          path='/console/ticket'
+          element={
+            <PrivateRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <UserTicketList />
+              </Suspense>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path='/console/ticket/:id'
+          element={
+            <PrivateRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <TicketChatDetail mode='user' />
+              </Suspense>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path='/console/ticket-admin'
+          element={
+            <AdminRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <AdminTicketList />
+              </Suspense>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path='/console/ticket-admin/:id'
+          element={
+            <AdminRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <TicketChatDetail mode='admin' />
+              </Suspense>
+            </AdminRoute>
           }
         />
         <Route

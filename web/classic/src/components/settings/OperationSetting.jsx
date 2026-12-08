@@ -28,6 +28,7 @@ import SettingsMonitoring from '../../pages/Setting/Operation/SettingsMonitoring
 import SettingsCreditLimit from '../../pages/Setting/Operation/SettingsCreditLimit';
 import SettingsCheckin from '../../pages/Setting/Operation/SettingsCheckin';
 import SettingsAffiliateRebate from '../../pages/Setting/Operation/SettingsAffiliateRebate';
+import SettingsTicket from '../../pages/Setting/Operation/SettingsTicket';
 import { API, showError, toBoolean } from '../../helpers';
 
 const OperationSetting = () => {
@@ -87,6 +88,16 @@ const OperationSetting = () => {
 
     /* 令牌设置 */
     'token_setting.max_user_tokens': 1000,
+
+    /* 工单设置 */
+    'ticket_setting.enabled': false,
+    'ticket_setting.service_hours': '工作日 09:00 - 21:00',
+    'ticket_setting.auto_close_days': '3',
+    'ticket_setting.daily_create_limit': '5',
+    'ticket_setting.max_open_per_user': '3',
+    'ticket_setting.attachment_retention_days': '30',
+    'ticket_setting.notify_admin': true,
+    'ticket_setting.notify_user': true,
   });
 
   let [loading, setLoading] = useState(false);
@@ -163,6 +174,10 @@ const OperationSetting = () => {
         {/* 邀请返利设置 */}
         <Card style={{ marginTop: '10px' }}>
           <SettingsAffiliateRebate options={inputs} refresh={onRefresh} />
+        </Card>
+        {/* 工单设置 */}
+        <Card style={{ marginTop: '10px' }}>
+          <SettingsTicket options={inputs} refresh={onRefresh} />
         </Card>
       </Spin>
     </>

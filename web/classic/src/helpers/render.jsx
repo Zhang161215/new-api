@@ -84,6 +84,8 @@ import {
   Server,
   CalendarClock,
   ShieldCheck,
+  LifeBuoy,
+  Headphones,
 } from 'lucide-react';
 import {
   SiAtlassian,
@@ -146,6 +148,10 @@ export function getLucideIcon(key, selected = false) {
       return <CreditCard {...commonProps} color={iconColor} />;
     case 'invite':
       return <HeartHandshake {...commonProps} color={iconColor} />;
+    case 'ticket':
+      return <LifeBuoy {...commonProps} color={iconColor} />;
+    case 'ticketAdmin':
+      return <Headphones {...commonProps} color={iconColor} />;
     case 'channel':
       return <Layers {...commonProps} color={iconColor} />;
     case 'redemption':

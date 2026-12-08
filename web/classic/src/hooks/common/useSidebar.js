@@ -44,6 +44,7 @@ export const DEFAULT_ADMIN_CONFIG = {
     enabled: true,
     topup: true,
     invite: true,
+    ticket: true,
     personal: true,
   },
   admin: {
@@ -55,6 +56,7 @@ export const DEFAULT_ADMIN_CONFIG = {
     lottery: true,
     user: true,
     affiliateRebates: true,
+    ticketAdmin: true,
     subscription: true,
     promptAudit: true,
     setting: true,

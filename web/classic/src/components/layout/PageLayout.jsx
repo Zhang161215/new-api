@@ -71,8 +71,13 @@ const PageLayout = () => {
 
   const isHome = location.pathname === '/';
 
+  const isTicketConsole = location.pathname.startsWith('/console/ticket');
+
   const shouldHideFooter =
-    cardProPages.includes(location.pathname) || isLotteryConsole || isHome;
+    cardProPages.includes(location.pathname) ||
+    isLotteryConsole ||
+    isTicketConsole ||
+    isHome;
 
   const shouldInnerPadding =
     location.pathname.includes('/console') &&

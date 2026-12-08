@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getLucideIcon } from '../../helpers/render';
@@ -25,7 +25,9 @@ import { ChevronLeft } from 'lucide-react';
 import { useSidebarCollapsed } from '../../hooks/common/useSidebarCollapsed';
 import { useSidebar } from '../../hooks/common/useSidebar';
 import { useMinimumLoadingTime } from '../../hooks/common/useMinimumLoadingTime';
-import { isAdmin, isRoot, showError } from '../../helpers';
+import { API, isAdmin, isRoot, showError } from '../../helpers';
+import { StatusContext } from '../../context/Status';
+import { TICKET_BADGE_EVENT } from '../../pages/Ticket/ticketUtils';
 import SkeletonWrapper from './components/SkeletonWrapper';
 
 import { Nav, Divider, Button } from '@douyinfe/semi-ui';
@@ -38,6 +40,8 @@ const routerMap = {
   lottery: '/console/lottery-admin',
   topup: '/console/topup',
   invite: '/console/invite',
+  ticket: '/console/ticket',
+  ticketAdmin: '/console/ticket-admin',
   user: '/console/user',
   affiliateRebates: '/console/affiliate-rebates',
   dailyRanking: '/console/daily-ranking',
@@ -72,6 +76,63 @@ const SiderBar = ({ onNavigate = () => {} }) => {
   const [openedKeys, setOpenedKeys] = useState([]);
   const location = useLocation();
   const [routerMapState, setRouterMapState] = useState(routerMap);
+  const [statusState] = useContext(StatusContext);
+  const ticketEnabled = Boolean(statusState?.status?.ticket_enabled);
+  const [ticketUnread, setTicketUnread] = useState(0);
+  const [adminTicketPending, setAdminTicketPending] = useState(0);
+
+  const fetchTicketBadges = useCallback(async () => {
+    const loggedIn = Boolean(localStorage.getItem('user'));
+    if (!loggedIn) {
+      setTicketUnread(0);
+      setAdminTicketPending(0);
+      return;
+    }
+
+    if (ticketEnabled) {
+      try {
+        const res = await API.get('/api/ticket/self/unread', {
+          skipErrorHandler: true,
+        });
+        if (res?.data?.success) {
+          setTicketUnread(Number(res.data.data?.count || 0));
+        }
+      } catch (_) {
+        // Ignore silent polling errors
+      }
+    } else {
+      setTicketUnread(0);
+    }
+
+    if (isAdmin()) {
+      try {
+        const res = await API.get('/api/ticket/admin/stats', {
+          skipErrorHandler: true,
+        });
+        if (res?.data?.success) {
+          setAdminTicketPending(Number(res.data.data?.pending || 0));
+        }
+      } catch (_) {
+        // Ignore silent polling errors
+      }
+    } else {
+      setAdminTicketPending(0);
+    }
+  }, [ticketEnabled]);
+
+  useEffect(() => {
+    fetchTicketBadges();
+  }, [fetchTicketBadges, location.pathname]);
+
+  useEffect(() => {
+    const timer = setInterval(fetchTicketBadges, 60000);
+    const handleRefresh = () => fetchTicketBadges();
+    window.addEventListener(TICKET_BADGE_EVENT, handleRefresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(TICKET_BADGE_EVENT, handleRefresh);
+    };
+  }, [fetchTicketBadges]);
 
   const workspaceItems = useMemo(() => {
     const items = [
@@ -146,6 +207,13 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         to: '/invite',
       },
       {
+        text: t('我的工单'),
+        itemKey: 'ticket',
+        to: '/ticket',
+        badge: ticketUnread,
+        className: ticketEnabled ? '' : 'tableHiddle',
+      },
+      {
         text: t('个人设置'),
         itemKey: 'personal',
         to: '/personal',
@@ -159,7 +227,7 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     });
 
     return filteredItems;
-  }, [t, isModuleVisible]);
+  }, [t, isModuleVisible, ticketEnabled, ticketUnread]);
 
   const adminItems = useMemo(() => {
     const items = [
@@ -206,6 +274,13 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {
+        text: t('工单管理'),
+        itemKey: 'ticketAdmin',
+        to: '/ticket-admin',
+        badge: adminTicketPending,
+        className: isAdmin() ? '' : 'tableHiddle',
+      },
+      {
         text: t('安全审核'),
         itemKey: 'promptAudit',
         to: '/prompt-audit',
@@ -226,7 +301,7 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     });
 
     return filteredItems;
-  }, [isAdmin(), isRoot(), t, isModuleVisible]);
+  }, [isAdmin(), isRoot(), t, isModuleVisible, adminTicketPending]);
 
   const chatMenuItems = useMemo(() => {
     const items = [
@@ -320,6 +395,13 @@ const SiderBar = ({ onNavigate = () => {} }) => {
       }
     }
 
+    // 处理工单详情路由
+    if (!matchingKey && currentPath.startsWith('/console/ticket-admin')) {
+      matchingKey = 'ticketAdmin';
+    } else if (!matchingKey && currentPath.startsWith('/console/ticket')) {
+      matchingKey = 'ticket';
+    }
+
     // 如果找到匹配的键，更新选中的键
     if (matchingKey) {
       setSelectedKeys([matchingKey]);
@@ -352,10 +434,44 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         itemKey={item.itemKey}
         text={
           <span
-            className='truncate font-medium text-sm'
-            style={{ color: textColor }}
+            className='tk-sidebar-row'
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              width: '100%',
+              minWidth: 0,
+            }}
           >
-            {item.text}
+            <span
+              className='truncate font-medium text-sm'
+              style={{ color: textColor }}
+            >
+              {item.text}
+            </span>
+            {!collapsed && item.badge > 0 && (
+              <span
+                className='tk-sidebar-badge'
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: 18,
+                  height: 18,
+                  padding: '0 6px',
+                  borderRadius: 999,
+                  background: '#ef4444',
+                  color: '#ffffff',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  lineHeight: 1,
+                  flexShrink: 0,
+                }}
+              >
+                {item.badge > 99 ? '99+' : item.badge}
+              </span>
+            )}
           </span>
         }
         icon={

@@ -56,9 +56,13 @@ export const useUsersData = () => {
     id: undefined,
   });
 
-  // Form initial values
+  // Form initial values (support ?keyword= deep link from TicketUserContextPanel)
+  const initialKeyword =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('keyword') || ''
+      : '';
   const formInitValues = {
-    searchKeyword: '',
+    searchKeyword: initialKeyword,
     searchGroup: '',
   };
 
@@ -294,11 +298,22 @@ export const useUsersData = () => {
 
   // Initialize data on component mount
   useEffect(() => {
-    loadUsers(0, pageSize)
-      .then()
-      .catch((reason) => {
-        showError(reason);
-      });
+    if (initialKeyword) {
+      setLoading(true);
+      searchUsers(1, pageSize, initialKeyword, '')
+        .catch((reason) => {
+          showError(reason);
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    } else {
+      loadUsers(0, pageSize)
+        .then()
+        .catch((reason) => {
+          showError(reason);
+        });
+    }
     fetchGroups().then();
   }, []);
 
