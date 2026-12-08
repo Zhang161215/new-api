@@ -89,7 +89,8 @@ const SiderBar = ({ onNavigate = () => {} }) => {
       return;
     }
 
-    if (ticketEnabled) {
+    // 管理员是处理工单的一方，侧边栏不显示「我的工单」，也就不用拉用户侧未读数
+    if (ticketEnabled && !isAdmin()) {
       try {
         const res = await API.get('/api/ticket/self/unread', {
           skipErrorHandler: true,
@@ -214,7 +215,7 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         itemKey: 'ticket',
         to: '/ticket',
         badge: ticketUnread,
-        className: ticketEnabled ? '' : 'tableHiddle',
+        className: ticketEnabled && !isAdmin() ? '' : 'tableHiddle',
       },
       {
         text: t('个人设置'),
@@ -444,6 +445,9 @@ const SiderBar = ({ onNavigate = () => {} }) => {
               justifyContent: 'space-between',
               gap: 8,
               width: '100%',
+              // 外层文字框被图标撑到 22px，文字只有 20px 高且贴着顶部，
+              // 看起来比图标高 1px；撑满外层后文字在框里居中，和图标对齐
+              height: '100%',
               minWidth: 0,
             }}
           >
