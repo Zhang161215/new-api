@@ -517,6 +517,7 @@ export const getLogsColumns = ({
   openChannelAffinityUsageCacheModal,
   isAdminUser,
   billingDisplayMode = 'price',
+  showCacheHitRate = true,
   sensitiveVisible = true,
 }) => {
   return [
@@ -957,12 +958,14 @@ export const getLogsColumns = ({
         const cacheSummary = getPromptCacheSummary(other);
         const cacheRead = cacheSummary?.cacheReadTokens || 0;
         const cacheWrite = cacheSummary?.cacheWriteTokens || 0;
-        const hitRate = calcCacheHitRate(
-          promptTokens,
-          cacheRead,
-          cacheWrite,
-          Boolean(other?.claude),
-        );
+        const hitRate = showCacheHitRate
+          ? calcCacheHitRate(
+              promptTokens,
+              cacheRead,
+              cacheWrite,
+              Boolean(other?.claude),
+            )
+          : null;
 
         return (
           <div

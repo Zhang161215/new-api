@@ -17,9 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '@douyinfe/semi-ui';
+import { StatusContext } from '../../context/Status';
 import {
   API,
   getTodayStartTimestamp,
@@ -83,6 +84,10 @@ export const useLogsData = () => {
 
   // User and admin
   const isAdminUser = isAdmin();
+  // 本站：后台「日志设置」可关闭缓存命中率显示（对所有人生效）
+  const [statusState] = useContext(StatusContext);
+  const showCacheHitRate =
+    statusState?.status?.log_show_cache_hit_rate !== false;
   // Role-specific storage key (v2 for new-api merged column defaults)
   const STORAGE_KEY = isAdminUser
     ? 'logs-table-columns-admin-v2'
@@ -949,6 +954,7 @@ export const useLogsData = () => {
     setShowColumnSelector,
     billingDisplayMode,
     setBillingDisplayMode,
+    showCacheHitRate,
     handleColumnVisibilityChange,
     handleSelectAll,
     initDefaultColumns,

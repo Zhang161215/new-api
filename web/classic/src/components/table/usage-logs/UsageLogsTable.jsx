@@ -44,6 +44,7 @@ const LogsTable = (logsData) => {
     hasExpandableRows,
     isAdminUser,
     billingDisplayMode,
+    showCacheHitRate = true,
     sensitiveVisible = true,
     t,
     COLUMN_KEYS,
@@ -59,6 +60,7 @@ const LogsTable = (logsData) => {
       openChannelAffinityUsageCacheModal,
       isAdminUser,
       billingDisplayMode,
+      showCacheHitRate,
       sensitiveVisible,
     });
   }, [
@@ -69,6 +71,7 @@ const LogsTable = (logsData) => {
     openChannelAffinityUsageCacheModal,
     isAdminUser,
     billingDisplayMode,
+    showCacheHitRate,
     sensitiveVisible,
   ]);
 

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useContext, useEffect, useState, useRef } from 'react';
 import {
   Button,
   Col,
@@ -38,6 +38,7 @@ import {
   showWarning,
   reportRejectedSaves,
 } from '../../../helpers';
+import { StatusContext } from '../../../context/Status';
 
 const { Text } = Typography;
 
@@ -45,8 +46,10 @@ export default function SettingsLog(props) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [loadingCleanHistoryLog, setLoadingCleanHistoryLog] = useState(false);
+  const [statusState, statusDispatch] = useContext(StatusContext);
   const [inputs, setInputs] = useState({
     LogConsumeEnabled: false,
+    'log_setting.show_cache_hit_rate': true,
     historyTimestamp: dayjs().subtract(1, 'month').toDate(),
   });
   const refForm = useRef();
@@ -81,6 +84,17 @@ export default function SettingsLog(props) {
             return showError(t('部分保存失败，请重试'));
         }
         showSuccess(t('保存成功'));
+        // 本站：让当前管理员的使用日志立即按新开关显示，不用等刷新页面
+        if (statusState?.status) {
+          const nextStatus = {
+            ...statusState.status,
+            log_show_cache_hit_rate: Boolean(
+              inputs['log_setting.show_cache_hit_rate'],
+            ),
+          };
+          statusDispatch({ type: 'set', payload: nextStatus });
+          localStorage.setItem('status', JSON.stringify(nextStatus));
+        }
         props.refresh();
       })
       .catch(() => {
@@ -214,6 +228,22 @@ export default function SettingsLog(props) {
                     setInputs({
                       ...inputs,
                       LogConsumeEnabled: value,
+                    });
+                  }}
+                />
+              </Col>
+              <Col xs={24} sm={12} md={8} lg={8} xl={8}>
+                <Form.Switch
+                  field={'log_setting.show_cache_hit_rate'}
+                  label={t('使用日志显示缓存命中率')}
+                  extraText={t('关闭后，所有人的使用日志都不再显示缓存命中率')}
+                  size='default'
+                  checkedText='｜'
+                  uncheckedText='〇'
+                  onChange={(value) => {
+                    setInputs({
+                      ...inputs,
+                      'log_setting.show_cache_hit_rate': value,
                     });
                   }}
                 />

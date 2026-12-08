@@ -17,11 +17,14 @@ type LogSetting struct {
 	// MaxRangeDays is the longest time range a user can search in their logs
 	// and dashboard, and the longest range any export can cover.
 	MaxRangeDays int `json:"max_range_days"`
+	// ShowCacheHitRate 本站：使用日志 Token 列是否显示「缓存命中率」，对所有人生效
+	ShowCacheHitRate bool `json:"show_cache_hit_rate"`
 }
 
 var logSetting = LogSetting{
 	UserExportEnabled: true,
 	MaxRangeDays:      365,
+	ShowCacheHitRate:  true,
 }
 
 func init() {
