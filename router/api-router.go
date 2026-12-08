@@ -222,6 +222,38 @@ func SetApiRouter(router *gin.Engine) {
 			}
 		}
 
+		// 本站：工单
+		ticketRoute := apiRouter.Group("/ticket")
+		{
+			// 截图用签名地址访问，<img src> 直接可用，不走登录
+			ticketRoute.GET("/attachment/:id", controller.GetTicketAttachment)
+
+			ticketUserRoute := ticketRoute.Group("")
+			ticketUserRoute.Use(middleware.DisableCache(), middleware.UserAuth())
+			{
+				ticketUserRoute.GET("/config", controller.GetTicketConfig)
+				ticketUserRoute.POST("", middleware.UserCriticalRateLimit("ticket"), controller.CreateSelfTicket)
+				ticketUserRoute.GET("/self", controller.GetSelfTickets)
+				ticketUserRoute.GET("/self/unread", controller.GetSelfTicketUnread)
+				ticketUserRoute.GET("/self/:id", controller.GetSelfTicket)
+				ticketUserRoute.POST("/self/:id/messages", middleware.UserCriticalRateLimit("ticket"), controller.ReplySelfTicket)
+				ticketUserRoute.POST("/self/:id/close", controller.CloseSelfTicket)
+			}
+
+			ticketAdminRoute := ticketRoute.Group("/admin")
+			ticketAdminRoute.Use(middleware.DisableCache(), middleware.AdminAuth())
+			{
+				ticketAdminRoute.GET("", controller.GetAdminTickets)
+				ticketAdminRoute.GET("/stats", controller.GetAdminTicketStats)
+				ticketAdminRoute.POST("/batch-close", controller.BatchCloseAdminTickets)
+				ticketAdminRoute.GET("/:id", controller.GetAdminTicket)
+				ticketAdminRoute.GET("/:id/context", controller.GetAdminTicketContext)
+				ticketAdminRoute.POST("/:id/messages", controller.ReplyAdminTicket)
+				ticketAdminRoute.POST("/:id/close", controller.CloseAdminTicket)
+				ticketAdminRoute.POST("/:id/reopen", controller.ReopenAdminTicket)
+			}
+		}
+
 		// Affiliate rebate (admin only)
 		affiliateRebateRoute := apiRouter.Group("/affiliate-rebates")
 		affiliateRebateRoute.Use(middleware.AdminAuth())

@@ -187,6 +187,9 @@ func main() {
 	model.SetAffiliateRebateHook(service.TriggerAffiliateRebate)
 	service.StartAffiliateRebateTask()
 
+	// 本站：工单超时自动关闭、截图到期清理（每 10 分钟）
+	service.StartTicketMaintenanceTask()
+
 	// Report this process as a system instance so the System Info page can show
 	// all currently alive nodes in multi-instance deployments.
 	service.StartSystemInstanceReporter()

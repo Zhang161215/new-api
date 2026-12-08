@@ -389,6 +389,10 @@ func migrateDB() error {
 		&CasbinRule{},
 		&AuthzRole{},
 		&UserAccessToken{},
+		// 本站：工单
+		&Ticket{},
+		&TicketMessage{},
+		&TicketAttachment{},
 	)
 	if err != nil {
 		return err
