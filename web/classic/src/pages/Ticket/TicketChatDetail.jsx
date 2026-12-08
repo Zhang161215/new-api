@@ -13,6 +13,7 @@ import {
   Headphones,
   ImageOff,
   ImagePlus,
+  Inbox,
   PanelRightClose,
   PanelRightOpen,
   RefreshCw,
@@ -86,8 +87,10 @@ const TicketChatDetail = ({ mode = 'user' }) => {
   const [previewVisible, setPreviewVisible] = useState(false);
 
   const fileInputRef = useRef(null);
-  const streamEndRef = useRef(null);
+  const streamRef = useRef(null);
   const prevMsgCountRef = useRef(0);
+  // 是否停在对话底部附近：是的话新消息、截图加载完都跟到底部；往上翻历史时不打扰
+  const stickToBottomRef = useRef(true);
   // 同步拦截重复发送：按钮靠 disabled，Ctrl/Cmd+Enter 不经过按钮，只能在这里挡
   const sendingRef = useRef(false);
 
@@ -179,20 +182,37 @@ const TicketChatDetail = ({ mode = 'user' }) => {
     if (isAdminMode) loadContext();
   }, [id, isAdminMode, loadDetail, loadContext]);
 
-  // 详情页打开期间每 15 秒自动刷新一次（同时自动续签图片临时地址）
+  // 详情页打开期间每 15 秒自动刷新一次（同时自动续签图片临时地址）。
+  // 标签页在后台时不刷：打开详情会标记已读，后台轮询会让人没看到的回复也变成已读；切回来时立即补刷一次。
+  // 工单没加载出来（不存在、无权查看）就不轮询。
+  const ticketLoaded = Boolean(ticket);
   useEffect(() => {
+    if (!ticketLoaded) return undefined;
     const timer = window.setInterval(() => {
-      loadDetail({ silent: true });
+      if (!document.hidden) loadDetail({ silent: true });
     }, 15000);
-    return () => window.clearInterval(timer);
-  }, [loadDetail]);
+    const handleVisible = () => {
+      if (!document.hidden) loadDetail({ silent: true });
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisible);
+    };
+  }, [loadDetail, ticketLoaded]);
 
-  // 有新消息时平滑滚动到底部
+  // 只滚对话框自己：scrollIntoView 会连整页一起滚，窄屏下标题栏会被顶出屏幕
+  const scrollToBottom = () => {
+    const el = streamRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+
   useEffect(() => {
-    if (messages.length > prevMsgCountRef.current) {
-      streamEndRef.current?.scrollIntoView({
-        behavior: prevMsgCountRef.current === 0 ? 'auto' : 'smooth',
-      });
+    if (
+      messages.length > prevMsgCountRef.current &&
+      (prevMsgCountRef.current === 0 || stickToBottomRef.current)
+    ) {
+      scrollToBottom();
     }
     prevMsgCountRef.current = messages.length;
   }, [messages.length]);
@@ -233,6 +253,7 @@ const TicketChatDetail = ({ mode = 'user' }) => {
       }
       clearReplyImages();
       setReplyText('');
+      stickToBottomRef.current = true;
       if (data?.masked) {
         showInfo(t('已自动隐藏 API Key'));
       }
@@ -299,7 +320,9 @@ const TicketChatDetail = ({ mode = 'user' }) => {
   const isClosed = Number(ticket?.status) === 3;
 
   return (
-    <div className='tk-page tk-detail-page w-full mt-[60px] px-2'>
+    <div
+      className={`tk-page tk-detail-page w-full mt-[60px] px-2${isAdminMode && showContext ? ' with-context' : ''}`}
+    >
       {/* 顶部标题栏 */}
       <div className='tk-detail-header'>
         <div className='tk-detail-head-left'>
@@ -399,10 +422,30 @@ const TicketChatDetail = ({ mode = 'user' }) => {
         className={`tk-detail-grid${isAdminMode && showContext ? ' has-context' : ''}`}
       >
         <section className='tk-chat-card'>
-          <div className='tk-chat-stream'>
+          <div
+            className='tk-chat-stream'
+            ref={streamRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              stickToBottomRef.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            }}
+          >
             {loading && messages.length === 0 ? (
               <div className='tk-empty'>
                 <Spin />
+              </div>
+            ) : !ticket ? (
+              <div className='tk-empty'>
+                <Inbox size={26} />
+                <span>{t('无法加载该工单')}</span>
+                <button
+                  type='button'
+                  className='tk-pill-btn sm'
+                  onClick={() => navigate(backUrl)}
+                >
+                  {t('返回列表')}
+                </button>
               </div>
             ) : (
               messages.map((msg, idx) => {
@@ -485,6 +528,12 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                                       src={resolveTicketAssetUrl(img.url)}
                                       alt=''
                                       loading='lazy'
+                                      onLoad={() => {
+                                        // 截图加载完会把对话撑高，停在底部时跟下去
+                                        if (stickToBottomRef.current) {
+                                          scrollToBottom();
+                                        }
+                                      }}
                                     />
                                   </button>
                                 ),
@@ -498,131 +547,133 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                 );
               })
             )}
-            <div ref={streamEndRef} />
           </div>
 
-          {/* 底部回复输入区 / 已关闭栏 */}
-          <div className='tk-chat-foot'>
-            {isClosed ? (
-              <div className='tk-closed-bar'>
-                <span>
-                  {t('工单关闭后无法继续回复，如有需要可由客服重新打开。')}
-                </span>
-                {isAdminMode && (
-                  <button
-                    type='button'
-                    className='tk-pill-btn primary sm'
-                    disabled={actionLoading}
-                    onClick={handleReopenTicket}
-                  >
-                    {t('重新打开')}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div
-                className={`tk-editor-box${dragging ? ' is-dragging' : ''}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragging(false);
-                  if (e.dataTransfer?.files?.length) {
-                    appendFiles(e.dataTransfer.files);
-                  }
-                }}
-              >
-                <textarea
-                  className='tk-reply-textarea'
-                  maxLength={maxContent}
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  onPaste={(e) => {
-                    const pasted = extractClipboardImages(e.clipboardData);
-                    if (pasted.length > 0) {
-                      e.preventDefault();
-                      appendFiles(pasted);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  placeholder={t(
-                    '输入回复内容，支持 Ctrl+V 粘贴或拖入截图（Ctrl/Cmd + Enter 发送）...',
-                  )}
-                />
-
-                {replyImages.length > 0 && (
-                  <div className='tk-thumb-strip'>
-                    {replyImages.map((img) => (
-                      <div className='tk-thumb-item' key={img.id}>
-                        <img src={img.previewUrl} alt='' />
-                        <button
-                          type='button'
-                          className='tk-thumb-remove'
-                          onClick={() => removeReplyImage(img.id)}
-                          aria-label={t('移除图片')}
-                        >
-                          <X size={11} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className='tk-editor-bar'>
-                  <div className='tk-editor-bar-left'>
-                    <input
-                      ref={fileInputRef}
-                      type='file'
-                      accept='image/png,image/jpeg,image/webp'
-                      multiple
-                      style={{ display: 'none' }}
-                      onChange={(e) => {
-                        appendFiles(e.target.files);
-                        e.target.value = '';
-                      }}
-                    />
+          {/* 底部回复输入区 / 已关闭栏：工单没加载出来时不显示，避免对不存在的工单发消息 */}
+          {ticket ? (
+            <div className='tk-chat-foot'>
+              {isClosed ? (
+                <div className='tk-closed-bar'>
+                  <span>
+                    {t('工单关闭后无法继续回复，如有需要可由客服重新打开。')}
+                  </span>
+                  {isAdminMode && (
                     <button
                       type='button'
-                      className='tk-upload-btn'
-                      disabled={replyImages.length >= maxImages}
-                      onClick={() => fileInputRef.current?.click()}
+                      className='tk-pill-btn primary sm'
+                      disabled={actionLoading}
+                      onClick={handleReopenTicket}
                     >
-                      <ImagePlus size={13} />
-                      <span>
-                        {t('添加截图')}
-                        {replyImages.length > 0
-                          ? ` (${replyImages.length}/${maxImages})`
-                          : ''}
-                      </span>
+                      {t('重新打开')}
                     </button>
-                    <span className='tk-muted tk-mono'>
-                      {replyText.length} / {maxContent}
-                    </span>
-                  </div>
-
-                  <button
-                    type='button'
-                    className='tk-pill-btn primary sm'
-                    disabled={
-                      sending || (!replyText.trim() && replyImages.length === 0)
-                    }
-                    onClick={handleSend}
-                  >
-                    <Send size={12} />
-                    <span>{sending ? t('发送中...') : t('发送')}</span>
-                  </button>
+                  )}
                 </div>
-              </div>
-            )}
-          </div>
+              ) : (
+                <div
+                  className={`tk-editor-box${dragging ? ' is-dragging' : ''}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    if (e.dataTransfer?.files?.length) {
+                      appendFiles(e.dataTransfer.files);
+                    }
+                  }}
+                >
+                  <textarea
+                    className='tk-reply-textarea'
+                    maxLength={maxContent}
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    onPaste={(e) => {
+                      const pasted = extractClipboardImages(e.clipboardData);
+                      if (pasted.length > 0) {
+                        e.preventDefault();
+                        appendFiles(pasted);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSend();
+                      }
+                    }}
+                    placeholder={t(
+                      '输入回复内容，支持 Ctrl+V 粘贴或拖入截图（Ctrl/Cmd + Enter 发送）...',
+                    )}
+                  />
+
+                  {replyImages.length > 0 && (
+                    <div className='tk-thumb-strip'>
+                      {replyImages.map((img) => (
+                        <div className='tk-thumb-item' key={img.id}>
+                          <img src={img.previewUrl} alt='' />
+                          <button
+                            type='button'
+                            className='tk-thumb-remove'
+                            onClick={() => removeReplyImage(img.id)}
+                            aria-label={t('移除图片')}
+                          >
+                            <X size={11} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className='tk-editor-bar'>
+                    <div className='tk-editor-bar-left'>
+                      <input
+                        ref={fileInputRef}
+                        type='file'
+                        accept='image/png,image/jpeg,image/webp'
+                        multiple
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          appendFiles(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                      <button
+                        type='button'
+                        className='tk-upload-btn'
+                        disabled={replyImages.length >= maxImages}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <ImagePlus size={13} />
+                        <span>
+                          {t('添加截图')}
+                          {replyImages.length > 0
+                            ? ` (${replyImages.length}/${maxImages})`
+                            : ''}
+                        </span>
+                      </button>
+                      <span className='tk-muted tk-mono'>
+                        {replyText.length} / {maxContent}
+                      </span>
+                    </div>
+
+                    <button
+                      type='button'
+                      className='tk-pill-btn primary sm'
+                      disabled={
+                        sending ||
+                        (!replyText.trim() && replyImages.length === 0)
+                      }
+                      onClick={handleSend}
+                    >
+                      <Send size={12} />
+                      <span>{sending ? t('发送中...') : t('发送')}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
         </section>
 
         {isAdminMode && showContext && (

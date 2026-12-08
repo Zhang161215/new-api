@@ -125,7 +125,10 @@ const SiderBar = ({ onNavigate = () => {} }) => {
   }, [fetchTicketBadges, location.pathname]);
 
   useEffect(() => {
-    const timer = setInterval(fetchTicketBadges, 60000);
+    // 标签页在后台时不轮询角标，切回来后路由或下一次轮询会补上
+    const timer = setInterval(() => {
+      if (!document.hidden) fetchTicketBadges();
+    }, 60000);
     const handleRefresh = () => fetchTicketBadges();
     window.addEventListener(TICKET_BADGE_EVENT, handleRefresh);
     return () => {

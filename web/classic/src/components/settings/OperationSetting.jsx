@@ -91,7 +91,8 @@ const OperationSetting = () => {
 
     /* 工单设置 */
     'ticket_setting.enabled': false,
-    'ticket_setting.service_hours': '工作日 09:00 - 21:00',
+    'ticket_setting.service_hours':
+      '客服服务时间：每日 09:00—22:00，非工作时间可正常提交，我们将在服务时间内尽快为您回复。',
     'ticket_setting.auto_close_days': '3',
     'ticket_setting.daily_create_limit': '5',
     'ticket_setting.max_open_per_user': '3',

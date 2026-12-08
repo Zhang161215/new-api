@@ -387,7 +387,11 @@ const AdminTicketList = () => {
               onChange: (keys) => setSelectedIds(keys || []),
             }}
             onRow={(record) => ({
-              onClick: () => navigate(`/console/ticket-admin/${record.id}`),
+              onClick: (e) => {
+                // 勾选列只管勾选：已关闭工单的勾选框是禁用的，点它或单元格空白处都会冒泡到整行，误进详情
+                if (e.target.closest?.('.semi-table-column-selection')) return;
+                navigate(`/console/ticket-admin/${record.id}`);
+              },
             })}
             empty={
               <div className='tk-empty'>

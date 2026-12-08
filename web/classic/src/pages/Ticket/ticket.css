@@ -1,6 +1,9 @@
 /* 工单系统样式 — 延续个人中心三页的轻盈圆角卡片 + 天蓝胶囊按钮，完整适配明暗双主题 */
 
-.tk-page {
+/* 变量同时挂在提交工单弹窗上：Semi 的 Modal 渲染在 body 下，不在 .tk-page 里面，
+   取不到变量时主色按钮背景是透明的（白字白底，「提交」按钮看不见） */
+.tk-page,
+.tk-create-modal {
   --tk-surface: var(--semi-color-bg-2, #ffffff);
   --tk-soft: var(--semi-color-fill-0, #f7f8fa);
   --tk-border: var(--semi-color-border, #e7ebf0);
@@ -21,7 +24,9 @@
   --tk-user-bubble-fg: #111827;
   --tk-admin-bubble-bg: #95ec69;
   --tk-admin-bubble-fg: #111827;
+}
 
+.tk-page {
   color: var(--tk-ink);
   display: flex;
   flex-direction: column;
@@ -30,7 +35,8 @@
   padding-bottom: 28px;
 }
 
-body[theme-mode='dark'] .tk-page {
+body[theme-mode='dark'] .tk-page,
+body[theme-mode='dark'] .tk-create-modal {
   --tk-ok: #34d399;
   --tk-ok-soft: rgba(52, 211, 153, 0.14);
   --tk-warn: #fbbf24;
@@ -597,6 +603,8 @@ body[theme-mode='dark'] .tk-status-text.tone-closed {
   flex-direction: column;
   gap: 14px;
   padding-top: 4px;
+  /* 弹窗不用 Semi 自带 footer，底部留白要自己给，否则按钮贴着弹窗下沿 */
+  padding-bottom: 20px;
 }
 
 .tk-field-head {
@@ -1477,7 +1485,16 @@ body[theme-mode='dark'] .tk-cat-badge.cat-slate {
 }
 
 @media (max-width: 1120px) {
+  /* 没有右侧面板（用户侧、管理侧收起面板）：沿用整页一屏的布局，标题栏占多高都行，
+     对话框吃掉剩下的高度并在框内滚动，回复框始终在屏幕底部 */
   .tk-detail-page {
+    height: calc(100vh - 96px);
+    height: calc(100dvh - 96px);
+    min-height: 480px;
+  }
+
+  /* 有右侧面板时面板排到对话框下面，整页滚动；对话框给固定高度、仍在框内滚动 */
+  .tk-detail-page.with-context {
     height: auto;
     min-height: 0;
     padding-bottom: 24px;
@@ -1487,12 +1504,19 @@ body[theme-mode='dark'] .tk-cat-badge.cat-slate {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .tk-chat-card {
-    min-height: 520px;
+  .tk-detail-page.with-context .tk-chat-card {
+    height: calc(100vh - 150px);
+    height: calc(100dvh - 150px);
+    min-height: 420px;
   }
 }
 
 @media (max-width: 600px) {
+  /* 手机上标题单独占一行，按钮换到下一行，标题不再被挤成「支付成功了...」 */
+  .tk-detail-head-left {
+    flex-basis: 100%;
+  }
+
   .tk-cat-grid {
     grid-template-columns: minmax(0, 1fr);
   }
