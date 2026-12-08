@@ -5,22 +5,10 @@ This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU Affero General Public License as
 published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
-import CardPro from '../../common/ui/CardPro';
+import React, { useMemo, useState } from 'react';
 import LogsTable from './UsageLogsTable';
-import LogsActions from './UsageLogsActions';
 import LogsFilters from './UsageLogsFilters';
 import ColumnSelectorModal from './modals/ColumnSelectorModal';
 import UserInfoModal from './modals/UserInfoModal';
@@ -29,38 +17,49 @@ import ParamOverrideModal from './modals/ParamOverrideModal';
 import { useLogsData } from '../../../hooks/usage-logs/useUsageLogsData';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { createCardProPagination } from '../../../helpers/utils';
+import './usage-logs.css';
 
 const LogsPage = () => {
   const logsData = useLogsData();
   const isMobile = useIsMobile();
+  const [sensitiveVisible, setSensitiveVisible] = useState(true);
+
+  const enhancedLogsData = useMemo(
+    () => ({
+      ...logsData,
+      sensitiveVisible,
+      setSensitiveVisible,
+    }),
+    [logsData, sensitiveVisible],
+  );
+
+  const paginationNode = createCardProPagination({
+    currentPage: logsData.activePage,
+    pageSize: logsData.pageSize,
+    total: logsData.logCount,
+    onPageChange: logsData.handlePageChange,
+    onPageSizeChange: logsData.handlePageSizeChange,
+    isMobile: isMobile,
+    t: logsData.t,
+  });
 
   return (
-    <>
+    <div className='ul-page w-full mt-[60px] px-2'>
       {/* Modals */}
-      <ColumnSelectorModal {...logsData} />
-      <UserInfoModal {...logsData} />
-      <ChannelAffinityUsageCacheModal {...logsData} />
-      <ParamOverrideModal {...logsData} />
+      <ColumnSelectorModal {...enhancedLogsData} />
+      <UserInfoModal {...enhancedLogsData} />
+      <ChannelAffinityUsageCacheModal {...enhancedLogsData} />
+      <ParamOverrideModal {...enhancedLogsData} />
 
-      {/* Main Content */}
-      <CardPro
-        type='type2'
-        statsArea={<LogsActions {...logsData} />}
-        searchArea={<LogsFilters {...logsData} />}
-        paginationArea={createCardProPagination({
-          currentPage: logsData.activePage,
-          pageSize: logsData.pageSize,
-          total: logsData.logCount,
-          onPageChange: logsData.handlePageChange,
-          onPageSizeChange: logsData.handlePageSizeChange,
-          isMobile: isMobile,
-          t: logsData.t,
-        })}
-        t={logsData.t}
-      >
-        <LogsTable {...logsData} />
-      </CardPro>
-    </>
+      {/* Main Content Shell (aligned with new-api minimalist usage-logs layout) */}
+      <div className='ul-shell'>
+        <LogsFilters {...enhancedLogsData} />
+        <LogsTable {...enhancedLogsData} />
+        {logsData.logCount > 0 ? (
+          <div className='ul-footer'>{paginationNode}</div>
+        ) : null}
+      </div>
+    </div>
   );
 };
 

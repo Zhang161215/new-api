@@ -44,6 +44,7 @@ const LogsTable = (logsData) => {
     hasExpandableRows,
     isAdminUser,
     billingDisplayMode,
+    sensitiveVisible = true,
     t,
     COLUMN_KEYS,
   } = logsData;
@@ -58,6 +59,7 @@ const LogsTable = (logsData) => {
       openChannelAffinityUsageCacheModal,
       isAdminUser,
       billingDisplayMode,
+      sensitiveVisible,
     });
   }, [
     t,
@@ -67,6 +69,7 @@ const LogsTable = (logsData) => {
     openChannelAffinityUsageCacheModal,
     isAdminUser,
     billingDisplayMode,
+    sensitiveVisible,
   ]);
 
   // Filter columns based on visibility settings
@@ -89,43 +92,44 @@ const LogsTable = (logsData) => {
   };
 
   return (
-    <CardTable
-      columns={tableColumns}
-      {...(hasExpandableRows() && {
-        expandedRowRender: expandRowRender,
-        expandRowByClick: true,
-        rowExpandable: (record) =>
-          expandData[record.key] && expandData[record.key].length > 0,
-      })}
-      dataSource={logs}
-      rowKey='key'
-      loading={loading}
-      scroll={compactMode ? undefined : { x: 'max-content' }}
-      className='rounded-xl overflow-hidden'
-      size='small'
-      empty={
-        <Empty
-          image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
-          darkModeImage={
-            <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
-          }
-          description={t('搜索无结果')}
-          style={{ padding: 30 }}
-        />
-      }
-      pagination={{
-        currentPage: activePage,
-        pageSize: pageSize,
-        total: logCount,
-        pageSizeOptions: [10, 20, 50, 100],
-        showSizeChanger: true,
-        onPageSizeChange: (size) => {
-          handlePageSizeChange(size);
-        },
-        onPageChange: handlePageChange,
-      }}
-      hidePagination={true}
-    />
+    <div className='ul-table-wrap'>
+      <CardTable
+        columns={tableColumns}
+        {...(hasExpandableRows() && {
+          expandedRowRender: expandRowRender,
+          expandRowByClick: true,
+          rowExpandable: (record) =>
+            expandData[record.key] && expandData[record.key].length > 0,
+        })}
+        dataSource={logs}
+        rowKey='key'
+        loading={loading}
+        className='ul-table'
+        size='small'
+        empty={
+          <Empty
+            image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
+            darkModeImage={
+              <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
+            }
+            description={t('搜索无结果')}
+            style={{ padding: 30 }}
+          />
+        }
+        pagination={{
+          currentPage: activePage,
+          pageSize: pageSize,
+          total: logCount,
+          pageSizeOptions: [10, 20, 50, 100],
+          showSizeChanger: true,
+          onPageSizeChange: (size) => {
+            handlePageSizeChange(size);
+          },
+          onPageChange: handlePageChange,
+        }}
+        hidePagination={true}
+      />
+    </div>
   );
 };
 

@@ -43,6 +43,10 @@ import { ITEMS_PER_PAGE } from '../../constants';
 import { useTableCompactMode } from '../common/useTableCompactMode';
 import ParamOverrideEntry from '../../components/table/usage-logs/components/ParamOverrideEntry';
 import { renderReasoningEffortTag } from '../../components/table/usage-logs/ReasoningEffortTag';
+import {
+  calcTokensPerSecond,
+  formatUseTime,
+} from '../../components/table/usage-logs/components/TimingMetricsCells';
 
 // 查询参数逐个编码：整串 encodeURI 不转义 & # +，用户名、令牌名、模型名里带这些字符时查询会被截断或变样
 const withQuery = (path, params) =>
@@ -51,20 +55,17 @@ const withQuery = (path, params) =>
 export const useLogsData = () => {
   const { t } = useTranslation();
 
-  // Define column keys for selection
+  // Define column keys for selection (aligned with new-api merged columns)
   const COLUMN_KEYS = {
     TIME: 'time',
     CHANNEL: 'channel',
     USERNAME: 'username',
     TOKEN: 'token',
-    GROUP: 'group',
-    TYPE: 'type',
     MODEL: 'model',
-    USE_TIME: 'use_time',
-    PROMPT: 'prompt',
-    COMPLETION: 'completion',
+    STREAM: 'stream',
+    TOKENS: 'tokens',
     COST: 'cost',
-    RETRY: 'retry',
+    USE_TIME: 'use_time',
     IP: 'ip',
     DETAILS: 'details',
   };
@@ -82,10 +83,10 @@ export const useLogsData = () => {
 
   // User and admin
   const isAdminUser = isAdmin();
-  // Role-specific storage key to prevent different roles from overwriting each other
+  // Role-specific storage key (v2 for new-api merged column defaults)
   const STORAGE_KEY = isAdminUser
-    ? 'logs-table-columns-admin'
-    : 'logs-table-columns-user';
+    ? 'logs-table-columns-admin-v2'
+    : 'logs-table-columns-user-v2';
   const BILLING_DISPLAY_MODE_STORAGE_KEY = isAdminUser
     ? 'logs-billing-display-mode-admin'
     : 'logs-billing-display-mode-user';
@@ -127,15 +128,12 @@ export const useLogsData = () => {
       [COLUMN_KEYS.CHANNEL]: isAdminUser,
       [COLUMN_KEYS.USERNAME]: isAdminUser,
       [COLUMN_KEYS.TOKEN]: true,
-      [COLUMN_KEYS.GROUP]: true,
-      [COLUMN_KEYS.TYPE]: true,
       [COLUMN_KEYS.MODEL]: true,
-      [COLUMN_KEYS.USE_TIME]: true,
-      [COLUMN_KEYS.PROMPT]: true,
-      [COLUMN_KEYS.COMPLETION]: true,
+      [COLUMN_KEYS.STREAM]: true,
+      [COLUMN_KEYS.TOKENS]: true,
       [COLUMN_KEYS.COST]: true,
-      [COLUMN_KEYS.RETRY]: isAdminUser,
-      [COLUMN_KEYS.IP]: true,
+      [COLUMN_KEYS.USE_TIME]: true,
+      [COLUMN_KEYS.IP]: false,
       [COLUMN_KEYS.DETAILS]: true,
     };
   };
@@ -150,12 +148,16 @@ export const useLogsData = () => {
 
     try {
       const parsed = JSON.parse(savedColumns);
-      const merged = { ...defaults, ...parsed };
+      const merged = { ...defaults };
+      Object.keys(defaults).forEach((key) => {
+        if (typeof parsed[key] === 'boolean') {
+          merged[key] = parsed[key];
+        }
+      });
 
       if (!isAdminUser) {
         merged[COLUMN_KEYS.CHANNEL] = false;
         merged[COLUMN_KEYS.USERNAME] = false;
-        merged[COLUMN_KEYS.RETRY] = false;
       }
 
       return merged;
@@ -219,9 +221,7 @@ export const useLogsData = () => {
 
     allKeys.forEach((key) => {
       if (
-        (key === COLUMN_KEYS.CHANNEL ||
-          key === COLUMN_KEYS.USERNAME ||
-          key === COLUMN_KEYS.RETRY) &&
+        (key === COLUMN_KEYS.CHANNEL || key === COLUMN_KEYS.USERNAME) &&
         !isAdminUser
       ) {
         updatedColumns[key] = false;
@@ -421,6 +421,24 @@ export const useLogsData = () => {
           key: t('渠道信息'),
           value: `${logs[i].channel} - ${logs[i].channel_name || '[未知]'}`,
         });
+        const useChannel = other?.admin_info?.use_channel;
+        if (Array.isArray(useChannel) && useChannel.length > 1) {
+          expandDataLocal.push({
+            key: t('重试渠道链'),
+            value: useChannel.join(' → '),
+          });
+        }
+      }
+      if (
+        logs[i].ip &&
+        (logs[i].type === 2 ||
+          logs[i].type === 5 ||
+          (isAdminUser && logs[i].type === 1))
+      ) {
+        expandDataLocal.push({
+          key: t('客户端 IP'),
+          value: logs[i].ip,
+        });
       }
       if (logs[i].request_id) {
         expandDataLocal.push({
@@ -560,6 +578,22 @@ export const useLogsData = () => {
                 {other.reason}
               </div>
             ),
+          });
+        }
+      }
+      if (logs[i].type === 2 || logs[i].type === 5) {
+        const tps = calcTokensPerSecond(
+          logs[i].use_time,
+          logs[i].completion_tokens,
+        );
+        if (tps != null) {
+          const frtPart =
+            logs[i].is_stream && other?.frt != null && Number(other.frt) > 0
+              ? ` · ${t('首字')} ${formatUseTime(Number(other.frt) / 1000)}`
+              : '';
+          expandDataLocal.push({
+            key: t('生成速度'),
+            value: `${tps.toFixed(1)} tokens/s（${t('输出')} ${Number(logs[i].completion_tokens).toLocaleString()} tokens / ${t('耗时')} ${formatUseTime(logs[i].use_time)}${frtPart}）`,
           });
         }
       }
