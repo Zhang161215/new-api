@@ -103,7 +103,10 @@ body[theme-mode='dark'] .tk-page {
   background: var(--tk-soft);
   color: var(--tk-muted);
   border: 1px solid var(--tk-border);
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
 }
 
 .tk-stat-pill > span,
@@ -261,7 +264,9 @@ body[theme-mode='dark'] .tk-service-text {
   padding-right: 12px !important;
   border: 1px solid var(--tk-border);
   background: var(--tk-surface);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .tk-search-input.semi-input-wrapper:hover,
@@ -326,7 +331,11 @@ body[theme-mode='dark'] .tk-service-text {
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .tk-pill-btn:hover:not(:disabled) {
@@ -623,7 +632,10 @@ body[theme-mode='dark'] .tk-status-text.tone-closed {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .tk-cat-pill:hover {
@@ -650,7 +662,9 @@ body[theme-mode='dark'] .tk-status-text.tone-closed {
   border-radius: 14px;
   background: var(--semi-color-bg-2);
   overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .tk-editor-box:focus-within {
@@ -1331,7 +1345,9 @@ body[theme-mode='dark'] .tk-cat-badge.cat-slate {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .tk-ctx-link-btn:hover {

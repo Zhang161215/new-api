@@ -38,11 +38,19 @@ import {
 } from './ticketUtils';
 import './ticket.css';
 
-const AVATAR_COLORS = ['#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#3b82f6'];
+const AVATAR_COLORS = [
+  '#0ea5e9',
+  '#10b981',
+  '#8b5cf6',
+  '#f59e0b',
+  '#ec4899',
+  '#3b82f6',
+];
 const avatarBg = (name) => {
   let hash = 0;
   const s = String(name || 'U');
-  for (let i = 0; i < s.length; i++) hash = s.charCodeAt(i) + ((hash << 5) - hash);
+  for (let i = 0; i < s.length; i++)
+    hash = s.charCodeAt(i) + ((hash << 5) - hash);
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 };
 
@@ -100,7 +108,9 @@ const TicketChatDetail = ({ mode = 'user' }) => {
 
   const loadConfig = useCallback(async () => {
     try {
-      const res = await API.get('/api/ticket/config', { skipErrorHandler: true });
+      const res = await API.get('/api/ticket/config', {
+        skipErrorHandler: true,
+      });
       if (res.data?.success && res.data.data) {
         setConfig(res.data.data);
       }
@@ -117,7 +127,10 @@ const TicketChatDetail = ({ mode = 'user' }) => {
         const endpoint = isAdminMode
           ? `/api/ticket/admin/${id}`
           : `/api/ticket/self/${id}`;
-        const res = await API.get(endpoint, silent ? { skipErrorHandler: true } : undefined);
+        const res = await API.get(
+          endpoint,
+          silent ? { skipErrorHandler: true } : undefined,
+        );
         const { success, message, data } = res.data || {};
         if (success && data) {
           setTicket(data.ticket || null);
@@ -317,8 +330,11 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                   {t(statusMeta.label)}
                 </span>
                 <span>
-                  {formatRelativeUnix(ticket.last_message_at || ticket.created_at, t)} ·{' '}
-                  {ticket.message_count || messages.length} {t('条消息')}
+                  {formatRelativeUnix(
+                    ticket.last_message_at || ticket.created_at,
+                    t,
+                  )}{' '}
+                  · {ticket.message_count || messages.length} {t('条消息')}
                 </span>
               </div>
             ) : null}
@@ -396,8 +412,12 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                 const isAdminMsg = msg.role === 'admin';
                 const senderName =
                   msg.sender_name ||
-                  (isAdminMsg ? t('客服') : ticket?.user?.username || t('用户'));
-                const initial = String(senderName || 'U').slice(0, 1).toUpperCase();
+                  (isAdminMsg
+                    ? t('客服')
+                    : ticket?.user?.username || t('用户'));
+                const initial = String(senderName || 'U')
+                  .slice(0, 1)
+                  .toUpperCase();
 
                 return (
                   <React.Fragment key={msg.id || idx}>
@@ -432,7 +452,9 @@ const TicketChatDetail = ({ mode = 'user' }) => {
 
                         <div className='tk-msg-col'>
                           {isAdminMode && isAdminMsg && msg.sender_name ? (
-                            <span className='tk-msg-sender'>{msg.sender_name}</span>
+                            <span className='tk-msg-sender'>
+                              {msg.sender_name}
+                            </span>
                           ) : null}
 
                           {msg.content ? (
@@ -453,7 +475,9 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                                     key={img.id}
                                     className='tk-msg-img-btn'
                                     onClick={() => {
-                                      setPreviewSrc(resolveTicketAssetUrl(img.url));
+                                      setPreviewSrc(
+                                        resolveTicketAssetUrl(img.url),
+                                      );
                                       setPreviewVisible(true);
                                     }}
                                   >

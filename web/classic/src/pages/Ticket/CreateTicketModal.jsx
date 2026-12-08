@@ -219,7 +219,9 @@ const CreateTicketModal = ({ visible, config, onClose, onCreated }) => {
                   <ImagePlus size={13} />
                   <span>
                     {t('添加截图')}
-                    {images.length > 0 ? ` (${images.length}/${maxImages})` : ''}
+                    {images.length > 0
+                      ? ` (${images.length}/${maxImages})`
+                      : ''}
                   </span>
                 </button>
                 <span className='tk-muted'>

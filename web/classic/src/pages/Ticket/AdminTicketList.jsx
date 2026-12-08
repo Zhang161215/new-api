@@ -12,13 +12,7 @@ import React, {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Input, Modal, Select, Table } from '@douyinfe/semi-ui';
-import {
-  Inbox,
-  MessageSquare,
-  RefreshCw,
-  Search,
-  XCircle,
-} from 'lucide-react';
+import { Inbox, MessageSquare, RefreshCw, Search, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, showError, showSuccess } from '../../helpers';
 import {
@@ -215,7 +209,9 @@ const AdminTicketList = () => {
       dataIndex: 'category_label',
       width: 106,
       render: (v, record) => (
-        <span className={`tk-cat-badge cat-${getCategoryTone(record.category)}`}>
+        <span
+          className={`tk-cat-badge cat-${getCategoryTone(record.category)}`}
+        >
           {v || '-'}
         </span>
       ),
@@ -258,7 +254,9 @@ const AdminTicketList = () => {
       dataIndex: 'last_message_at',
       width: 90,
       render: (v, r) => (
-        <span className='tk-muted'>{formatRelativeUnix(v || r.created_at, t)}</span>
+        <span className='tk-muted'>
+          {formatRelativeUnix(v || r.created_at, t)}
+        </span>
       ),
     },
     {

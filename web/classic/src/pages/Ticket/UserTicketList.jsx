@@ -53,7 +53,9 @@ const UserTicketList = () => {
 
   const loadConfig = useCallback(async () => {
     try {
-      const res = await API.get('/api/ticket/config', { skipErrorHandler: true });
+      const res = await API.get('/api/ticket/config', {
+        skipErrorHandler: true,
+      });
       if (res.data?.success) {
         setConfig(res.data.data || null);
       }
@@ -171,7 +173,9 @@ const UserTicketList = () => {
       dataIndex: 'category_label',
       width: 108,
       render: (v, record) => (
-        <span className={`tk-cat-badge cat-${getCategoryTone(record.category)}`}>
+        <span
+          className={`tk-cat-badge cat-${getCategoryTone(record.category)}`}
+        >
           {v || '-'}
         </span>
       ),
@@ -214,7 +218,9 @@ const UserTicketList = () => {
       dataIndex: 'last_message_at',
       width: 92,
       render: (v, r) => (
-        <span className='tk-muted'>{formatRelativeUnix(v || r.created_at, t)}</span>
+        <span className='tk-muted'>
+          {formatRelativeUnix(v || r.created_at, t)}
+        </span>
       ),
     },
     {

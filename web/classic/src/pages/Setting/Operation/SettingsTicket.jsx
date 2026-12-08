@@ -102,7 +102,9 @@ export default function SettingsTicket(props) {
               <Form.Switch
                 label={t('启用工单系统')}
                 field='ticket_setting.enabled'
-                extraText={t('关闭时隐藏用户侧「我的工单」入口，管理侧始终可见')}
+                extraText={t(
+                  '关闭时隐藏用户侧「我的工单」入口，管理侧始终可见',
+                )}
                 onChange={(value) =>
                   setInputs({ ...inputs, 'ticket_setting.enabled': value })
                 }

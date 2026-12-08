@@ -53,14 +53,18 @@ const CATEGORY_TONE_MAP = {
 const FALLBACK_CATEGORY_TONES = ['blue', 'teal', 'violet', 'amber', 'rose'];
 
 export const getCategoryTone = (category) => {
-  const key = String(category || '').trim().toLowerCase();
+  const key = String(category || '')
+    .trim()
+    .toLowerCase();
   if (!key) return 'slate';
   if (CATEGORY_TONE_MAP[key]) return CATEGORY_TONE_MAP[key];
   let hash = 0;
   for (let i = 0; i < key.length; i++) {
     hash = key.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return FALLBACK_CATEGORY_TONES[Math.abs(hash) % FALLBACK_CATEGORY_TONES.length];
+  return FALLBACK_CATEGORY_TONES[
+    Math.abs(hash) % FALLBACK_CATEGORY_TONES.length
+  ];
 };
 
 // 以下格式化函数都由组件传入 useTranslation() 的 t，语言切换时跟着组件重新渲染

@@ -40,11 +40,19 @@ const formatTopupMoney = (order) => {
   return amount;
 };
 
-const AVATAR_COLORS = ['#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#3b82f6'];
+const AVATAR_COLORS = [
+  '#0ea5e9',
+  '#10b981',
+  '#8b5cf6',
+  '#f59e0b',
+  '#ec4899',
+  '#3b82f6',
+];
 const avatarBg = (name) => {
   let hash = 0;
   const s = String(name || 'U');
-  for (let i = 0; i < s.length; i++) hash = s.charCodeAt(i) + ((hash << 5) - hash);
+  for (let i = 0; i < s.length; i++)
+    hash = s.charCodeAt(i) + ((hash << 5) - hash);
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 };
 
@@ -100,7 +108,10 @@ const TicketUserContextPanel = ({
   if (loading && !context) {
     return (
       <aside className='tk-ctx-col'>
-        <div className='tk-ctx-card' style={{ alignItems: 'center', padding: 40 }}>
+        <div
+          className='tk-ctx-card'
+          style={{ alignItems: 'center', padding: 40 }}
+        >
           <Spin />
         </div>
       </aside>
@@ -112,7 +123,9 @@ const TicketUserContextPanel = ({
   const tickets = context?.tickets || { total: 0, open: 0, recent: [] };
   const recentTopups = context?.recent_topups || [];
   const displayName = user.display_name || user.username || '-';
-  const initial = (user.username || displayName || 'U').slice(0, 1).toUpperCase();
+  const initial = (user.username || displayName || 'U')
+    .slice(0, 1)
+    .toUpperCase();
 
   return (
     <aside className='tk-ctx-col'>
@@ -261,7 +274,8 @@ const TicketUserContextPanel = ({
                   key={item.id}
                   className={`tk-ctx-history-item${isCurrent ? ' is-current' : ''}`}
                   onClick={() => {
-                    if (!isCurrent) navigate(`/console/ticket-admin/${item.id}`);
+                    if (!isCurrent)
+                      navigate(`/console/ticket-admin/${item.id}`);
                   }}
                 >
                   <div className='tk-ctx-history-top'>
@@ -275,9 +289,14 @@ const TicketUserContextPanel = ({
                       {t(meta.label)}
                     </span>
                   </div>
-                  <div className='tk-ctx-history-sum'>{item.summary || '-'}</div>
+                  <div className='tk-ctx-history-sum'>
+                    {item.summary || '-'}
+                  </div>
                   <div className='tk-muted'>
-                    {formatRelativeUnix(item.last_message_at || item.created_at, t)}
+                    {formatRelativeUnix(
+                      item.last_message_at || item.created_at,
+                      t,
+                    )}
                   </div>
                 </button>
               );
@@ -323,9 +342,7 @@ const TicketUserContextPanel = ({
                         ? ` (+${renderQuota(order.bonus_quota)})`
                         : ''}
                     </strong>
-                    <span
-                      className={`tk-ctx-tag ${topupTagTone(st.tone)}`}
-                    >
+                    <span className={`tk-ctx-tag ${topupTagTone(st.tone)}`}>
                       {t(st.label)}
                     </span>
                   </div>
