@@ -11,8 +11,8 @@ import {
   buildTicketPayload,
   extractClipboardImages,
   notifyTicketBadgeRefresh,
-  validateTicketImage,
 } from './ticketUtils';
+import { useTicketImages } from './useTicketImages';
 
 const CreateTicketModal = ({ visible, config, onClose, onCreated }) => {
   const { t } = useTranslation();
@@ -23,10 +23,14 @@ const CreateTicketModal = ({ visible, config, onClose, onCreated }) => {
 
   const [category, setCategory] = useState('');
   const [content, setContent] = useState('');
-  const [images, setImages] = useState([]); // { id, file, previewUrl }
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef(null);
+  const { images, appendFiles, removeImage, clearImages } = useTicketImages({
+    maxImages,
+    maxImageMb,
+    limitMessage: t('最多只能上传 {{n}} 张截图', { n: maxImages }),
+  });
 
   useEffect(() => {
     if (visible) {
@@ -36,46 +40,12 @@ const CreateTicketModal = ({ visible, config, onClose, onCreated }) => {
           : categories[0]?.key || '',
       );
     } else {
-      images.forEach((img) => URL.revokeObjectURL(img.previewUrl));
-      setImages([]);
+      clearImages();
       setContent('');
       setDragging(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, categories.length]);
-
-  const appendFiles = (fileList) => {
-    const incoming = Array.from(fileList || []);
-    if (!incoming.length) return;
-    setImages((prev) => {
-      const next = [...prev];
-      for (const file of incoming) {
-        if (next.length >= maxImages) {
-          showError(t('最多只能上传 {{n}} 张截图', { n: maxImages }));
-          break;
-        }
-        const err = validateTicketImage(file, maxImageMb);
-        if (err) {
-          showError(err);
-          continue;
-        }
-        next.push({
-          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-          file,
-          previewUrl: URL.createObjectURL(file),
-        });
-      }
-      return next;
-    });
-  };
-
-  const removeImage = (id) => {
-    setImages((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((item) => item.id !== id);
-    });
-  };
 
   const handlePaste = (e) => {
     const pasted = extractClipboardImages(e.clipboardData);
@@ -253,8 +223,10 @@ const CreateTicketModal = ({ visible, config, onClose, onCreated }) => {
                   </span>
                 </button>
                 <span className='tk-muted'>
-                  PNG / JPG / 静态 WebP（最多 {maxImages} 张，每张 ≤{maxImageMb}
-                  MB）
+                  {t('PNG / JPG / 静态 WebP（最多 {{n}} 张，每张 ≤{{mb}}MB）', {
+                    n: maxImages,
+                    mb: maxImageMb,
+                  })}
                 </span>
               </div>
             </div>

@@ -24,6 +24,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { API, showError, showInfo, showSuccess } from '../../helpers';
 import TicketUserContextPanel from './TicketUserContextPanel';
+import { useTicketImages } from './useTicketImages';
 import {
   buildTicketPayload,
   extractClipboardImages,
@@ -32,8 +33,8 @@ import {
   getCategoryTone,
   getStatusMeta,
   notifyTicketBadgeRefresh,
+  resolveTicketAssetUrl,
   shouldShowTimeDivider,
-  validateTicketImage,
 } from './ticketUtils';
 import './ticket.css';
 
@@ -68,7 +69,6 @@ const TicketChatDetail = ({ mode = 'user' }) => {
 
   // 回复输入
   const [replyText, setReplyText] = useState('');
-  const [replyImages, setReplyImages] = useState([]);
   const [dragging, setDragging] = useState(false);
   const [sending, setSending] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -80,10 +80,23 @@ const TicketChatDetail = ({ mode = 'user' }) => {
   const fileInputRef = useRef(null);
   const streamEndRef = useRef(null);
   const prevMsgCountRef = useRef(0);
+  // 同步拦截重复发送：按钮靠 disabled，Ctrl/Cmd+Enter 不经过按钮，只能在这里挡
+  const sendingRef = useRef(false);
 
   const maxImages = Number(config?.max_images || 3);
   const maxImageMb = Number(config?.max_image_mb || 3);
   const maxContent = Number(config?.max_content || 2000);
+
+  const {
+    images: replyImages,
+    appendFiles,
+    removeImage: removeReplyImage,
+    clearImages: clearReplyImages,
+  } = useTicketImages({
+    maxImages,
+    maxImageMb,
+    limitMessage: t('单条消息最多上传 {{n}} 张截图', { n: maxImages }),
+  });
 
   const loadConfig = useCallback(async () => {
     try {
@@ -171,47 +184,8 @@ const TicketChatDetail = ({ mode = 'user' }) => {
     prevMsgCountRef.current = messages.length;
   }, [messages.length]);
 
-  useEffect(() => {
-    return () => {
-      replyImages.forEach((img) => URL.revokeObjectURL(img.previewUrl));
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const appendFiles = (fileList) => {
-    const incoming = Array.from(fileList || []);
-    if (!incoming.length) return;
-    setReplyImages((prev) => {
-      const next = [...prev];
-      for (const file of incoming) {
-        if (next.length >= maxImages) {
-          showError(t('单条消息最多上传 {{n}} 张截图', { n: maxImages }));
-          break;
-        }
-        const err = validateTicketImage(file, maxImageMb);
-        if (err) {
-          showError(err);
-          continue;
-        }
-        next.push({
-          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-          file,
-          previewUrl: URL.createObjectURL(file),
-        });
-      }
-      return next;
-    });
-  };
-
-  const removeReplyImage = (imgId) => {
-    setReplyImages((prev) => {
-      const target = prev.find((item) => item.id === imgId);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((item) => item.id !== imgId);
-    });
-  };
-
   const handleSend = async () => {
+    if (sendingRef.current) return;
     if (!ticket || Number(ticket.status) === 3) return;
     if (!replyText.trim() && replyImages.length === 0) {
       showError(t('请输入回复内容或添加截图'));
@@ -222,6 +196,7 @@ const TicketChatDetail = ({ mode = 'user' }) => {
       return;
     }
 
+    sendingRef.current = true;
     setSending(true);
     try {
       const endpoint = isAdminMode
@@ -243,8 +218,7 @@ const TicketChatDetail = ({ mode = 'user' }) => {
         showError(message || t('发送失败'));
         return;
       }
-      replyImages.forEach((img) => URL.revokeObjectURL(img.previewUrl));
-      setReplyImages([]);
+      clearReplyImages();
       setReplyText('');
       if (data?.masked) {
         showInfo(t('已自动隐藏 API Key'));
@@ -254,6 +228,7 @@ const TicketChatDetail = ({ mode = 'user' }) => {
     } catch (err) {
       showError(err?.response?.data?.message || t('发送失败'));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -342,7 +317,7 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                   {t(statusMeta.label)}
                 </span>
                 <span>
-                  {formatRelativeUnix(ticket.last_message_at || ticket.created_at)} ·{' '}
+                  {formatRelativeUnix(ticket.last_message_at || ticket.created_at, t)} ·{' '}
                   {ticket.message_count || messages.length} {t('条消息')}
                 </span>
               </div>
@@ -428,7 +403,7 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                   <React.Fragment key={msg.id || idx}>
                     {showDivider ? (
                       <div className='tk-time-divider tk-mono'>
-                        {formatChatDividerTime(msg.created_at)}
+                        {formatChatDividerTime(msg.created_at, t)}
                       </div>
                     ) : null}
 
@@ -478,11 +453,15 @@ const TicketChatDetail = ({ mode = 'user' }) => {
                                     key={img.id}
                                     className='tk-msg-img-btn'
                                     onClick={() => {
-                                      setPreviewSrc(img.url);
+                                      setPreviewSrc(resolveTicketAssetUrl(img.url));
                                       setPreviewVisible(true);
                                     }}
                                   >
-                                    <img src={img.url} alt='' loading='lazy' />
+                                    <img
+                                      src={resolveTicketAssetUrl(img.url)}
+                                      alt=''
+                                      loading='lazy'
+                                    />
                                   </button>
                                 ),
                               )}

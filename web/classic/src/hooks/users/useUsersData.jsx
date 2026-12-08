@@ -122,9 +122,14 @@ export const useUsersData = () => {
       return;
     }
     setSearching(true);
-    const res = await API.get(
-      `/api/user/search?keyword=${searchKeyword}&group=${searchGroup}&p=${startIdx}&page_size=${pageSize}`,
-    );
+    // 参数逐个编码：邮箱里的 +、关键词里的 & # 原样拼进 URL 会被后端读成空格或截断
+    const query = new URLSearchParams({
+      keyword: searchKeyword,
+      group: searchGroup,
+      p: String(startIdx),
+      page_size: String(pageSize),
+    });
+    const res = await API.get(`/api/user/search?${query.toString()}`);
     const { success, message, data } = res.data;
     if (success) {
       const newPageData = data.items;

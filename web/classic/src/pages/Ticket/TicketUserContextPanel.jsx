@@ -28,6 +28,18 @@ const TOPUP_STATUS = {
   expired: { label: '已过期', tone: 'muted' },
 };
 
+// 标签只有 ok / warn / danger / info 四种样式，其余状态按 info 显示
+const TAG_TONES = new Set(['ok', 'warn', 'danger']);
+const topupTagTone = (tone) => (TAG_TONES.has(tone) ? tone : 'info');
+
+// 金额币种由后端按支付渠道给出（Stripe 是美元）；冷门币种没有符号时显示币种代码
+const formatTopupMoney = (order) => {
+  const amount = Number(order?.money || 0).toFixed(2);
+  if (order?.currency_symbol) return `${order.currency_symbol}${amount}`;
+  if (order?.currency_code) return `${order.currency_code} ${amount}`;
+  return amount;
+};
+
 const AVATAR_COLORS = ['#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#3b82f6'];
 const avatarBg = (name) => {
   let hash = 0;
@@ -265,7 +277,7 @@ const TicketUserContextPanel = ({
                   </div>
                   <div className='tk-ctx-history-sum'>{item.summary || '-'}</div>
                   <div className='tk-muted'>
-                    {formatRelativeUnix(item.last_message_at || item.created_at)}
+                    {formatRelativeUnix(item.last_message_at || item.created_at, t)}
                   </div>
                 </button>
               );
@@ -306,21 +318,13 @@ const TicketUserContextPanel = ({
                 >
                   <div className='tk-ctx-topup-row'>
                     <strong className='tk-mono'>
-                      ¥{Number(order.money || 0).toFixed(2)}
+                      {formatTopupMoney(order)}
                       {Number(order.bonus_quota || 0) > 0
                         ? ` (+${renderQuota(order.bonus_quota)})`
                         : ''}
                     </strong>
                     <span
-                      className={`tk-ctx-tag ${
-                        st.tone === 'ok'
-                          ? 'ok'
-                          : st.tone === 'warn'
-                            ? 'warn'
-                            : st.tone === 'danger'
-                              ? 'danger'
-                              : 'info'
-                      }`}
+                      className={`tk-ctx-tag ${topupTagTone(st.tone)}`}
                     >
                       {t(st.label)}
                     </span>

@@ -408,6 +408,8 @@ func GetAdminTicketContext(c *gin.Context) {
 	for _, t := range ctx.Tickets.Recent {
 		recent = append(recent, newTicketView(t, lang, true))
 	}
+	// 金额币种随支付渠道（Stripe 是美元），不补的话前端只能猜
+	FillTopUpCurrency(ctx.RecentTopups)
 	common.ApiSuccess(c, gin.H{
 		"user":          ctx.User,
 		"stats":         ctx.Stats,

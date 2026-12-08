@@ -148,8 +148,8 @@ export default function SettingsTicket(props) {
               <Form.InputNumber
                 label={t('每日新建上限')}
                 field='ticket_setting.daily_create_limit'
-                extraText={t('单个用户每天最多新建工单数')}
-                min={1}
+                extraText={t('单个用户每天最多新建工单数，0 为不限制')}
+                min={0}
                 step={1}
                 onChange={(value) =>
                   setInputs({
@@ -163,8 +163,8 @@ export default function SettingsTicket(props) {
               <Form.InputNumber
                 label={t('同时未关闭上限')}
                 field='ticket_setting.max_open_per_user'
-                extraText={t('单个用户同时未关闭的最多工单数')}
-                min={1}
+                extraText={t('单个用户同时未关闭的最多工单数，0 为不限制')}
+                min={0}
                 step={1}
                 onChange={(value) =>
                   setInputs({
@@ -178,8 +178,8 @@ export default function SettingsTicket(props) {
               <Form.InputNumber
                 label={t('截图保留天数')}
                 field='ticket_setting.attachment_retention_days'
-                extraText={t('到期后自动清理图片文件')}
-                min={1}
+                extraText={t('到期后自动清理图片文件，0 为不清理')}
+                min={0}
                 step={1}
                 onChange={(value) =>
                   setInputs({

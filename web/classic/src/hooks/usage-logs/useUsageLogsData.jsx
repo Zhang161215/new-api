@@ -44,6 +44,10 @@ import { useTableCompactMode } from '../common/useTableCompactMode';
 import ParamOverrideEntry from '../../components/table/usage-logs/components/ParamOverrideEntry';
 import { renderReasoningEffortTag } from '../../components/table/usage-logs/ReasoningEffortTag';
 
+// 查询参数逐个编码：整串 encodeURI 不转义 & # +，用户名、令牌名、模型名里带这些字符时查询会被截断或变样
+const withQuery = (path, params) =>
+  `${path}?${new URLSearchParams(params).toString()}`;
+
 export const useLogsData = () => {
   const { t } = useTranslation();
 
@@ -240,6 +244,13 @@ export const useLogsData = () => {
     localStorage.setItem(BILLING_DISPLAY_MODE_STORAGE_KEY, billingDisplayMode);
   }, [BILLING_DISPLAY_MODE_STORAGE_KEY, billingDisplayMode]);
 
+  // 表单还没挂载时用链接里带过来的 ?username=（工单面板跳转），挂载后以表单为准
+  const resolveFormUsername = (formValues) => {
+    if (formValues.username !== undefined) return formValues.username;
+    if (formApi) return '';
+    return initialUsername;
+  };
+
   // 获取表单值的辅助函数，确保所有值都是字符串
   const getFormValues = () => {
     const formValues = formApi ? formApi.getValues() : {};
@@ -257,12 +268,7 @@ export const useLogsData = () => {
     }
 
     return {
-      username:
-        formValues.username !== undefined
-          ? formValues.username
-          : formApi
-            ? ''
-            : initialUsername,
+      username: resolveFormUsername(formValues),
       token_name: formValues.token_name || '',
       model_name: formValues.model_name || '',
       start_timestamp,
@@ -287,8 +293,14 @@ export const useLogsData = () => {
     const currentLogType = formLogType !== undefined ? formLogType : logType;
     let localStartTimestamp = Date.parse(start_timestamp) / 1000;
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
-    let url = `/api/log/self/stat?type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&group=${group}`;
-    url = encodeURI(url);
+    const url = withQuery('/api/log/self/stat', {
+      type: currentLogType,
+      token_name,
+      model_name,
+      start_timestamp: localStartTimestamp,
+      end_timestamp: localEndTimestamp,
+      group,
+    });
     let res = await API.get(url);
     const { success, message, data } = res.data;
     if (success) {
@@ -312,8 +324,16 @@ export const useLogsData = () => {
     const currentLogType = formLogType !== undefined ? formLogType : logType;
     let localStartTimestamp = Date.parse(start_timestamp) / 1000;
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
-    let url = `/api/log/stat?type=${currentLogType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&group=${group}`;
-    url = encodeURI(url);
+    const url = withQuery('/api/log/stat', {
+      type: currentLogType,
+      username,
+      token_name,
+      model_name,
+      start_timestamp: localStartTimestamp,
+      end_timestamp: localEndTimestamp,
+      channel,
+      group,
+    });
     let res = await API.get(url);
     const { success, message, data } = res.data;
     if (success) {
@@ -768,11 +788,32 @@ export const useLogsData = () => {
     let localStartTimestamp = Date.parse(start_timestamp) / 1000;
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
     if (isAdminUser) {
-      url = `/api/log/?p=${startIdx}&page_size=${pageSize}&type=${currentLogType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}&group=${group}&request_id=${request_id}`;
+      url = withQuery('/api/log/', {
+        p: startIdx,
+        page_size: pageSize,
+        type: currentLogType,
+        username,
+        token_name,
+        model_name,
+        start_timestamp: localStartTimestamp,
+        end_timestamp: localEndTimestamp,
+        channel,
+        group,
+        request_id,
+      });
     } else {
-      url = `/api/log/self/?p=${startIdx}&page_size=${pageSize}&type=${currentLogType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&group=${group}&request_id=${request_id}`;
+      url = withQuery('/api/log/self/', {
+        p: startIdx,
+        page_size: pageSize,
+        type: currentLogType,
+        token_name,
+        model_name,
+        start_timestamp: localStartTimestamp,
+        end_timestamp: localEndTimestamp,
+        group,
+        request_id,
+      });
     }
-    url = encodeURI(url);
     const res = await API.get(url);
     const { success, message, data } = res.data;
     if (success) {
