@@ -37,7 +37,6 @@ import {
 } from '../../../helpers';
 import { IconHelpCircle } from '@douyinfe/semi-icons';
 import { GitBranch, KeyRound, Route, Sparkles } from 'lucide-react';
-import { renderReasoningEffortTag } from './ReasoningEffortTag';
 import {
   StreamSpeedCell,
   TimingMetricsCell,
@@ -241,7 +240,7 @@ function renderModelName(record, copyText, t) {
     other?.is_model_mapped &&
     other?.upstream_model_name &&
     other?.upstream_model_name !== '';
-  const effortTag = renderReasoningEffortTag(other);
+  // 本站 12-09：表格里不再显示推理级别标签（老板说不需要），详情弹窗里仍有「推理级别」一行
   const modelNode = !modelMapped ? (
     renderMinimalModelChip(record.model_name, copyText, t)
   ) : (
@@ -282,12 +281,7 @@ function renderModelName(record, copyText, t) {
     </Popover>
   );
 
-  return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-      {modelNode}
-      {effortTag}
-    </div>
-  );
+  return modelNode;
 }
 
 function calcCacheHitRate(promptTokens, cacheRead, cacheWrite, isClaude) {
