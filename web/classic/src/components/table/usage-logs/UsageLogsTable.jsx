@@ -29,7 +29,6 @@ import { getLogsColumns } from './UsageLogsColumnDefs';
 const LogsTable = (logsData) => {
   const {
     logs,
-    expandData,
     loading,
     activePage,
     pageSize,
@@ -41,7 +40,7 @@ const LogsTable = (logsData) => {
     copyText,
     showUserInfoFunc,
     openChannelAffinityUsageCacheModal,
-    hasExpandableRows,
+    openLogDetailsModal,
     isAdminUser,
     billingDisplayMode,
     showCacheHitRate = true,
@@ -58,6 +57,7 @@ const LogsTable = (logsData) => {
       copyText,
       showUserInfoFunc,
       openChannelAffinityUsageCacheModal,
+      openLogDetailsModal,
       isAdminUser,
       billingDisplayMode,
       showCacheHitRate,
@@ -69,6 +69,7 @@ const LogsTable = (logsData) => {
     copyText,
     showUserInfoFunc,
     openChannelAffinityUsageCacheModal,
+    openLogDetailsModal,
     isAdminUser,
     billingDisplayMode,
     showCacheHitRate,
@@ -90,20 +91,10 @@ const LogsTable = (logsData) => {
       : visibleColumnsList;
   }, [compactMode, visibleColumnsList]);
 
-  const expandRowRender = (record, index) => {
-    return <Descriptions data={expandData[record.key]} />;
-  };
-
   return (
     <div className='ul-table-wrap'>
       <CardTable
         columns={tableColumns}
-        {...(hasExpandableRows() && {
-          expandedRowRender: expandRowRender,
-          expandRowByClick: true,
-          rowExpandable: (record) =>
-            expandData[record.key] && expandData[record.key].length > 0,
-        })}
         dataSource={logs}
         rowKey='key'
         loading={loading}

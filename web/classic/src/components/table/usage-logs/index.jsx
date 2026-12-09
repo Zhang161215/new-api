@@ -14,6 +14,7 @@ import ColumnSelectorModal from './modals/ColumnSelectorModal';
 import UserInfoModal from './modals/UserInfoModal';
 import ChannelAffinityUsageCacheModal from './modals/ChannelAffinityUsageCacheModal';
 import ParamOverrideModal from './modals/ParamOverrideModal';
+import LogDetailsModal from './modals/LogDetailsModal';
 import { useLogsData } from '../../../hooks/usage-logs/useUsageLogsData';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { createCardProPagination } from '../../../helpers/utils';
@@ -23,12 +24,14 @@ const LogsPage = () => {
   const logsData = useLogsData();
   const isMobile = useIsMobile();
   const [sensitiveVisible, setSensitiveVisible] = useState(true);
+  const [detailLog, setDetailLog] = useState(null);
 
   const enhancedLogsData = useMemo(
     () => ({
       ...logsData,
       sensitiveVisible,
       setSensitiveVisible,
+      openLogDetailsModal: (record) => setDetailLog(record),
     }),
     [logsData, sensitiveVisible],
   );
@@ -50,6 +53,15 @@ const LogsPage = () => {
       <UserInfoModal {...enhancedLogsData} />
       <ChannelAffinityUsageCacheModal {...enhancedLogsData} />
       <ParamOverrideModal {...enhancedLogsData} />
+      <LogDetailsModal
+        visible={Boolean(detailLog)}
+        log={detailLog}
+        onClose={() => setDetailLog(null)}
+        isAdminUser={logsData.isAdminUser}
+        billingDisplayMode={logsData.billingDisplayMode}
+        openParamOverrideModal={logsData.openParamOverrideModal}
+        t={logsData.t}
+      />
 
       {/* Main Content Shell (aligned with new-api minimalist usage-logs layout) */}
       <div className='ul-shell'>

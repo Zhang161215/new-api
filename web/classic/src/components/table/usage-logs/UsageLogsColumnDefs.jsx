@@ -515,6 +515,7 @@ export const getLogsColumns = ({
   copyText,
   showUserInfoFunc,
   openChannelAffinityUsageCacheModal,
+  openLogDetailsModal,
   isAdminUser,
   billingDisplayMode = 'price',
   showCacheHitRate = true,
@@ -1147,16 +1148,21 @@ export const getLogsColumns = ({
           );
         }
         return (
-          <span
+          <button
+            type='button'
             className='ul-detail-line'
-            title={line.primary}
+            title={t('点击查看完整日志详情')}
             style={line.danger ? { color: 'var(--semi-color-danger)' } : undefined}
+            onClick={(e) => {
+              e.stopPropagation();
+              openLogDetailsModal?.(record);
+            }}
           >
             <span className='ul-detail-primary'>{line.primary}</span>
             {line.extraCount > 0 ? (
               <span className='ul-detail-more'>+{line.extraCount}</span>
             ) : null}
-          </span>
+          </button>
         );
       },
     },
