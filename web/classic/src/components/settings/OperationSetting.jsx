@@ -69,7 +69,7 @@ const OperationSetting = () => {
 
     /* 日志设置 */
     LogConsumeEnabled: false,
-    'log_setting.show_cache_hit_rate': true,
+    'log_setting.show_cache_hit_rate': false,
 
     /* 监控设置 */
     ChannelDisableThreshold: 0,

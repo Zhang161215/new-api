@@ -27,6 +27,7 @@ import {
   isAdmin,
   showError,
   showSuccess,
+  showWarning,
   timestamp2string,
   renderQuota,
   renderNumber,
@@ -52,6 +53,32 @@ import {
 // 查询参数逐个编码：整串 encodeURI 不转义 & # +，用户名、令牌名、模型名里带这些字符时查询会被截断或变样
 const withQuery = (path, params) =>
   `${path}?${new URLSearchParams(params).toString()}`;
+
+// 本站：导出 CSV 用。令牌名、用户名、详情是用户自己填的，Excel / WPS 打开时会把
+// = + - @ 开头的文字当公式执行（CSV 注入），文字单元格遇到这些开头先加 ' 再转义
+const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const csvCell = (value) => {
+  let s = value === undefined || value === null ? '' : String(value);
+  if (typeof value === 'string' && CSV_FORMULA_PREFIX.test(s)) {
+    s = `'${s}`;
+  }
+  if (/[",\n\r]/.test(s)) {
+    s = `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+};
+
+const LOG_TYPE_LABELS = {
+  0: '未知',
+  1: '充值',
+  2: '消耗',
+  3: '管理',
+  4: '系统',
+  5: '错误',
+  6: '退款',
+  7: '邀请返利',
+  9: '登录',
+};
 
 export const useLogsData = () => {
   const { t } = useTranslation();
@@ -84,10 +111,13 @@ export const useLogsData = () => {
 
   // User and admin
   const isAdminUser = isAdmin();
-  // 本站：后台「日志设置」可关闭缓存命中率显示（对所有人生效）
+  // 本站：缓存命中率管理员始终可见；普通用户看后台「日志设置」开关，默认不显示
   const [statusState] = useContext(StatusContext);
   const showCacheHitRate =
-    statusState?.status?.log_show_cache_hit_rate !== false;
+    isAdminUser || statusState?.status?.log_show_cache_hit_rate === true;
+  // 本站：普通用户能否导出，跟后台「用户导出」开关走（后端同样会拦）
+  const logExportAllowed =
+    isAdminUser || statusState?.status?.log_export_enabled !== false;
   // Role-specific storage key (v2 for new-api merged column defaults)
   const STORAGE_KEY = isAdminUser
     ? 'logs-table-columns-admin-v2'
@@ -163,6 +193,8 @@ export const useLogsData = () => {
       if (!isAdminUser) {
         merged[COLUMN_KEYS.CHANNEL] = false;
         merged[COLUMN_KEYS.USERNAME] = false;
+        // 本站：用户侧不显示 IP
+        merged[COLUMN_KEYS.IP] = false;
       }
 
       return merged;
@@ -226,7 +258,9 @@ export const useLogsData = () => {
 
     allKeys.forEach((key) => {
       if (
-        (key === COLUMN_KEYS.CHANNEL || key === COLUMN_KEYS.USERNAME) &&
+        (key === COLUMN_KEYS.CHANNEL ||
+          key === COLUMN_KEYS.USERNAME ||
+          key === COLUMN_KEYS.IP) &&
         !isAdminUser
       ) {
         updatedColumns[key] = false;
@@ -868,6 +902,163 @@ export const useLogsData = () => {
     setLoading(false);
   };
 
+  // 本站：按当前筛选条件导出全部日志（不只当前页）。走后端 /api/log(/self)/export：
+  // 后端检查「用户导出」开关、最长时间范围，同一用户同时只能导出一份；返回一行一条 JSON，最后一行是结果
+  const [exporting, setExporting] = useState(false);
+  const exportLogs = async () => {
+    if (exporting) return;
+    const {
+      username,
+      token_name,
+      model_name,
+      start_timestamp,
+      end_timestamp,
+      channel,
+      group,
+      request_id,
+      logType: formLogType,
+    } = getFormValues();
+    const toSeconds = (value) => {
+      const ms = Date.parse(value);
+      return Number.isFinite(ms) ? Math.floor(ms / 1000) : '';
+    };
+    const params = {
+      type: formLogType !== undefined ? formLogType : logType,
+      token_name,
+      model_name,
+      start_timestamp: toSeconds(start_timestamp),
+      end_timestamp: toSeconds(end_timestamp),
+      group,
+      request_id,
+      ...(isAdminUser ? { username, channel } : {}),
+    };
+    const url = withQuery(
+      isAdminUser ? '/api/log/export' : '/api/log/self/export',
+      params,
+    );
+
+    setExporting(true);
+    try {
+      const res = await API.get(url, {
+        responseType: 'text',
+        transformResponse: [(data) => data],
+      });
+      const rows = [];
+      let result = null;
+      String(res.data || '')
+        .split('\n')
+        .forEach((line) => {
+          if (!line.trim()) return;
+          let parsed;
+          try {
+            parsed = JSON.parse(line);
+          } catch (e) {
+            return;
+          }
+          // 日志对象没有 success 字段，带 success 的是最后一行结果
+          if (parsed && typeof parsed.success === 'boolean') {
+            result = parsed;
+          } else if (parsed) {
+            rows.push(parsed);
+          }
+        });
+      if (!result || !result.success) {
+        showError(result?.message || t('导出失败'));
+        return;
+      }
+      if (rows.length === 0) {
+        showWarning(t('没有可导出的日志'));
+        return;
+      }
+
+      const headers = [
+        t('时间'),
+        t('类型'),
+        ...(isAdminUser ? [t('用户')] : []),
+        t('令牌'),
+        t('分组'),
+        t('模型'),
+        t('流式'),
+        t('输入'),
+        t('输出'),
+        t('缓存读取'),
+        t('缓存创建'),
+        t('费用'),
+        t('耗时(秒)'),
+        t('首字(秒)'),
+        t('速度(t/s)'),
+        ...(isAdminUser ? [t('渠道'), t('IP')] : []),
+        'Request ID',
+        t('详情'),
+      ];
+      const lines = [headers.map(csvCell).join(',')];
+      rows.forEach((log) => {
+        const other = getLogOther(log.other) || {};
+        const cache5m = Number(other.cache_creation_tokens_5m || 0);
+        const cache1h = Number(other.cache_creation_tokens_1h || 0);
+        const cacheWrite =
+          cache5m > 0 || cache1h > 0
+            ? cache5m + cache1h
+            : Number(other.cache_creation_tokens || 0);
+        const tps = calcTokensPerSecond(log.use_time, log.completion_tokens);
+        const frt =
+          log.is_stream && Number(other.frt) > 0
+            ? (Number(other.frt) / 1000).toFixed(2)
+            : '';
+        const row = [
+          timestamp2string(log.created_at),
+          t(LOG_TYPE_LABELS[log.type] || '未知'),
+          ...(isAdminUser ? [log.username || ''] : []),
+          log.token_name || '',
+          log.group || '',
+          log.model_name || '',
+          log.type === 2 || log.type === 5
+            ? log.is_stream
+              ? t('流')
+              : t('非流')
+            : '',
+          Number(log.prompt_tokens || 0),
+          Number(log.completion_tokens || 0),
+          Number(other.cache_tokens || 0),
+          cacheWrite,
+          renderQuota(log.quota || 0, 6),
+          Number(log.use_time || 0),
+          frt,
+          tps != null ? tps.toFixed(1) : '',
+          ...(isAdminUser
+            ? [
+                log.channel
+                  ? `${log.channel}${log.channel_name ? ` - ${log.channel_name}` : ''}`
+                  : '',
+                log.ip || '',
+              ]
+            : []),
+          log.request_id || '',
+          log.content || '',
+        ];
+        lines.push(row.map(csvCell).join(','));
+      });
+
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = timestamp2string(Date.now() / 1000)
+        .replace(/[-: ]/g, '')
+        .slice(0, 12);
+      a.href = href;
+      a.download = `usage-logs-${stamp}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+      showSuccess(t('已导出 {{count}} 条日志', { count: rows.length }));
+    } catch (e) {
+      // 请求失败的提示已由 API 拦截器弹出
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // Page handlers
   const handlePageChange = (page) => {
     setActivePage(page);
@@ -955,6 +1146,9 @@ export const useLogsData = () => {
     billingDisplayMode,
     setBillingDisplayMode,
     showCacheHitRate,
+    logExportAllowed,
+    exporting,
+    exportLogs,
     handleColumnVisibilityChange,
     handleSelectAll,
     initDefaultColumns,

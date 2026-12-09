@@ -108,10 +108,15 @@ export function StreamSpeedCell({
   useTimeSec = 0,
   completionTokens = 0,
   streamStatus,
+  // 本站：流状态异常只给管理员看（和旧版展开行一致）
+  showStreamStatus = true,
   t,
 }) {
   const showStreamError =
-    isStream && streamStatus && streamStatus.status !== 'ok';
+    showStreamStatus &&
+    isStream &&
+    streamStatus &&
+    streamStatus.status !== 'ok';
   const tps = calcTokensPerSecond(useTimeSec, completionTokens);
   const tpsLabel = formatTokensPerSecond(tps);
   const tpsVariant = tps != null ? getThroughputColor(tps) : 'neutral';

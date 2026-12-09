@@ -60,6 +60,8 @@ const LogsPage = () => {
         isAdminUser={logsData.isAdminUser}
         billingDisplayMode={logsData.billingDisplayMode}
         openParamOverrideModal={logsData.openParamOverrideModal}
+        showCacheHitRate={logsData.showCacheHitRate}
+        sensitiveVisible={sensitiveVisible}
         t={logsData.t}
       />
 

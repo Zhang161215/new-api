@@ -19,20 +19,9 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { DATE_RANGE_PRESETS } from '../../../constants/console.constants';
-import { renderQuota, showSuccess } from '../../../helpers';
+import { renderQuota } from '../../../helpers';
 import { useMinimumLoadingTime } from '../../../hooks/common/useMinimumLoadingTime';
-import {
-  calcTokensPerSecond,
-  formatUseTime,
-} from './components/TimingMetricsCells';
-
-const escapeCsv = (val) => {
-  const s = String(val ?? '');
-  if (/[",\n\r]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-};
+import { useIsMobile } from '../../../hooks/common/useIsMobile';
 
 const LogsFilters = ({
   formInitValues,
@@ -46,11 +35,16 @@ const LogsFilters = ({
   stat,
   loadingStat,
   showStat,
-  logs,
   sensitiveVisible = true,
   setSensitiveVisible,
+  compactMode,
+  setCompactMode,
+  logExportAllowed = true,
+  exporting = false,
+  exportLogs,
   t,
 }) => {
+  const isMobile = useIsMobile();
   // 如果通过 URL 预填了 username，默认展开高级筛选方便看到筛选条件
   const [expanded, setExpanded] = useState(Boolean(formInitValues?.username));
   const showSkeleton = useMinimumLoadingTime(loadingStat);
@@ -59,51 +53,6 @@ const LogsFilters = ({
   const subQuota = Number(stat.subscription_quota || 0);
   const walletQuota = Number(stat.wallet_quota || 0);
   const untagged = Math.max(0, Number(stat.quota || 0) - subQuota - walletQuota);
-
-  const handleExportCsv = () => {
-    if (!Array.isArray(logs) || logs.length === 0) return;
-    const headers = [
-      t('时间'),
-      ...(isAdminUser ? [t('渠道'), t('用户')] : []),
-      t('令牌'),
-      t('分组'),
-      t('模型'),
-      t('流'),
-      t('速度(t/s)'),
-      t('输入'),
-      t('输出'),
-      t('耗时'),
-      t('IP'),
-    ];
-    const csvRows = [headers.map(escapeCsv).join(',')];
-    logs.forEach((log) => {
-      const tps = calcTokensPerSecond(log.use_time, log.completion_tokens);
-      const row = [
-        log.timestamp2string || '',
-        ...(isAdminUser ? [log.channel || '', log.username || ''] : []),
-        log.token_name || '',
-        log.group || '',
-        log.model_name || '',
-        log.is_stream ? t('流') : t('非流'),
-        tps != null ? tps.toFixed(1) : '',
-        log.prompt_tokens || 0,
-        log.completion_tokens || 0,
-        log.use_time > 0 ? formatUseTime(log.use_time) : '',
-        log.ip || '',
-      ];
-      csvRows.push(row.map(escapeCsv).join(','));
-    });
-    const blob = new Blob(['\uFEFF' + csvRows.join('\n')], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `usage-logs-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showSuccess(t('已导出当前页日志'));
-  };
 
   return (
     <Form
@@ -324,15 +273,19 @@ const LogsFilters = ({
           <button type='submit' className='ul-btn primary' disabled={loading}>
             <span>{loading ? t('搜索中...') : t('搜索')}</span>
           </button>
-          <button
-            type='button'
-            className='ul-btn'
-            disabled={!logs || logs.length === 0}
-            onClick={handleExportCsv}
-          >
-            <Download size={13} />
-            <span>{t('导出')}</span>
-          </button>
+          {logExportAllowed && exportLogs ? (
+            <Tooltip content={t('按当前筛选条件导出全部日志')}>
+              <button
+                type='button'
+                className='ul-btn'
+                disabled={exporting}
+                onClick={exportLogs}
+              >
+                <Download size={13} />
+                <span>{exporting ? t('导出中...') : t('导出')}</span>
+              </button>
+            </Tooltip>
+          ) : null}
           <button
             type='button'
             className='ul-btn'
@@ -341,6 +294,16 @@ const LogsFilters = ({
             <Columns3 size={13} />
             <span>{t('列设置')}</span>
           </button>
+          {/* 本站：改版时丢了紧凑模式开关，开过的人关不掉；手机端本来就不显示 */}
+          {!isMobile && setCompactMode ? (
+            <button
+              type='button'
+              className='ul-btn'
+              onClick={() => setCompactMode(!compactMode)}
+            >
+              <span>{compactMode ? t('自适应列表') : t('紧凑列表')}</span>
+            </button>
+          ) : null}
         </div>
       </div>
     </Form>

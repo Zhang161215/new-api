@@ -85,9 +85,13 @@ const LogDetailsModal = ({
   isAdminUser,
   billingDisplayMode = 'price',
   openParamOverrideModal,
+  // 本站：缓存命中率按后台开关（管理员始终可见）；「隐藏敏感信息」时弹窗也要打码
+  showCacheHitRate = true,
+  sensitiveVisible = true,
   t,
 }) => {
   const [copiedKey, setCopiedKey] = useState('');
+  const mask = (value) => (sensitiveVisible ? value : '••••');
 
   if (!log) return null;
 
@@ -167,7 +171,7 @@ const LogDetailsModal = ({
       ? promptTokens + cacheRead + cacheWrite
       : promptTokens;
   const hitRate =
-    cacheRead > 0 && hitDenom > 0
+    showCacheHitRate && cacheRead > 0 && hitDenom > 0
       ? Math.min(100, (cacheRead / hitDenom) * 100)
       : null;
 
@@ -233,22 +237,48 @@ const LogDetailsModal = ({
       other?.subscription_plan_id ||
         other?.subscription_id ||
         other?.subscription_pre_consumed != null ||
+        other?.subscription_post_delta != null ||
         other?.subscription_consumed != null ||
         other?.subscription_remain != null,
     );
+  const subscriptionPre = Number(other?.subscription_pre_consumed || 0);
+  const subscriptionDelta = Number(other?.subscription_post_delta || 0);
+  // 后端只在最终抵扣 > 0 时写 subscription_consumed，没有就按 预扣 + 差额 算
+  const subscriptionFinal =
+    other?.subscription_consumed != null
+      ? Number(other.subscription_consumed)
+      : Math.max(0, subscriptionPre + subscriptionDelta);
   const hasTopupAuditDetails =
     isAdminUser &&
     isTopup &&
     Boolean(
       adminInfo?.payment_method ||
+        adminInfo?.callback_payment_method ||
+        adminInfo?.caller_ip ||
         adminInfo?.server_ip ||
-        adminInfo?.node_name,
+        adminInfo?.node_name ||
+        adminInfo?.version,
     );
+  const topupAuditMissing = isAdminUser && isTopup && !adminInfo;
+  const hasOperator =
+    (adminInfo?.admin_username !== undefined &&
+      adminInfo?.admin_username !== null &&
+      adminInfo?.admin_username !== '') ||
+    (adminInfo?.admin_id !== undefined &&
+      adminInfo?.admin_id !== null &&
+      adminInfo?.admin_id !== '');
+  const operatorText = adminInfo?.admin_username
+    ? `${adminInfo.admin_username}${adminInfo.admin_id ? ` (ID: ${adminInfo.admin_id})` : ''}`
+    : `ID: ${adminInfo?.admin_id ?? ''}`;
+  // 本站：流状态异常、IP 只给管理员看
   const showStreamError =
-    other?.stream_status && other.stream_status.status !== 'ok';
+    isAdminUser &&
+    other?.stream_status &&
+    other.stream_status.status !== 'ok';
   const showIp =
+    isAdminUser &&
     Boolean(log.ip) &&
-    (log.type === 2 || log.type === 5 || (isAdminUser && log.type === 1));
+    (log.type === 2 || log.type === 5 || log.type === 1);
 
   return (
     <Modal
@@ -308,7 +338,10 @@ const LogDetailsModal = ({
                 <span>
                   #{log.channel}
                   {log.channel_name ? (
-                    <span className='ul-dm-muted'> ({log.channel_name})</span>
+                    <span className='ul-dm-muted'>
+                      {' '}
+                      ({mask(log.channel_name)})
+                    </span>
                   ) : null}
                 </span>
               }
@@ -318,12 +351,18 @@ const LogDetailsModal = ({
             <DetailRow label={t('重试渠道链')} mono value={channelChain} />
           ) : null}
           {isAdminUser && log.username ? (
-            <DetailRow label={t('用户')} value={log.username} />
+            <DetailRow label={t('用户')} value={mask(log.username)} />
           ) : null}
           {log.token_name ? (
-            <DetailRow label={t('令牌')} mono value={t(log.token_name)} />
+            <DetailRow
+              label={t('令牌')}
+              mono
+              value={mask(t(log.token_name))}
+            />
           ) : null}
-          {group ? <DetailRow label={t('分组')} mono value={group} /> : null}
+          {group ? (
+            <DetailRow label={t('分组')} mono value={mask(group)} />
+          ) : null}
           {log.model_name ? (
             <DetailRow label={t('模型')} mono value={log.model_name} />
           ) : null}
@@ -334,8 +373,8 @@ const LogDetailsModal = ({
               value={
                 <span className='ul-dm-inline'>
                   <Globe size={12} color='#f59e0b' />
-                  <span>{log.ip}</span>
-                  {renderCopyBtn('ip', log.ip)}
+                  <span>{mask(log.ip)}</span>
+                  {sensitiveVisible ? renderCopyBtn('ip', log.ip) : null}
                 </span>
               }
             />
@@ -364,6 +403,9 @@ const LogDetailsModal = ({
               mono
               value={`${tps.toFixed(1)} tokens/s (${completionTokens.toLocaleString()} / ${formatUseTime(log.use_time)})`}
             />
+          ) : null}
+          {other?.request_path && !showConversion ? (
+            <DetailRow label={t('请求路径')} mono value={other.request_path} />
           ) : null}
           {other?.reasoning_effort ? (
             <DetailRow
@@ -479,6 +521,20 @@ const LogDetailsModal = ({
                     value={other.audio_output}
                   />
                 ) : null}
+                {other.text_input > 0 ? (
+                  <DetailRow
+                    label={t('文字输入')}
+                    mono
+                    value={other.text_input}
+                  />
+                ) : null}
+                {other.text_output > 0 ? (
+                  <DetailRow
+                    label={t('文字输出')}
+                    mono
+                    value={other.text_output}
+                  />
+                ) : null}
               </>
             ) : null}
           </DetailSection>
@@ -541,12 +597,25 @@ const LogDetailsModal = ({
               />
             ) : null}
             {other.subscription_pre_consumed != null ||
+            other.subscription_post_delta != null ||
             other.subscription_consumed != null ? (
-              <DetailRow
-                label={t('预扣 / 终结')}
-                mono
-                value={`${other.subscription_pre_consumed ?? '-'} / ${other.subscription_consumed ?? other.subscription_pre_consumed ?? '-'}`}
-              />
+              <>
+                <DetailRow
+                  label={t('预扣')}
+                  mono
+                  value={`${subscriptionPre} ${t('额度')}`}
+                />
+                <DetailRow
+                  label={t('结算差额')}
+                  mono
+                  value={`${subscriptionDelta > 0 ? '+' : ''}${subscriptionDelta} ${t('额度')}`}
+                />
+                <DetailRow
+                  label={t('最终抵扣')}
+                  mono
+                  value={`${subscriptionFinal} ${t('额度')}`}
+                />
+              </>
             ) : null}
             {other.subscription_remain != null ? (
               <DetailRow
@@ -626,9 +695,23 @@ const LogDetailsModal = ({
           <DetailSection icon={<ShieldCheck size={13} />} label={t('充值审计')}>
             {adminInfo.payment_method ? (
               <DetailRow
-                label={t('支付方式')}
+                label={t('订单支付方式')}
                 mono
                 value={adminInfo.payment_method}
+              />
+            ) : null}
+            {adminInfo.callback_payment_method ? (
+              <DetailRow
+                label={t('回调支付方式')}
+                mono
+                value={adminInfo.callback_payment_method}
+              />
+            ) : null}
+            {adminInfo.caller_ip ? (
+              <DetailRow
+                label={t('回调调用者IP')}
+                mono
+                value={mask(adminInfo.caller_ip)}
               />
             ) : null}
             {adminInfo.server_ip ? (
@@ -641,15 +724,30 @@ const LogDetailsModal = ({
             {adminInfo.node_name ? (
               <DetailRow label={t('节点名称')} value={adminInfo.node_name} />
             ) : null}
+            {adminInfo.version ? (
+              <DetailRow label={t('系统版本')} mono value={adminInfo.version} />
+            ) : null}
+          </DetailSection>
+        ) : null}
+        {topupAuditMissing ? (
+          <DetailSection icon={<ShieldCheck size={13} />} label={t('充值审计')}>
+            <div
+              className='ul-dm-pre'
+              style={{ color: 'var(--semi-color-warning)' }}
+            >
+              {t(
+                '该条历史记录缺少审计字段。当前版本已支持记录服务器 IP、回调 IP、支付方式与系统版本等审计信息；这些字段仅会写入后续新产生的记录，历史记录无法自动补齐。',
+              )}
+            </div>
           </DetailSection>
         ) : null}
 
-        {isAdminUser && isManage && adminInfo?.admin_username ? (
+        {isAdminUser && isManage && hasOperator ? (
           <DetailSection icon={<ShieldCheck size={13} />} label={t('操作审计')}>
             <DetailRow
               label={t('操作管理员')}
               mono
-              value={`${adminInfo.admin_username}${adminInfo.admin_id ? ` (ID: ${adminInfo.admin_id})` : ''}`}
+              value={operatorText}
             />
           </DetailSection>
         ) : null}

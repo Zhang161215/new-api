@@ -49,7 +49,7 @@ export default function SettingsLog(props) {
   const [statusState, statusDispatch] = useContext(StatusContext);
   const [inputs, setInputs] = useState({
     LogConsumeEnabled: false,
-    'log_setting.show_cache_hit_rate': true,
+    'log_setting.show_cache_hit_rate': false,
     historyTimestamp: dayjs().subtract(1, 'month').toDate(),
   });
   const refForm = useRef();
@@ -84,7 +84,7 @@ export default function SettingsLog(props) {
             return showError(t('部分保存失败，请重试'));
         }
         showSuccess(t('保存成功'));
-        // 本站：让当前管理员的使用日志立即按新开关显示，不用等刷新页面
+        // 本站：同步到本地站点状态，其他依赖 /api/status 的地方不用等刷新
         if (statusState?.status) {
           const nextStatus = {
             ...statusState.status,
@@ -235,8 +235,10 @@ export default function SettingsLog(props) {
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.Switch
                   field={'log_setting.show_cache_hit_rate'}
-                  label={t('使用日志显示缓存命中率')}
-                  extraText={t('关闭后，所有人的使用日志都不再显示缓存命中率')}
+                  label={t('普通用户显示缓存命中率')}
+                  extraText={t(
+                    '管理员始终可见；关闭时普通用户的使用日志和数据看板不显示缓存命中率',
+                  )}
                   size='default'
                   checkedText='｜'
                   uncheckedText='〇'

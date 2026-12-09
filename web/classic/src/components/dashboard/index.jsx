@@ -193,7 +193,11 @@ const Dashboard = () => {
     </div>
   ) : null;
 
+  // 本站：缓存命中率管理员始终可见，普通用户看后台「日志设置」开关（默认不显示）
+  const showCacheHitRate =
+    isAdminUser || statusState?.status?.log_show_cache_hit_rate === true;
   const viewProps = {
+    showCacheHitRate,
     data: dash.quotaData,
     buckets: dash.buckets,
     granularity: dash.query.granularity,

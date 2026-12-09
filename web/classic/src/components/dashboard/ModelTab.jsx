@@ -55,6 +55,7 @@ const METRICS = {
 };
 
 export default function ModelTab({
+  showCacheHitRate = true,
   data,
   buckets,
   granularity,
@@ -261,12 +262,16 @@ export default function ModelTab({
       dataIndex: 'cacheWrite',
       format: tokenFmt,
     }),
-    numberColumn({
-      title: t('命中率'),
-      dataIndex: 'hitRate',
-      format: rateFmt,
-      width: 110,
-    }),
+    ...(showCacheHitRate
+      ? [
+          numberColumn({
+            title: t('命中率'),
+            dataIndex: 'hitRate',
+            format: rateFmt,
+            width: 110,
+          }),
+        ]
+      : []),
     numberColumn({
       title: t('平均每次 Token'),
       dataIndex: 'avgTokens',

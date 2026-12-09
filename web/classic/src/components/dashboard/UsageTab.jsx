@@ -102,6 +102,7 @@ function singleLineSpec({ rows, field, color, format }) {
 }
 
 export default function UsageTab({
+  showCacheHitRate = true,
   data,
   buckets,
   granularity,
@@ -187,14 +188,22 @@ export default function UsageTab({
       accent: colors[6],
       sparkColor: colors[6],
     },
-    {
-      key: 'cacheRead',
-      title: t('缓存命中率'),
-      value: hit === null ? '-' : `${(hit * 100).toFixed(1)}%`,
-      sub: `${t('缓存读取')} ${formatTokens(totals.cacheRead)}`,
-      help: t('命中率 = 缓存读取 / 输入'),
-      accent: parts.readIn,
-    },
+    showCacheHitRate
+      ? {
+          key: 'cacheRead',
+          title: t('缓存命中率'),
+          value: hit === null ? '-' : `${(hit * 100).toFixed(1)}%`,
+          sub: `${t('缓存读取')} ${formatTokens(totals.cacheRead)}`,
+          help: t('命中率 = 缓存读取 / 输入'),
+          accent: parts.readIn,
+        }
+      : {
+          key: 'cacheRead',
+          title: t('缓存读取'),
+          value: formatTokens(totals.cacheRead),
+          sub: `${t('非缓存输入')} ${formatTokens(totals.uncached)}`,
+          accent: parts.readIn,
+        },
   ];
   const secondaryTiles = [
     {
@@ -220,7 +229,9 @@ export default function UsageTab({
       key: 'cacheWrite',
       title: t('缓存创建'),
       value: formatTokens(totals.cacheWrite),
-      sub: `${t('占输入')} ${formatPercent(totals.writeIn, totals.input)}`,
+      sub: showCacheHitRate
+        ? `${t('占输入')} ${formatPercent(totals.writeIn, totals.input)}`
+        : undefined,
     },
   ];
 

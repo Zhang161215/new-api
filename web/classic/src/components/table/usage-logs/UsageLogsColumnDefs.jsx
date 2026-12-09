@@ -327,6 +327,25 @@ function buildSingleLineDetail(record, text, billingDisplayMode, t) {
     return text ? { primary: text, extraCount: 0 } : null;
   }
 
+  // 本站：按次计费（model_price 不是 -1）时日志里的 model_ratio 是 0，按 token 单价会显示成 $0 / $0/M
+  const fixedPrice = Number(other?.model_price);
+  if (
+    other?.billing_mode !== 'tiered_expr' &&
+    billingDisplayMode === 'price' &&
+    other?.model_price !== undefined &&
+    other?.model_price !== null &&
+    Number.isFinite(fixedPrice) &&
+    fixedPrice >= 0
+  ) {
+    const priceText = Number(fixedPrice.toFixed(6)).toString();
+    let extra = 0;
+    if (getEffectiveGroupRatio(other) !== null) extra += 1;
+    return {
+      primary: `${t('按次')} · $${priceText} / ${t('次')}`,
+      extraCount: extra,
+    };
+  }
+
   // 优先拼出新版风格主行：例如「标准 · $3 / $15/M」或「272k_plus · $4 / $15/M」
   if (
     other?.model_ratio !== undefined &&
@@ -915,6 +934,7 @@ export const getLogsColumns = ({
             useTimeSec={record.use_time}
             completionTokens={record.completion_tokens}
             streamStatus={other?.stream_status}
+            showStreamStatus={isAdminUser}
             t={t}
           />
         );
@@ -1107,11 +1127,18 @@ export const getLogsColumns = ({
       ),
       dataIndex: 'ip',
       render: (text, record) => {
+        // 本站：用户侧不显示 IP
         const showIp =
-          (record.type === 2 ||
-            record.type === 5 ||
-            (isAdminUser && record.type === 1)) &&
+          isAdminUser &&
+          (record.type === 2 || record.type === 5 || record.type === 1) &&
           text;
+        if (showIp && !sensitiveVisible) {
+          return (
+            <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
+              ••••
+            </span>
+          );
+        }
         return showIp ? (
           <Tooltip content={text}>
             <span
