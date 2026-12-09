@@ -32,15 +32,19 @@
 
 /* ================= 顶部单行筛选栏 + 展开面板 ================= */
 .ul-filters-wrap {
-  padding: 14px 18px 10px;
+  padding: 14px 16px 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* 按筛选区自己的宽度排版（侧边栏展开/收起时视口宽度不变，但可用宽度会变） */
+  container-type: inline-size;
+  container-name: ul-filters;
 }
 
+/* 时间框至少 400px，「2026-12-09 00:00:00 ~ 2026-12-09 12:00:00」才能完整显示 */
 .ul-filter-row {
   display: grid;
-  grid-template-columns: minmax(290px, 1.9fr) minmax(140px, 1fr) minmax(130px, 0.9fr) 130px auto;
+  grid-template-columns: minmax(400px, 2fr) minmax(140px, 1fr) minmax(130px, 1fr) 140px auto;
   gap: 8px;
   align-items: center;
 }
@@ -65,6 +69,11 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.ul-filters-wrap .semi-datepicker-range-input {
+  display: flex;
+  align-items: center;
+}
+
 .ul-filters-wrap .semi-datepicker-range-input .semi-input-wrapper {
   border: 0 !important;
   background: transparent !important;
@@ -72,6 +81,8 @@
   min-height: 30px;
   padding-left: 4px;
   padding-right: 4px;
+  display: flex;
+  align-items: center;
 }
 
 .ul-filters-wrap .semi-input-wrapper:hover,
@@ -117,8 +128,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 6px 18px 12px;
-  border-bottom: 1px solid var(--ul-border);
+  padding: 4px 16px 12px;
 }
 
 .ul-metrics {
@@ -236,17 +246,71 @@
 }
 
 /* ================= 极简自适应表格 ================= */
+/*
+ * 本站 12-09：表格放进独立的圆角卡片，由卡片自己滚动。
+ * - 原来表头写了 sticky，但 Semi 在中间套了一层 .semi-table-body（overflow: auto，自身不滚动），
+ *   sticky 只认最近的滚动容器，结果表头跟着内容一起滚走；底色还是半透明的，固定住也会透出行内容。
+ * - 圆角交给卡片裁切；滚动条改细，并从表头下面开始，不再压住表头右上角。
+ * - 卡片顶部画一条和表头同色的底，滚动条那一栏也是表头色，表头看起来是完整的一条。
+ */
 .ul-table-wrap {
+  --ul-head-h: 40px;
+  --ul-head-bg: linear-gradient(var(--ul-soft), var(--ul-soft)), var(--ul-surface);
   flex: 1 1 auto;
   min-height: 0;
-  width: 100%;
+  width: auto;
+  margin: 0 16px;
+  border: 1px solid var(--ul-border);
+  border-radius: 12px;
   overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--ul-border), var(--ul-border)) 0 calc(var(--ul-head-h) - 1px) / 100% 1px no-repeat,
+    linear-gradient(var(--ul-soft), var(--ul-soft)) 0 0 / 100% var(--ul-head-h) no-repeat,
+    var(--ul-surface);
 }
 
-.ul-table .semi-table-thead > .semi-table-row > .semi-table-row-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+.ul-table-wrap::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.ul-table-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ul-table-wrap::-webkit-scrollbar-track:vertical {
+  margin-top: var(--ul-head-h);
+}
+
+.ul-table-wrap::-webkit-scrollbar-thumb {
+  background: rgba(120, 130, 145, 0.35);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.ul-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 130, 145, 0.55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.ul-table-wrap::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox 没有 ::-webkit-scrollbar；Chrome 设了 scrollbar-width 会忽略上面的样式，所以只给 Firefox */
+@supports not selector(::-webkit-scrollbar) {
+  .ul-table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 130, 145, 0.45) transparent;
+  }
+}
+
+/* 让 sticky 认外层卡片做滚动容器 */
+.ul-table .semi-table-body {
+  overflow: visible !important;
 }
 
 .ul-table .semi-table {
@@ -255,23 +319,31 @@
 }
 
 .ul-table .semi-table-thead > .semi-table-row > .semi-table-row-head {
-  background: var(--ul-soft);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--ul-head-h);
+  box-sizing: border-box;
+  background: var(--ul-head-bg);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--ul-muted);
-  padding: 10px 6px;
-  border-bottom: 1px solid var(--ul-border);
+  padding: 0 6px;
+  border-bottom: 0;
+  /* border-collapse 下吸顶单元格的边框不跟着走，用阴影画分隔线 */
+  box-shadow: inset 0 -1px 0 var(--ul-border);
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .ul-table .semi-table-thead > .semi-table-row > .semi-table-row-head:first-child,
 .ul-table .semi-table-tbody > .semi-table-row > .semi-table-row-cell:first-child {
-  padding-left: 10px;
+  padding-left: 14px;
 }
 
 .ul-table .semi-table-thead > .semi-table-row > .semi-table-row-head:last-child,
 .ul-table .semi-table-tbody > .semi-table-row > .semi-table-row-cell:last-child {
-  padding-right: 10px;
+  padding-right: 14px;
 }
 
 .ul-table .semi-table-tbody > .semi-table-row > .semi-table-row-cell {
@@ -294,6 +366,10 @@
   min-width: 24px !important;
   padding-left: 8px !important;
   padding-right: 0 !important;
+}
+
+.ul-table .semi-table-tbody > .semi-table-row:last-child > .semi-table-row-cell {
+  border-bottom: 0;
 }
 
 .ul-table .semi-table-tbody > .semi-table-row:hover > .semi-table-row-cell {
@@ -701,8 +777,7 @@ body[theme-mode='dark'] .ul-cache-hit-badge {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 18px;
-  border-top: 1px solid var(--ul-border);
+  padding: 10px 16px 12px;
   background: var(--ul-surface);
 }
 
@@ -716,9 +791,29 @@ body[theme-mode='dark'] .ul-cache-hit-badge {
   background: var(--ul-surface) !important;
 }
 
-@media (max-width: 1080px) {
+/* 放不下一行时：时间框单独占第一行（右侧是展开按钮），其余三个筛选排第二行 */
+@container ul-filters (max-width: 940px) {
   .ul-filter-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-areas:
+      'date date date more'
+      'model group type type';
+  }
+
+  .ul-filter-row > :nth-child(1) {
+    grid-area: date;
+  }
+  .ul-filter-row > :nth-child(2) {
+    grid-area: model;
+  }
+  .ul-filter-row > :nth-child(3) {
+    grid-area: group;
+  }
+  .ul-filter-row > :nth-child(4) {
+    grid-area: type;
+  }
+  .ul-filter-row > :nth-child(5) {
+    grid-area: more;
   }
 
   .ul-filter-extra {
@@ -726,16 +821,38 @@ body[theme-mode='dark'] .ul-cache-hit-badge {
   }
 }
 
+@container ul-filters (max-width: 560px) {
+  .ul-filter-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date date'
+      'model model'
+      'group group'
+      'type more';
+  }
+
+  .ul-filter-extra {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 767px) {
+  .ul-table-wrap {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
   .ul-shell {
     height: calc(100vh - 77px);
     max-height: calc(100vh - 77px);
   }
 }
 
-@media (max-width: 640px) {
-  .ul-filter-row,
-  .ul-filter-extra {
-    grid-template-columns: minmax(0, 1fr);
-  }
+
+body[theme-mode='dark'] .ul-table-wrap::-webkit-scrollbar-thumb {
+  background: rgba(200, 205, 215, 0.25);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
