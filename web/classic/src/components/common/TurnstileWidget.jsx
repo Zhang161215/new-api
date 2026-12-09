@@ -8,6 +8,9 @@
 - 12-06：Cloudflare 加载失败、一直转圈（15 秒没结果）或连续报错 2 次时，自动切到本站的备用算力验证
   （浏览器后台算 1~3 秒，用户不用操作，后端见 middleware/pow-captcha.go）。token 以 pow1. 开头，
   外层照常放进 turnstile 参数提交，7 处调用都不用改。本页切过一次之后，之后再挂载直接走备用验证。
+- 12-09：Cloudflare 脚本加载成功、但验证框（iframe）一直空白时，用户什么也看不到，等不到 15 秒就关掉重开，
+  每次重开又从头空等（工单 TK-20261209-0001，签到一直签不上）。改为：3 秒还没通过就在下面给「改用本站验证」按钮，
+  自动切换缩短到 8 秒。
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -24,7 +27,8 @@ const SCRIPT_BASE =
 const SCRIPT_ATTR = 'data-synai-turnstile';
 const LOAD_TIMEOUT_MS = 10000;
 const AUTO_RETRIES = 1;
-const STALL_HINT_MS = 15000;
+const STALL_HINT_MS = 8000;
+const MANUAL_SWITCH_MS = 3000;
 const POW_SWITCH_AFTER_ERRORS = 2;
 const POW_API =
   (import.meta.env.VITE_REACT_APP_SERVER_URL || '') + '/api/captcha/pow';
@@ -145,6 +149,7 @@ const TurnstileWidget = ({ sitekey, onVerify, onExpire, className = '' }) => {
   const [verified, setVerified] = useState(false);
   const [interactive, setInteractive] = useState(false);
   const [stalled, setStalled] = useState(false);
+  const [showManualSwitch, setShowManualSwitch] = useState(false);
   const [renderSeq, setRenderSeq] = useState(0);
 
   const load = useCallback(async (retriesLeft) => {
@@ -191,6 +196,7 @@ const TurnstileWidget = ({ sitekey, onVerify, onExpire, className = '' }) => {
     setVerified(false);
     setInteractive(false);
     setStalled(false);
+    setShowManualSwitch(false);
     let id = null;
     try {
       id = ts.render(containerRef.current, {
@@ -231,8 +237,13 @@ const TurnstileWidget = ({ sitekey, onVerify, onExpire, className = '' }) => {
       setErrorCode('render');
     }
     const stallTimer = setTimeout(() => setStalled(true), STALL_HINT_MS);
+    const manualTimer = setTimeout(
+      () => setShowManualSwitch(true),
+      MANUAL_SWITCH_MS,
+    );
     return () => {
       clearTimeout(stallTimer);
+      clearTimeout(manualTimer);
       if (id != null) {
         try {
           ts.remove(id);
@@ -302,7 +313,7 @@ const TurnstileWidget = ({ sitekey, onVerify, onExpire, className = '' }) => {
   const showStallHint =
     phase === 'ready' && stalled && !verified && !interactive && !errorCode;
 
-  // 验证框渲染了但 15 秒没出结果（多半是 Cloudflare 的验证页加载不出来）：改走备用验证
+  // 验证框渲染了但 8 秒没出结果（多半是 Cloudflare 的验证页加载不出来）：改走备用验证
   useEffect(() => {
     if (showStallHint) switchToPow();
   }, [showStallHint, switchToPow]);
@@ -417,16 +428,22 @@ const TurnstileWidget = ({ sitekey, onVerify, onExpire, className = '' }) => {
         </div>
       )}
 
-      {phase === 'ready' && (errorCode || showStallHint) && (
+      {/* 3 秒还没通过（验证框空白、一直转圈、出错或勾选框过不去）：给用户一个手动切换的出口 */}
+      {phase === 'ready' && !verified && (errorCode || showManualSwitch) && (
         <div className='synai-ts-stall-bar'>
           <Text type={errorCode ? 'warning' : 'tertiary'} size='small'>
             {errorCode
               ? t('人机验证出错（错误码 {{code}}）', { code: errorCode })
-              : t('验证框没有出现或一直在转圈？')}
+              : t('验证框没出来或过不去？')}
           </Text>
-          <Button size='small' theme='borderless' onClick={reload}>
-            {t('重新加载')}
+          <Button size='small' theme='borderless' onClick={switchToPow}>
+            {t('改用本站验证')}
           </Button>
+          {errorCode && (
+            <Button size='small' theme='borderless' onClick={reload}>
+              {t('重新加载')}
+            </Button>
+          )}
         </div>
       )}
     </div>

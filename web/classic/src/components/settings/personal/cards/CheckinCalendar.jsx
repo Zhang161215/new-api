@@ -323,7 +323,7 @@ const CheckinCalendar = ({
   return (
     <Shell {...shellProps}>
       <Modal
-        title='Security Check'
+        title={t('安全验证')}
         visible={turnstileModalVisible}
         footer={null}
         centered
