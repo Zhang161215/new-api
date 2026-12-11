@@ -361,11 +361,19 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 	return nil
 }
 
-// topUpQueryWindowSeconds 限制充值记录查询的时间窗口（秒）。
-const topUpQueryWindowSeconds int64 = 30 * 24 * 60 * 60
+// topUpQueryWindowSeconds 限制充值记录查询的时间窗口（秒），0 表示不限制。
+//
+// 本站 12-11：上游 b2e62a44e（04-18）把用户侧充值记录限制在最近 30 天，结果 30 天内没充值的
+// 老用户「充值记录」是空的（用户 spring 反馈没有支付记录；当时有 655 个付过款的用户受影响），
+// 管理员按用户「开具收据」也只能选 30 天内的订单。查询都按 user_id 走索引，单个用户最多几百条，
+// 不需要时间窗口；上游同一提交里的 LIKE 转义和 COUNT 上限这些防刷措施保留。
+const topUpQueryWindowSeconds int64 = 0
 
-// topUpQueryCutoff 返回允许查询的最早 create_time（秒级 Unix 时间戳）。
+// topUpQueryCutoff 返回允许查询的最早 create_time（秒级 Unix 时间戳）；不限制时返回 0。
 func topUpQueryCutoff() int64 {
+	if topUpQueryWindowSeconds <= 0 {
+		return 0
+	}
 	return common.GetTimestamp() - topUpQueryWindowSeconds
 }
 
