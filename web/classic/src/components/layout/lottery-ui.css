@@ -147,6 +147,29 @@
   transform: translateY(-1px);
 }
 
+@media (max-width: 640px) {
+  .lz-hdr-cluster {
+    gap: 4px;
+  }
+
+  .lz-hdr-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .lz-hdr-machine {
+    width: 26px;
+    height: 26px;
+  }
+
+  .lz-hdr-qq {
+    height: 28px;
+    padding: 0 7px 0 6px;
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+
 .lz-grant-root {
   position: fixed;
   inset: 0;

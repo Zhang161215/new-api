@@ -98,7 +98,7 @@ function buildChannelAffinityTooltip(affinity, t) {
   );
 }
 
-function formatRatioCompact(ratio) {
+export function formatRatioCompact(ratio) {
   if (ratio === undefined || ratio === null || !Number.isFinite(Number(ratio))) {
     return '-';
   }
@@ -106,7 +106,7 @@ function formatRatioCompact(ratio) {
   return num % 1 === 0 ? String(num) : num.toFixed(4).replace(/\.?0+$/, '');
 }
 
-function getEffectiveGroupRatio(other) {
+export function getEffectiveGroupRatio(other) {
   const userGroupRatio = other?.user_group_ratio;
   if (
     userGroupRatio !== undefined &&
@@ -128,15 +128,15 @@ function getEffectiveGroupRatio(other) {
   return null;
 }
 
-const LOG_TYPE_META = {
-  1: { label: '充值', text: '#0891b2' },
-  2: { label: '消耗', text: '#10b981' },
-  3: { label: '管理', text: '#d97706' },
-  4: { label: '系统', text: '#7c3aed' },
-  5: { label: '错误', text: '#ef4444' },
-  6: { label: '退款', text: '#0d9488' },
-  7: { label: '邀请返利', text: '#ca8a04' },
-  9: { label: '登录', text: '#2563eb' },
+export const LOG_TYPE_META = {
+  1: { label: '充值', text: '#0891b2', bg: 'rgba(6, 182, 212, 0.12)' },
+  2: { label: '消耗', text: '#059669', bg: 'rgba(16, 185, 129, 0.12)' },
+  3: { label: '管理', text: '#d97706', bg: 'rgba(245, 158, 11, 0.12)' },
+  4: { label: '系统', text: '#7c3aed', bg: 'rgba(139, 92, 246, 0.12)' },
+  5: { label: '错误', text: '#ef4444', bg: 'rgba(239, 68, 68, 0.12)' },
+  6: { label: '退款', text: '#0d9488', bg: 'rgba(20, 184, 166, 0.12)' },
+  7: { label: '邀请返利', text: '#ca8a04', bg: 'rgba(234, 179, 8, 0.12)' },
+  9: { label: '登录', text: '#2563eb', bg: 'rgba(59, 130, 246, 0.12)' },
 };
 
 // 极简纯文字类型标识（对齐新版 new-api 时间列下方样式，去多余圆点与花哨胶囊）
@@ -159,7 +159,7 @@ function renderTypeBadge(type, t) {
   );
 }
 
-function getModelProviderIcon(modelName, t) {
+export function getModelProviderIcon(modelName, t) {
   if (!modelName) return null;
   try {
     const categories = getModelCategories(t);
@@ -193,7 +193,7 @@ const UPSTREAM_TAG_COLORS = [
   'yellow',
 ];
 
-function getUpstreamSemanticColor(str) {
+export function getUpstreamSemanticColor(str) {
   const s = String(str || '').trim();
   if (!s || s === 'auto') return 'grey';
   let sum = 0;
@@ -284,7 +284,7 @@ function renderModelName(record, copyText, t) {
   return modelNode;
 }
 
-function calcCacheHitRate(promptTokens, cacheRead, cacheWrite, isClaude) {
+export function calcCacheHitRate(promptTokens, cacheRead, cacheWrite, isClaude) {
   if (cacheRead <= 0) return null;
   // Anthropic 协定下 prompt_tokens 不含缓存读写；OpenAI 等协议下 prompt_tokens 包含缓存读
   const denominator =
@@ -296,7 +296,7 @@ function calcCacheHitRate(promptTokens, cacheRead, cacheWrite, isClaude) {
   return pct;
 }
 
-function buildSingleLineDetail(record, text, billingDisplayMode, t) {
+export function buildSingleLineDetail(record, text, billingDisplayMode, t) {
   const other = getLogOther(record.other);
   if (record.type === 1 || record.type === 3 || record.type === 7 || record.type === 9) {
     return text ? { primary: text, extraCount: 0 } : null;
@@ -388,11 +388,11 @@ function toTokenNumber(value) {
   return parsed;
 }
 
-function formatTokenCount(value) {
+export function formatTokenCount(value) {
   return toTokenNumber(value).toLocaleString();
 }
 
-function getPromptCacheSummary(other) {
+export function getPromptCacheSummary(other) {
   if (!other || typeof other !== 'object') {
     return null;
   }

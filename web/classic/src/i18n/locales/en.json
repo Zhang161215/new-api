@@ -4280,6 +4280,12 @@
     "官方 QQ 群号": "Official QQ Group",
     "QQ 群号": "QQ Group",
     "暂不加群": "Cancel",
-    "已有充值记录，前往加群": "I Have Topped Up, Join Group"
+    "已有充值记录，前往加群": "I Have Topped Up, Join Group",
+    "筛选": "Filters",
+    "近 24h": "Last 24h",
+    "近 3 天": "Last 3d",
+    "自定义": "Custom",
+    "查看完整详情": "View full details",
+    "共 {{total}} 条 · 第 {{start}}-{{end}} 条": "{{total}} logs · {{start}}-{{end}}"
   }
 }

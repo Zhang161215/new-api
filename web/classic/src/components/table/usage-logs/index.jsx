@@ -46,8 +46,17 @@ const LogsPage = () => {
     t: logsData.t,
   });
 
+  const rangeStart =
+    logsData.logCount > 0
+      ? (logsData.activePage - 1) * logsData.pageSize + 1
+      : 0;
+  const rangeEnd = Math.min(
+    logsData.activePage * logsData.pageSize,
+    logsData.logCount,
+  );
+
   return (
-    <div className='ul-page w-full mt-[60px] px-2'>
+    <div className='ul-page w-full'>
       {/* Modals */}
       <ColumnSelectorModal {...enhancedLogsData} />
       <UserInfoModal {...enhancedLogsData} />
@@ -70,7 +79,22 @@ const LogsPage = () => {
         <LogsFilters {...enhancedLogsData} />
         <LogsTable {...enhancedLogsData} />
         {logsData.logCount > 0 ? (
-          <div className='ul-footer'>{paginationNode}</div>
+          <div className={`ul-footer${isMobile ? ' is-mobile' : ''}`}>
+            {isMobile ? (
+              <>
+                <div className='ul-footer-summary'>
+                  {logsData.t('共 {{total}} 条 · 第 {{start}}-{{end}} 条', {
+                    total: logsData.logCount,
+                    start: rangeStart,
+                    end: rangeEnd,
+                  })}
+                </div>
+                <div className='ul-footer-pager'>{paginationNode}</div>
+              </>
+            ) : (
+              paginationNode
+            )}
+          </div>
         ) : null}
       </div>
     </div>

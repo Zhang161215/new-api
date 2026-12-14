@@ -18,15 +18,18 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useMemo } from 'react';
-import { Empty, Descriptions } from '@douyinfe/semi-ui';
+import { Empty } from '@douyinfe/semi-ui';
 import CardTable from '../../common/ui/CardTable';
 import {
   IllustrationNoResult,
   IllustrationNoResultDark,
 } from '@douyinfe/semi-illustrations';
 import { getLogsColumns } from './UsageLogsColumnDefs';
+import UsageLogsMobileList from './UsageLogsMobileList';
+import { useIsMobile } from '../../../hooks/common/useIsMobile';
 
 const LogsTable = (logsData) => {
+  const isMobile = useIsMobile();
   const {
     logs,
     loading,
@@ -90,6 +93,25 @@ const LogsTable = (logsData) => {
       ? visibleColumnsList.map(({ fixed, ...rest }) => rest)
       : visibleColumnsList;
   }, [compactMode, visibleColumnsList]);
+
+  if (isMobile) {
+    return (
+      <div className='ul-table-wrap is-mobile'>
+        <UsageLogsMobileList
+          logs={logs}
+          loading={loading}
+          isAdminUser={isAdminUser}
+          billingDisplayMode={billingDisplayMode}
+          showCacheHitRate={showCacheHitRate}
+          sensitiveVisible={sensitiveVisible}
+          showUserInfoFunc={showUserInfoFunc}
+          openChannelAffinityUsageCacheModal={openChannelAffinityUsageCacheModal}
+          openLogDetailsModal={openLogDetailsModal}
+          t={t}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className='ul-table-wrap'>

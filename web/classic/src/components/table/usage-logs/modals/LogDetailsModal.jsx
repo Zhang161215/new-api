@@ -285,7 +285,7 @@ const LogDetailsModal = ({
       visible={visible}
       onCancel={onClose}
       footer={null}
-      width={560}
+      width='min(560px, calc(100vw - 24px))'
       centered
       className='ul-detail-modal'
       title={
@@ -410,7 +410,12 @@ const LogDetailsModal = ({
           {other?.reasoning_effort ? (
             <DetailRow
               label={t('推理级别')}
-              value={renderReasoningEffortTag(other) || other.reasoning_effort}
+              value={
+                <span className='ul-dm-inline'>
+                  {renderReasoningEffortTag(other)}
+                  <span className='ul-dm-muted'>{other.reasoning_effort}</span>
+                </span>
+              }
             />
           ) : null}
         </div>

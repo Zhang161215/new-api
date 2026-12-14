@@ -24,11 +24,17 @@ import SkeletonWrapper from '../components/SkeletonWrapper';
 const Navigation = ({
   mainNavLinks,
   isMobile,
+  isConsoleRoute = false,
   isLoading,
   userState,
   pricingRequireAuth,
   healthRequireAuth,
 }) => {
+  const visibleNavLinks =
+    isMobile && isConsoleRoute
+      ? mainNavLinks.filter((link) => link.itemKey === 'home')
+      : mainNavLinks;
+
   const renderNavLinks = () => {
     const baseClasses =
       'flex-shrink-0 flex items-center gap-1 font-semibold rounded-md transition-all duration-200 ease-in-out';
@@ -37,7 +43,7 @@ const Navigation = ({
 
     const commonLinkClasses = `${baseClasses} ${spacingClasses} ${hoverClasses}`;
 
-    return mainNavLinks.map((link) => {
+    return visibleNavLinks.map((link) => {
       const linkContent = <span>{link.text}</span>;
 
       if (link.isExternal) {
@@ -74,7 +80,7 @@ const Navigation = ({
   };
 
   return (
-    <nav className='flex flex-1 items-center gap-1 lg:gap-2 mx-2 md:mx-4 overflow-x-auto whitespace-nowrap scrollbar-hide'>
+    <nav className='flex flex-1 min-w-0 items-center gap-1 lg:gap-2 mx-1 md:mx-4 overflow-x-auto whitespace-nowrap scrollbar-hide'>
       <SkeletonWrapper
         loading={isLoading}
         type='navigation'

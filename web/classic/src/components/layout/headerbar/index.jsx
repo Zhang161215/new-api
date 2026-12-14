@@ -103,6 +103,7 @@ const HeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
           <Navigation
             mainNavLinks={mainNavLinks}
             isMobile={isMobile}
+            isConsoleRoute={isConsoleRoute}
             isLoading={isLoading}
             userState={userState}
             pricingRequireAuth={pricingRequireAuth}
