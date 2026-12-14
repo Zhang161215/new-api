@@ -346,7 +346,7 @@ const NoticeModal = ({
           <ArrowUpRight size={14} />
         </button>
         <div className='sx-support-line'>
-          <span>须有充值记录才可进群；需测试额度请直接加群主 QQ：</span>
+          <span>须有充值记录且备注账号进群；需测试额度请直接加群主 QQ：</span>
           <button
             type='button'
             className={`sx-support-copy${copiedKey === 'adminqq' ? ' is-copied' : ''}`}

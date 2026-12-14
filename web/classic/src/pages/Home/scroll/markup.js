@@ -33,6 +33,7 @@ export const SCROLL_HOME_MARKUP = `
 
         <nav class="nav-links" aria-label="主页导航">
           <a href="/pricing" data-nav="/pricing">模型广场</a>
+          <a href="/health" data-nav="/health">渠道监测</a>
           <a id="sx-nav-docs" href="https://doc.synai996.space/" target="_blank" rel="noopener noreferrer">接入文档 ↗</a>
         </nav>
 
@@ -500,6 +501,7 @@ export const SCROLL_HOME_MARKUP = `
           <div class="footer-links">
             <a href="/console" data-nav="/console">控制台</a>
             <a href="/pricing" data-nav="/pricing">模型广场</a>
+            <a href="/health" data-nav="/health">渠道监测</a>
             <a href="/lottery/wheel.html">幸运大转盘</a>
             <a id="sx-footer-docs" href="https://doc.synai996.space/" target="_blank" rel="noopener noreferrer">接入文档 ↗</a>
           </div>

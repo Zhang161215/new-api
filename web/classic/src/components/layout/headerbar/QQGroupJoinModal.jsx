@@ -1,8 +1,17 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, ArrowUpRight, Check, Copy, UserCheck, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Tag,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { showSuccess } from '../../../helpers';
+import { UserContext } from '../../../context/User';
 import {
   QQ_GROUP_CODE,
   QQ_GROUP_JOIN_URL,
@@ -18,6 +27,8 @@ const QQGroupJoinModal = ({
   ownerQQ = QQ_OWNER_ACCOUNT,
 }) => {
   const { t } = useTranslation();
+  const [userState] = useContext(UserContext);
+  const currentUsername = userState?.user?.username || '';
   const [copiedKey, setCopiedKey] = useState('');
 
   const handleCopy = (key, value, label) => {
@@ -34,7 +45,7 @@ const QQGroupJoinModal = ({
       visible={visible}
       onCancel={onClose}
       footer={null}
-      width={440}
+      width={460}
       centered
       className='qq-join-modal'
       title={
@@ -59,6 +70,10 @@ const QQGroupJoinModal = ({
                 {t('，无充值记录的加群申请将无法通过审核。')}
               </li>
               <li>
+                <strong>{t('申请加群时请务必备注本站账号')}</strong>
+                {t('（用户名或邮箱），以便管理员核对充值记录快速通过。')}
+              </li>
+              <li>
                 {t('如果需要测试额度，')}
                 <strong>{t('请直接添加群主账号联系领取')}</strong>
                 {t('，无需先申请加群。')}
@@ -68,6 +83,38 @@ const QQGroupJoinModal = ({
         </div>
 
         <div className='qq-join-info-box'>
+          {currentUsername && (
+            <div className='qq-join-info-row'>
+              <span className='qq-join-info-label'>
+                <Tag size={14} />
+                <span>{t('加群备注（当前账号）')}</span>
+              </span>
+              <div className='qq-join-info-right'>
+                <code className='qq-join-code'>{currentUsername}</code>
+                <button
+                  type='button'
+                  className={`qq-join-copy${copiedKey === 'account' ? ' is-copied' : ''}`}
+                  onClick={() =>
+                    handleCopy(
+                      'account',
+                      currentUsername,
+                      `${t('账号备注')} ${currentUsername}`,
+                    )
+                  }
+                >
+                  {copiedKey === 'account' ? (
+                    <Check size={12} />
+                  ) : (
+                    <Copy size={12} />
+                  )}
+                  <span>
+                    {copiedKey === 'account' ? t('已复制') : t('复制备注')}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className='qq-join-info-row'>
             <span className='qq-join-info-label'>
               <UserCheck size={14} />
