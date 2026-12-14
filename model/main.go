@@ -383,6 +383,7 @@ func migrateDB() error {
 		&OpsUsageDaily{},
 		&OpsUsageDay{},
 		&PerfMetric{},
+		&GroupHealthProbe{},
 		&SystemInstance{},
 		&SystemTask{},
 		&SystemTaskLock{},

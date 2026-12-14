@@ -32,7 +32,86 @@ func setupGroupHealthTestDB(t *testing.T) {
 	sqlDB, err := model.DB.DB()
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
-	require.NoError(t, model.DB.AutoMigrate(&model.PerfMetric{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.PerfMetric{}, &model.GroupHealthProbe{}))
+}
+
+func TestGroupHealthActiveProbeAndModelOverride(t *testing.T) {
+	setupGroupHealthTestDB(t)
+
+	now := time.Now()
+	curHour := now.Unix() - now.Unix()%3600
+
+	// Historical perf_metrics for "default": broken snapshot model failed 9/9, real model succeeded 2/2.
+	require.NoError(t, model.UpsertPerfMetric(&model.PerfMetric{
+		ModelName:      "deepseek-v4.1-flash-1017",
+		Group:          "default",
+		BucketTs:       curHour - 3600,
+		RequestCount:   9,
+		SuccessCount:   0,
+		TotalLatencyMs: 60000,
+	}))
+	require.NoError(t, model.UpsertPerfMetric(&model.PerfMetric{
+		ModelName:      "deepseek-v4.1-flash",
+		Group:          "default",
+		BucketTs:       curHour - 3600,
+		RequestCount:   2,
+		SuccessCount:   2,
+		TotalLatencyMs: 8000,
+		TtftSumMs:      2000,
+		TtftCount:      2,
+		PromptTokens:   20000,
+		CacheTokens:    12000,
+	}))
+
+	// Active probes: current hour probed "default" (deepseek-v4.1-flash) & idle "Grok" (no user traffic at all).
+	require.NoError(t, model.UpsertGroupHealthProbe(&model.GroupHealthProbe{
+		Group:          "default",
+		BucketTs:       curHour,
+		ProbeModel:     "deepseek-v4.1-flash",
+		ProbeCount:     1,
+		SuccessCount:   1,
+		TotalLatencyMs: 2400,
+		TtftSumMs:      900,
+		TtftCount:      1,
+		LastProbeAt:    now.Unix() - 30,
+		LastSuccess:    true,
+	}))
+	require.NoError(t, model.UpsertGroupHealthProbe(&model.GroupHealthProbe{
+		Group:          "Grok",
+		BucketTs:       curHour,
+		ProbeModel:     "grok-4.5",
+		ProbeCount:     1,
+		SuccessCount:   1,
+		TotalLatencyMs: 4200,
+		TtftSumMs:      1500,
+		TtftCount:      1,
+		LastProbeAt:    now.Unix() - 20,
+		LastSuccess:    true,
+	}))
+
+	res, err := getGroupHealthMetricsAt(now, GroupHealthRangeHour, []string{"default", "Grok"}, map[string]string{
+		"default": "deepseek-v4.1-flash",
+	})
+	require.NoError(t, err)
+
+	ds := res["default"]
+	assert.True(t, ds.HasData)
+	assert.True(t, ds.HasProbe)
+	assert.Equal(t, "healthy", ds.Status)
+	assert.Equal(t, 100.0, ds.SuccessRate) // Broken deepseek-v4.1-flash-1017 excluded!
+	require.NotNil(t, ds.CacheHitRate)
+	assert.InDelta(t, 60.0, *ds.CacheHitRate, 0.05) // Preserved from real traffic, undiluted by probe!
+	assert.True(t, ds.Buckets[23].IsProbe)
+	assert.Equal(t, "healthy", ds.Buckets[23].Status)
+
+	grok := res["Grok"]
+	assert.True(t, grok.HasData)
+	assert.True(t, grok.HasProbe)
+	assert.Equal(t, "healthy", grok.Status)
+	assert.Equal(t, 100.0, grok.SuccessRate)
+	assert.Equal(t, 1.5, grok.AvgTtft)
+	assert.Nil(t, grok.CacheHitRate) // No real user traffic -> nil instead of fake 0%
+	assert.True(t, grok.Buckets[23].IsProbe)
 }
 
 func TestGroupHealthRangesAndCacheHitRate(t *testing.T) {
@@ -122,7 +201,7 @@ func TestGroupHealthRangesAndCacheHitRate(t *testing.T) {
 	groups := []string{"claude-vip", "gpt-bad", "empty-group"}
 
 	// 1. Hour range (24 buckets)
-	hourRes, err := getGroupHealthMetricsAt(now, GroupHealthRangeHour, groups)
+	hourRes, err := getGroupHealthMetricsAt(now, GroupHealthRangeHour, groups, nil)
 	require.NoError(t, err)
 
 	claude := hourRes["claude-vip"]
@@ -155,14 +234,14 @@ func TestGroupHealthRangesAndCacheHitRate(t *testing.T) {
 	assert.NotContains(t, string(rawJSON), "prompt_tokens")
 
 	// 2. Day range (30 buckets)
-	dayRes, err := getGroupHealthMetricsAt(now, GroupHealthRangeDay, []string{"claude-vip"})
+	dayRes, err := getGroupHealthMetricsAt(now, GroupHealthRangeDay, []string{"claude-vip"}, nil)
 	require.NoError(t, err)
 	assert.Len(t, dayRes["claude-vip"].Buckets, 30)
 	assert.True(t, dayRes["claude-vip"].HasData)
 	require.NotNil(t, dayRes["claude-vip"].CacheHitRate)
 
 	// 3. Week range (12 buckets)
-	weekRes, err := getGroupHealthMetricsAt(now, GroupHealthRangeWeek, []string{"claude-vip"})
+	weekRes, err := getGroupHealthMetricsAt(now, GroupHealthRangeWeek, []string{"claude-vip"}, nil)
 	require.NoError(t, err)
 	assert.Len(t, weekRes["claude-vip"].Buckets, 12)
 	assert.True(t, weekRes["claude-vip"].HasData)

@@ -26,7 +26,9 @@ const HeartbeatBar = ({ buckets = [], rangeKey = 'hour', size = 'card' }) => {
                     <strong>{formatPercent(bucket.success_rate)}</strong>
                   </div>
                   <div>
-                    <span>{t('平均延迟')}：</span>
+                    <span>
+                      {bucket.is_probe ? t('测试延迟') : t('平均延迟')}：
+                    </span>
                     <strong>
                       {lat.text}
                       {lat.isTtft ? ` (${t('首字延迟')})` : ''}

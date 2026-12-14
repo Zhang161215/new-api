@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 )
@@ -155,7 +156,8 @@ func GetGroupHealth(c *gin.Context) {
 		sort.Strings(targetGroups)
 	}
 
-	metricsMap, err := perfmetrics.GetGroupHealthMetrics(rangeKey, targetGroups)
+	configuredModels := operation_setting.GetGroupHealthProbeModelMap()
+	metricsMap, err := perfmetrics.GetGroupHealthMetricsWithProbes(rangeKey, targetGroups, configuredModels)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
@@ -168,8 +170,19 @@ func GetGroupHealth(c *gin.Context) {
 	// and top probe model consistently with the card view.
 	var hourMetricsMap map[string]perfmetrics.GroupHealthMetrics
 	if rangeKey != perfmetrics.GroupHealthRangeHour && len(targetGroups) > 0 {
-		if hm, hmErr := perfmetrics.GetGroupHealthMetrics(perfmetrics.GroupHealthRangeHour, targetGroups); hmErr == nil {
+		if hm, hmErr := perfmetrics.GetGroupHealthMetricsWithProbes(perfmetrics.GroupHealthRangeHour, targetGroups, configuredModels); hmErr == nil {
 			hourMetricsMap = hm
+		}
+	}
+
+	topModelHints := make(map[string]string, len(targetGroups))
+	for _, g := range targetGroups {
+		if m, ok := metricsMap[g]; ok && m.TopModel != "" {
+			topModelHints[g] = m.TopModel
+		} else if hourMetricsMap != nil {
+			if hm, ok := hourMetricsMap[g]; ok && hm.TopModel != "" {
+				topModelHints[g] = hm.TopModel
+			}
 		}
 	}
 
@@ -183,18 +196,16 @@ func GetGroupHealth(c *gin.Context) {
 			models = []string{}
 		}
 
-		probeModel := m.TopModel
 		currentStatus := m.Status
 		if hourMetricsMap != nil {
 			if hm, ok := hourMetricsMap[g]; ok {
-				if probeModel == "" {
-					probeModel = hm.TopModel
-				}
 				currentStatus = hm.Status
 			}
 		}
-		if probeModel == "" && len(models) > 0 {
-			probeModel = models[0]
+
+		probeModel := resolveGroupProbeModel(g, models, configuredModels, topModelHints)
+		if configuredModels[g] == "" && m.ProbeModel != "" {
+			probeModel = m.ProbeModel
 		}
 
 		plat := classifyGroupPlatform(g, usableGroups[g], probeModel, models, modelVendorByName)
@@ -243,11 +254,13 @@ func GetGroupHealth(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
-			"range":          rangeKey,
-			"updated_at":     time.Now().Unix(),
-			"overall_status": overallStatus,
-			"summary":        summary,
-			"groups":         cards,
+			"range":                  rangeKey,
+			"updated_at":             time.Now().Unix(),
+			"probe_enabled":          operation_setting.GetGroupHealthSetting().ProbeEnabled,
+			"probe_interval_minutes": operation_setting.GetGroupHealthProbeIntervalMinutes(),
+			"overall_status":         overallStatus,
+			"summary":                summary,
+			"groups":                 cards,
 		},
 	})
 }

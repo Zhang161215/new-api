@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown, Empty, Skeleton } from '@douyinfe/semi-ui';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronsUpDown, RefreshCw } from 'lucide-react';
-import { API, showError } from '../../helpers';
+import { Check, ChevronsUpDown, Play, RefreshCw } from 'lucide-react';
+import { API, isAdmin, showError, showSuccess } from '../../helpers';
 import GroupHealthCard from './components/GroupHealthCard';
 import GroupDetailModal from './components/GroupDetailModal';
 import SupportedModelsModal from './components/SupportedModelsModal';
@@ -91,6 +91,7 @@ const HealthPage = () => {
   const [overallStatus, setOverallStatus] = useState('no_data');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [probingNow, setProbingNow] = useState(false);
 
   const [selectedPlatform, setSelectedPlatform] = useState('all');
   const [metricSort, setMetricSort] = useState({ key: 'ratio', dir: 'asc' });
@@ -164,6 +165,31 @@ const HealthPage = () => {
   const handleManualRefresh = () => {
     setCountdown(refreshInterval);
     fetchHealth({ silent: true });
+  };
+
+  const handleTriggerProbe = async () => {
+    if (probingNow) return;
+    setProbingNow(true);
+    try {
+      const res = await API.post('/api/group-health/probe', {}, { skipErrorHandler: true });
+      if (res?.data?.success) {
+        const d = res.data.data || {};
+        showSuccess(
+          t('检测完成：{{ok}}/{{total}} 个分组通过', {
+            ok: d.success ?? 0,
+            total: d.total ?? 0,
+          }),
+        );
+        setCountdown(refreshInterval);
+        await fetchHealth({ silent: true });
+      } else {
+        showError(res?.data?.message || t('触发渠道检测失败'));
+      }
+    } catch (e) {
+      showError(e?.response?.data?.message || t('触发渠道检测失败'));
+    } finally {
+      setProbingNow(false);
+    }
   };
 
   // Build platform pills with counts in canonical order.
@@ -294,6 +320,18 @@ const HealthPage = () => {
               <span className='ch-status-dot' aria-hidden='true' />
               <span>{overallMeta.label}</span>
             </span>
+
+            {isAdmin() && (
+              <button
+                type='button'
+                className={`ch-action-pill ${probingNow ? 'is-disabled' : ''}`}
+                disabled={probingNow}
+                onClick={handleTriggerProbe}
+              >
+                <Play size={12.5} />
+                <span>{probingNow ? t('检测中...') : t('立即检测')}</span>
+              </button>
+            )}
 
             <button
               type='button'

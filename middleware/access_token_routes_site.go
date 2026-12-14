@@ -97,6 +97,7 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"DELETE /api/log/":                         accessTokenScopeRule("ops:write"),
 	"GET /api/pricing/status":                  accessTokenAnyRule,
 	"GET /api/group-health":                    accessTokenAnyRule,
+	"POST /api/group-health/probe":             accessTokenScopeRule("ops:write"),
 }
 
 func init() {

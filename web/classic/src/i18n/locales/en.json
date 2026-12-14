@@ -4186,6 +4186,20 @@
     "暂无可展示的渠道状态数据": "No channel status data available",
     "查看 {{name}} 的详情": "View details for {{name}}",
     "健康状态时间条": "Health status timeline",
-    "智谱GLM": "Zhipu GLM"
+    "智谱GLM": "Zhipu GLM",
+    "测试延迟": "Test Latency",
+    "立即检测": "Probe Now",
+    "检测中...": "Probing...",
+    "渠道状态定时监测": "Scheduled Channel Health Probing",
+    "定时按各分组指定模型发起轻量流式测试（生图分组走免费上游连通性检查，不消耗生图额度），测试结果不写入使用日志；缓存命中率仍取真实用户流量。": "Periodically runs lightweight streaming probes per group using its designated model (image groups use free upstream checks without generating images). Probe traffic is excluded from usage logs; cache hit rate comes from real user traffic.",
+    "启用定时主动监测": "Enable scheduled active probing",
+    "检测间隔（分钟）": "Probe interval (minutes)",
+    "各分组监控模型（留空自动挑选）": "Monitor model per group (leave empty for auto)",
+    "自动选择模型": "Auto-select model",
+    "保存监测设置": "Save Probe Settings",
+    "立即检测全部渠道": "Probe All Groups Now",
+    "渠道监测设置已保存": "Channel monitoring settings saved",
+    "检测完成：{{ok}}/{{total}} 个分组通过": "Probe completed: {{ok}}/{{total}} groups healthy",
+    "触发渠道检测失败": "Failed to trigger channel probe"
   }
 }

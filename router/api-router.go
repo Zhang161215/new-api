@@ -40,6 +40,7 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/pricing", middleware.HeaderNavModuleAuth("pricing"), controller.GetPricing)
 		apiRouter.GET("/pricing/status", middleware.HeaderNavModuleAuth("pricing"), controller.GetPricingStatus)
 		apiRouter.GET("/group-health", middleware.HeaderNavModulePublicOrUserAuth("health"), controller.GetGroupHealth)
+		apiRouter.POST("/group-health/probe", middleware.AdminAuth(), controller.TriggerGroupHealthProbe)
 		perfMetricsRoute := apiRouter.Group("/perf-metrics")
 		perfMetricsRoute.Use(middleware.HeaderNavModulePublicOrUserAuth("pricing"))
 		{

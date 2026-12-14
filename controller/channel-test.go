@@ -41,6 +41,16 @@ type testResult struct {
 	context     *gin.Context
 	localErr    error
 	newAPIError *types.NewAPIError
+	latencyMs   int64
+	ttftMs      int64
+	hasTtft     bool
+}
+
+type channelTestOptions struct {
+	skipConsumeLog  bool
+	userAgent       string
+	maxTokens       uint
+	reasoningEffort string
 }
 
 func normalizeChannelTestEndpoint(channel *model.Channel, endpointType string) string {
@@ -100,6 +110,10 @@ func resolveChannelTestUserID(c *gin.Context) (int, error) {
 }
 
 func testChannel(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool) testResult {
+	return testChannelWithOptions(ctx, channel, testUserID, testModel, endpointType, isStream, channelTestOptions{})
+}
+
+func testChannelWithOptions(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool, opts channelTestOptions) testResult {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -149,7 +163,7 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	// 如果指定了端点类型，使用指定的端点类型
 	if endpointType != "" {
 		if endpointInfo, ok := common.GetDefaultEndpointInfo(constant.EndpointType(endpointType)); ok {
-			requestPath = endpointInfo.Path
+			requestPath = strings.ReplaceAll(endpointInfo.Path, "{model}", testModel)
 		}
 	} else {
 		// 如果没有指定端点类型，使用原有的自动检测逻辑
@@ -206,6 +220,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 
 	//c.Request.Header.Set("Authorization", "Bearer "+channel.Key)
 	c.Request.Header.Set("Content-Type", "application/json")
+	if opts.userAgent != "" {
+		c.Request.Header.Set("User-Agent", opts.userAgent)
+	}
 	c.Set("channel", channel.Type)
 	c.Set("base_url", channel.GetBaseURL())
 	group, _ := model.GetUserGroup(testUserID, false)
@@ -270,7 +287,7 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 		}
 	}
 
-	request := buildTestRequest(testModel, endpointType, channel, isStream)
+	request := buildTestRequestWithOptions(testModel, endpointType, channel, isStream, opts)
 
 	info, err := relaycommon.GenRelayInfo(c, relayFormat, request, nil)
 
@@ -284,6 +301,12 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 
 	info.IsChannelTest = true
 	info.InitChannelMeta(c)
+	if opts.userAgent != "" {
+		headers := relaycommon.GetEffectiveHeaderOverride(info)
+		headers["User-Agent"] = opts.userAgent
+		info.RuntimeHeadersOverride = headers
+		info.UseRuntimeHeadersOverride = true
+	}
 
 	err = attachTestBillingRequestInput(info, request)
 	if err != nil {
@@ -336,7 +359,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	//// 创建一个用于日志的 info 副本，移除 ApiKey
 	//logInfo := info
 	//logInfo.ApiKey = ""
-	common.SysLog(common.LogText("testing channel %d with model %s , info %+v ", channel.Id, testModel, info.ToString()))
+	if !opts.skipConsumeLog {
+		common.SysLog(common.LogText("testing channel %d with model %s , info %+v ", channel.Id, testModel, info.ToString()))
+	}
 
 	priceData, err := helper.ModelPriceHelper(c, info, 0, request.GetTokenCountMeta())
 	if err != nil {
@@ -539,11 +564,30 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 			newAPIError: types.NewOpenAIError(bodyErr, types.ErrorCodeBadResponseBody, http.StatusInternalServerError),
 		}
 	}
+	tok := time.Now()
+	milliseconds := tok.Sub(tik).Milliseconds()
+	hasTtft := info.IsStream && info.HasSendResponse()
+	ttftMs := int64(0)
+	if hasTtft {
+		ttftMs = info.FirstResponseTime.Sub(info.StartTime).Milliseconds()
+		if ttftMs < 0 {
+			ttftMs = 0
+		}
+	}
+	if opts.skipConsumeLog {
+		return testResult{
+			context:     c,
+			localErr:    nil,
+			newAPIError: nil,
+			latencyMs:   milliseconds,
+			ttftMs:      ttftMs,
+			hasTtft:     hasTtft,
+		}
+	}
+
 	info.SetEstimatePromptTokens(usage.PromptTokens)
 
 	quota, tieredResult := settleTestQuota(info, priceData, usage)
-	tok := time.Now()
-	milliseconds := tok.Sub(tik).Milliseconds()
 	consumedTime := float64(milliseconds) / 1000.0
 	other := buildTestLogOther(c, info, priceData, usage, tieredResult)
 	model.RecordConsumeLog(c, testUserID, model.RecordConsumeLogParams{
@@ -564,6 +608,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 		context:     c,
 		localErr:    nil,
 		newAPIError: nil,
+		latencyMs:   milliseconds,
+		ttftMs:      ttftMs,
+		hasTtft:     hasTtft,
 	}
 }
 
@@ -743,7 +790,19 @@ func detectErrorMessageFromJSONBytes(jsonBytes []byte) string {
 }
 
 func buildTestRequest(model string, endpointType string, channel *model.Channel, isStream bool) dto.Request {
+	return buildTestRequestWithOptions(model, endpointType, channel, isStream, channelTestOptions{})
+}
+
+func buildTestRequestWithOptions(model string, endpointType string, channel *model.Channel, isStream bool, opts channelTestOptions) dto.Request {
 	testResponsesInput := json.RawMessage(`[{"role":"user","content":"hi"}]`)
+	claudeMaxTokens := uint(16)
+	if opts.maxTokens > 0 {
+		claudeMaxTokens = opts.maxTokens
+	}
+	openaiMaxTokens := uint(16)
+	if opts.maxTokens > 0 {
+		openaiMaxTokens = opts.maxTokens
+	}
 
 	// 根据端点类型构建不同的测试请求
 	if endpointType != "" {
@@ -787,7 +846,7 @@ func buildTestRequest(model string, endpointType string, channel *model.Channel,
 			return &dto.ClaudeRequest{
 				Model:     model,
 				Stream:    lo.ToPtr(isStream),
-				MaxTokens: lo.ToPtr(uint(16)),
+				MaxTokens: lo.ToPtr(claudeMaxTokens),
 				Messages: []dto.ClaudeMessage{
 					{
 						Role:    "user",
@@ -817,7 +876,8 @@ func buildTestRequest(model string, endpointType string, channel *model.Channel,
 						Content: "hi",
 					},
 				},
-				MaxTokens: lo.ToPtr(uint(16)),
+				MaxTokens:       lo.ToPtr(openaiMaxTokens),
+				ReasoningEffort: opts.reasoningEffort,
 			}
 			if isStream {
 				req.StreamOptions = &dto.StreamOptions{IncludeUsage: true}

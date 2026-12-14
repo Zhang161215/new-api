@@ -31,6 +31,7 @@ type GroupHealthBucket struct {
 	StartTs      int64    `json:"start_ts"`
 	EndTs        int64    `json:"end_ts"`
 	HasData      bool     `json:"has_data"`
+	IsProbe      bool     `json:"is_probe"`
 	Status       string   `json:"status"` // healthy | degraded | error | no_data
 	SuccessRate  float64  `json:"success_rate"`
 	AvgLatency   float64  `json:"avg_latency"`
@@ -44,12 +45,14 @@ type GroupHealthMetrics struct {
 	Group        string              `json:"group"`
 	Status       string              `json:"status"` // healthy | error | no_data
 	HasData      bool                `json:"has_data"`
+	HasProbe     bool                `json:"has_probe"`
 	SuccessRate  float64             `json:"success_rate"`
 	AvgLatency   float64             `json:"avg_latency"`
 	AvgTtft      float64             `json:"avg_ttft"`
 	AvgTps       float64             `json:"avg_tps"`
 	CacheHitRate *float64            `json:"cache_hit_rate"`
 	LastActiveAt int64               `json:"last_active_at"`
+	ProbeModel   string              `json:"-"`
 	TopModel     string              `json:"-"`
 	Buckets      []GroupHealthBucket `json:"buckets"`
 }
@@ -59,10 +62,35 @@ type bucketSlot struct {
 	endTs   int64
 }
 
+type probeCounters struct {
+	probeCount     int64
+	successCount   int64
+	totalLatencyMs int64
+	ttftSumMs      int64
+	ttftCount      int64
+	lastProbeAt    int64
+	lastSuccess    bool
+	probeModel     string
+}
+
+func (p *probeCounters) merge(v probeCounters) {
+	p.probeCount += v.probeCount
+	p.successCount += v.successCount
+	p.totalLatencyMs += v.totalLatencyMs
+	p.ttftSumMs += v.ttftSumMs
+	p.ttftCount += v.ttftCount
+	if v.lastProbeAt >= p.lastProbeAt && v.lastProbeAt > 0 {
+		p.lastProbeAt = v.lastProbeAt
+		p.lastSuccess = v.lastSuccess
+		if v.probeModel != "" {
+			p.probeModel = v.probeModel
+		}
+	}
+}
+
 type groupHealthCacheEntry struct {
 	expiresAt time.Time
 	rows      map[string]map[int64]counters // group -> bucketTs -> counters
-	topModels map[string]string             // group -> highest-traffic model (hour window only)
 }
 
 var (
@@ -82,13 +110,19 @@ func NormalizeGroupHealthRange(r string) string {
 	}
 }
 
-// GetGroupHealthMetrics aggregates perf_metrics per group for the given range
-// (hour=24h, day=30d, week=12w) across the supplied groups.
+// GetGroupHealthMetrics aggregates group health metrics without explicit probe model overrides.
 func GetGroupHealthMetrics(rangeKey string, groups []string) (map[string]GroupHealthMetrics, error) {
-	return getGroupHealthMetricsAt(time.Now(), rangeKey, groups)
+	return getGroupHealthMetricsAt(time.Now(), rangeKey, groups, nil)
 }
 
-func getGroupHealthMetricsAt(now time.Time, rangeKey string, groups []string) (map[string]GroupHealthMetrics, error) {
+// GetGroupHealthMetricsWithProbes merges scheduled active probes (primary for availability
+// and test latency) with real-traffic perf_metrics (primary for cache hit rate and historical
+// fallback for buckets recorded before active probing started).
+func GetGroupHealthMetricsWithProbes(rangeKey string, groups []string, probeModels map[string]string) (map[string]GroupHealthMetrics, error) {
+	return getGroupHealthMetricsAt(time.Now(), rangeKey, groups, probeModels)
+}
+
+func getGroupHealthMetricsAt(now time.Time, rangeKey string, groups []string, probeModels map[string]string) (map[string]GroupHealthMetrics, error) {
 	rangeKey = NormalizeGroupHealthRange(rangeKey)
 	if len(groups) == 0 {
 		return map[string]GroupHealthMetrics{}, nil
@@ -101,30 +135,45 @@ func getGroupHealthMetricsAt(now time.Time, rangeKey string, groups []string) (m
 	windowStart := slots[0].startTs
 	windowEnd := slots[len(slots)-1].endTs - 1
 
-	var rawByGroup map[string]map[int64]counters
+	// 1. Load real-traffic perf_metrics (all models for cache hit rate; optionally model-filtered for fallback).
+	var realByGroup map[string]map[int64]counters
+	var fallbackByGroup map[string]map[int64]counters
 	var topModels map[string]string
 	var err error
 
 	if rangeKey == GroupHealthRangeHour && statusBucketSeconds() == 3600 {
 		raw := loadRawWindow()
-		rawByGroup = make(map[string]map[int64]counters)
+		realByGroup = make(map[string]map[int64]counters)
+		fallbackByGroup = make(map[string]map[int64]counters)
 		topModels = make(map[string]string)
 		modelReqByGroup := make(map[string]map[string]int64)
 		for modelName, grpMap := range raw.data {
 			for grp, tsMap := range grpMap {
-				if _, ok := rawByGroup[grp]; !ok {
-					rawByGroup[grp] = make(map[int64]counters)
+				if _, ok := realByGroup[grp]; !ok {
+					realByGroup[grp] = make(map[int64]counters)
+				}
+				if _, ok := fallbackByGroup[grp]; !ok {
+					fallbackByGroup[grp] = make(map[int64]counters)
 				}
 				if _, ok := modelReqByGroup[grp]; !ok {
 					modelReqByGroup[grp] = make(map[string]int64)
+				}
+				explicitModel := ""
+				if probeModels != nil {
+					explicitModel = strings.TrimSpace(probeModels[grp])
 				}
 				for ts, c := range tsMap {
 					if ts < windowStart || ts > windowEnd {
 						continue
 					}
-					cur := rawByGroup[grp][ts]
+					cur := realByGroup[grp][ts]
 					cur.merge(c)
-					rawByGroup[grp][ts] = cur
+					realByGroup[grp][ts] = cur
+					if explicitModel == "" || modelName == explicitModel {
+						fb := fallbackByGroup[grp][ts]
+						fb.merge(c)
+						fallbackByGroup[grp][ts] = fb
+					}
 					modelReqByGroup[grp][modelName] += c.requestCount
 				}
 			}
@@ -143,16 +192,52 @@ func getGroupHealthMetricsAt(now time.Time, rangeKey string, groups []string) (m
 			}
 		}
 	} else {
-		rawByGroup, err = loadLongRangeGroupBuckets(rangeKey, windowStart, windowEnd, groups)
+		realByGroup, err = loadLongRangeGroupBuckets(rangeKey, windowStart, windowEnd, groups)
 		if err != nil {
 			return nil, err
+		}
+		fallbackByGroup = realByGroup
+	}
+
+	// 2. Load active scheduled probes for the window (table may not exist in isolated unit tests).
+	probesByGroup := make(map[string]map[int64]probeCounters)
+	if model.DB != nil && model.DB.Migrator().HasTable(&model.GroupHealthProbe{}) {
+		probeRows, pErr := model.GetGroupHealthProbes(windowStart, windowEnd, groups)
+		if pErr != nil {
+			common.SysError("group health probes query failed: " + pErr.Error())
+		} else {
+			for _, pr := range probeRows {
+				if pr.ProbeCount <= 0 {
+					continue
+				}
+				if _, ok := probesByGroup[pr.Group]; !ok {
+					probesByGroup[pr.Group] = make(map[int64]probeCounters)
+				}
+				cur := probesByGroup[pr.Group][pr.BucketTs]
+				cur.merge(probeCounters{
+					probeCount:     pr.ProbeCount,
+					successCount:   pr.SuccessCount,
+					totalLatencyMs: pr.TotalLatencyMs,
+					ttftSumMs:      pr.TtftSumMs,
+					ttftCount:      pr.TtftCount,
+					lastProbeAt:    pr.LastProbeAt,
+					lastSuccess:    pr.LastSuccess,
+					probeModel:     pr.ProbeModel,
+				})
+				probesByGroup[pr.Group][pr.BucketTs] = cur
+			}
 		}
 	}
 
 	result := make(map[string]GroupHealthMetrics, len(groups))
 	for _, grp := range groups {
-		tsMap := rawByGroup[grp]
-		metrics := assembleGroupHealthMetrics(grp, slots, tsMap)
+		metrics := assembleGroupHealthMetrics(
+			grp,
+			slots,
+			probesByGroup[grp],
+			fallbackByGroup[grp],
+			realByGroup[grp],
+		)
 		if topModels != nil {
 			metrics.TopModel = topModels[grp]
 		}
@@ -225,7 +310,6 @@ func loadLongRangeGroupBuckets(rangeKey string, startTs int64, endTs int64, grou
 	})
 
 	groupHealthCacheLock.Lock()
-	// Bound cache size cleanly to prevent unbounded growth across arbitrary group subsets.
 	if len(groupHealthCache) > 128 {
 		for k, v := range groupHealthCache {
 			if now.After(v.expiresAt) {
@@ -263,7 +347,6 @@ func buildBucketSlots(now time.Time, rangeKey string) []bucketSlot {
 		return slots
 
 	case GroupHealthRangeWeek:
-		// Align to Monday 00:00 in local timezone.
 		weekday := int(localNow.Weekday())
 		daysSinceMonday := (weekday + 6) % 7
 		thisMonday := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, time.Local).
@@ -277,7 +360,6 @@ func buildBucketSlots(now time.Time, rangeKey string) []bucketSlot {
 		return slots
 
 	default:
-		// 24 hourly buckets ending at current hour.
 		hourStartTs := now.Unix() - (now.Unix() % 3600)
 		startTs := hourStartTs - int64(groupHealthHourBuckets-1)*3600
 		slots := make([]bucketSlot, groupHealthHourBuckets)
@@ -289,12 +371,34 @@ func buildBucketSlots(now time.Time, rangeKey string) []bucketSlot {
 	}
 }
 
-func assembleGroupHealthMetrics(group string, slots []bucketSlot, tsMap map[int64]counters) GroupHealthMetrics {
-	slotCounters := make([]counters, len(slots))
-	var total counters
-	var lastActiveTs int64
+func assembleGroupHealthMetrics(
+	group string,
+	slots []bucketSlot,
+	probeMap map[int64]probeCounters,
+	fallbackMap map[int64]counters,
+	realMap map[int64]counters,
+) GroupHealthMetrics {
+	slotProbes := make([]probeCounters, len(slots))
+	slotFallback := make([]counters, len(slots))
+	slotReal := make([]counters, len(slots))
 
-	for ts, c := range tsMap {
+	var totalReal counters
+	var totalProbes probeCounters
+	var lastRealTs int64
+
+	for ts, p := range probeMap {
+		if p.probeCount <= 0 {
+			continue
+		}
+		idx := findSlotIndex(slots, ts)
+		if idx < 0 {
+			continue
+		}
+		slotProbes[idx].merge(p)
+		totalProbes.merge(p)
+	}
+
+	for ts, c := range fallbackMap {
 		if c.requestCount <= 0 {
 			continue
 		}
@@ -302,76 +406,144 @@ func assembleGroupHealthMetrics(group string, slots []bucketSlot, tsMap map[int6
 		if idx < 0 {
 			continue
 		}
-		slotCounters[idx].merge(c)
-		total.merge(c)
-		if ts > lastActiveTs {
-			lastActiveTs = ts
+		slotFallback[idx].merge(c)
+		if ts > lastRealTs {
+			lastRealTs = ts
 		}
 	}
 
+	for ts, c := range realMap {
+		if c.requestCount <= 0 {
+			continue
+		}
+		idx := findSlotIndex(slots, ts)
+		if idx < 0 {
+			continue
+		}
+		slotReal[idx].merge(c)
+		totalReal.merge(c)
+	}
+
+	// Combine effective availability/latency counters across all slots (prefer active probe
+	// per slot when present; fall back to historical perf_metrics for earlier pre-probe slots).
+	var effectiveTotal counters
 	buckets := make([]GroupHealthBucket, len(slots))
 	latestBucketIdx := -1
+
 	for i, slot := range slots {
-		v := slotCounters[i]
-		if v.requestCount <= 0 {
+		p := slotProbes[i]
+		fb := slotFallback[i]
+		realC := slotReal[i]
+
+		if p.probeCount > 0 {
+			latestBucketIdx = i
+			pc := counters{
+				requestCount:   p.probeCount,
+				successCount:   p.successCount,
+				totalLatencyMs: p.totalLatencyMs,
+				ttftSumMs:      p.ttftSumMs,
+				ttftCount:      p.ttftCount,
+			}
+			effectiveTotal.merge(pc)
+			sr := availabilityOf(pc)
 			buckets[i] = GroupHealthBucket{
-				StartTs:     slot.startTs,
-				EndTs:       slot.endTs,
-				HasData:     false,
-				Status:      "no_data",
-				SuccessRate: statusNoData,
+				StartTs:      slot.startTs,
+				EndTs:        slot.endTs,
+				HasData:      true,
+				IsProbe:      true,
+				Status:       bucketStatusOf(sr),
+				SuccessRate:  sr,
+				AvgLatency:   avgSeconds(pc.totalLatencyMs, pc.requestCount),
+				AvgTtft:      avgSeconds(pc.ttftSumMs, pc.ttftCount),
+				AvgTps:       throughputOf(realC),
+				CacheHitRate: cacheHitRatePtr(realC),
 			}
 			continue
 		}
-		latestBucketIdx = i
-		sr := availabilityOf(v)
+
+		if fb.requestCount > 0 {
+			latestBucketIdx = i
+			effectiveTotal.merge(fb)
+			sr := availabilityOf(fb)
+			buckets[i] = GroupHealthBucket{
+				StartTs:      slot.startTs,
+				EndTs:        slot.endTs,
+				HasData:      true,
+				IsProbe:      false,
+				Status:       bucketStatusOf(sr),
+				SuccessRate:  sr,
+				AvgLatency:   avgSeconds(fb.totalLatencyMs, fb.requestCount),
+				AvgTtft:      avgSeconds(fb.ttftSumMs, fb.ttftCount),
+				AvgTps:       throughputOf(fb),
+				CacheHitRate: cacheHitRatePtr(realC),
+			}
+			continue
+		}
+
 		buckets[i] = GroupHealthBucket{
 			StartTs:      slot.startTs,
 			EndTs:        slot.endTs,
-			HasData:      true,
-			Status:       bucketStatusOf(sr),
-			SuccessRate:  sr,
-			AvgLatency:   avgSeconds(v.totalLatencyMs, v.requestCount),
-			AvgTtft:      avgSeconds(v.ttftSumMs, v.ttftCount),
-			AvgTps:       throughputOf(v),
-			CacheHitRate: cacheHitRatePtr(v),
+			HasData:      false,
+			IsProbe:      false,
+			Status:       "no_data",
+			SuccessRate:  statusNoData,
+			CacheHitRate: cacheHitRatePtr(realC),
 		}
 	}
 
-	if total.requestCount <= 0 {
+	if effectiveTotal.requestCount <= 0 {
 		return GroupHealthMetrics{
-			Group:       group,
-			Status:      "no_data",
-			HasData:     false,
-			SuccessRate: statusNoData,
-			Buckets:     buckets,
+			Group:        group,
+			Status:       "no_data",
+			HasData:      false,
+			HasProbe:     false,
+			SuccessRate:  statusNoData,
+			CacheHitRate: cacheHitRatePtr(totalReal),
+			Buckets:      buckets,
 		}
 	}
 
-	overallSR := availabilityOf(total)
+	overallSR := availabilityOf(effectiveTotal)
+	hasProbe := totalProbes.probeCount > 0
 	status := "healthy"
-	if overallSR < 80 {
-		status = "error"
-	} else if latestBucketIdx >= 0 && buckets[latestBucketIdx].SuccessRate < 50 {
-		status = "error"
+	if hasProbe {
+		// Active probe drives real-time status: fail immediately if latest probe failed
+		// or if overall probe success rate dropped below 50%.
+		if !totalProbes.lastSuccess {
+			status = "error"
+		} else if availabilityOf(counters{requestCount: totalProbes.probeCount, successCount: totalProbes.successCount}) < 50 {
+			status = "error"
+		}
+	} else {
+		if overallSR < 80 {
+			status = "error"
+		} else if latestBucketIdx >= 0 && buckets[latestBucketIdx].SuccessRate < 50 {
+			status = "error"
+		}
+	}
+
+	lastActive := lastRealTs
+	if totalProbes.lastProbeAt > 0 {
+		lastActive = totalProbes.lastProbeAt
 	}
 
 	return GroupHealthMetrics{
 		Group:        group,
 		Status:       status,
 		HasData:      true,
+		HasProbe:     hasProbe,
 		SuccessRate:  overallSR,
-		AvgLatency:   avgSeconds(total.totalLatencyMs, total.requestCount),
-		AvgTtft:      avgSeconds(total.ttftSumMs, total.ttftCount),
-		AvgTps:       throughputOf(total),
-		CacheHitRate: cacheHitRatePtr(total),
-		LastActiveAt: lastActiveTs,
+		AvgLatency:   avgSeconds(effectiveTotal.totalLatencyMs, effectiveTotal.requestCount),
+		AvgTtft:      avgSeconds(effectiveTotal.ttftSumMs, effectiveTotal.ttftCount),
+		AvgTps:       throughputOf(totalReal),
+		CacheHitRate: cacheHitRatePtr(totalReal),
+		LastActiveAt: lastActive,
+		ProbeModel:   totalProbes.probeModel,
 		Buckets:      buckets,
 	}
 }
 
 func findSlotIndex(slots []bucketSlot, ts int64) int {
-	// Binary search over contiguous sorted [startTs, endTs) slots.
 	lo, hi := 0, len(slots)-1
 	for lo <= hi {
 		mid := lo + (hi-lo)/2
@@ -410,7 +582,7 @@ func cacheHitRatePtr(v counters) *float64 {
 	return &r
 }
 
-// ClearGroupHealthCache clears in-memory caches (intended for tests).
+// ClearGroupHealthCache clears in-memory caches (intended for tests and post-probe refresh).
 func ClearGroupHealthCache() {
 	rawCacheLock.Lock()
 	rawCache = nil
@@ -420,6 +592,4 @@ func ClearGroupHealthCache() {
 	groupHealthCacheLock.Lock()
 	groupHealthCache = map[string]groupHealthCacheEntry{}
 	groupHealthCacheLock.Unlock()
-
-	common.SysLog("cleared group health cache")
 }
