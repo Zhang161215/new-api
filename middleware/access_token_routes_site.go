@@ -96,8 +96,10 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/option/migrate_console_setting": accessTokenScopeRule("option:write"),
 	"DELETE /api/log/":                         accessTokenScopeRule("ops:write"),
 	"GET /api/pricing/status":                  accessTokenAnyRule,
-	"GET /api/group-health":                    accessTokenAnyRule,
-	"POST /api/group-health/probe":             accessTokenScopeRule("ops:write"),
+	"GET /api/group-health":              accessTokenAnyRule,
+	"POST /api/group-health/probe":       accessTokenScopeRule("ops:write"),
+	"GET /api/group-health/admin/config": accessTokenScopeRule("option:read"),
+	"PUT /api/group-health/admin/config": accessTokenScopeRule("option:write"),
 }
 
 func init() {

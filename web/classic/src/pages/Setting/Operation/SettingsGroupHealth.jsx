@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { API, showError, showSuccess, toBoolean } from '../../../helpers';
 
 const { Text } = Typography;
@@ -28,6 +29,7 @@ function parseProbeModels(raw) {
 
 export default function SettingsGroupHealth({ options, refresh }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [probing, setProbing] = useState(false);
   const [probeEnabled, setProbeEnabled] = useState(true);
@@ -264,6 +266,13 @@ export default function SettingsGroupHealth({ options, refresh }) {
             loading={probing}
           >
             {t('立即检测全部渠道')}
+          </Button>
+          <Button
+            theme='light'
+            type='tertiary'
+            onClick={() => navigate('/console/health?tab=manage')}
+          >
+            {t('打开完整监测管理')}
           </Button>
         </Space>
 

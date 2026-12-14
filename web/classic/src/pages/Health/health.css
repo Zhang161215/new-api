@@ -955,3 +955,460 @@ html.dark .ch-modal {
   font-size: 13px;
   color: var(--semi-color-text-2);
 }
+
+/* Admin View Switcher (Overview | Manage) */
+.ch-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--ch-border);
+  background: var(--ch-tile-bg);
+}
+
+.ch-view-tab {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ch-text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ch-view-tab:hover {
+  color: var(--ch-text);
+}
+
+.ch-view-tab.is-active {
+  background: var(--ch-card-bg);
+  color: var(--ch-text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* Admin Monitoring Management Panel */
+.ch-mgr-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ch-mgr-card {
+  background: var(--ch-card-bg);
+  border: 1px solid var(--ch-border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ch-mgr-global-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.ch-mgr-global-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+}
+
+.ch-mgr-control-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.ch-mgr-control-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ch-text);
+}
+
+.ch-mgr-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ch-mgr-preset-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ch-border);
+  background: var(--ch-pill-bg);
+  color: var(--ch-text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ch-mgr-preset-btn:hover {
+  background: var(--ch-pill-hover);
+  color: var(--ch-text);
+}
+
+.ch-mgr-preset-btn.is-active {
+  background: var(--ch-sort-active-bg);
+  border-color: var(--ch-sort-active-border);
+  color: var(--ch-sort-active-text);
+  font-weight: 600;
+}
+
+.ch-mgr-global-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ch-mgr-summary-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ch-divider);
+}
+
+.ch-mgr-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--ch-tile-bg);
+  border: 1px solid var(--ch-tile-border);
+  color: var(--ch-text-secondary);
+}
+
+.ch-mgr-stat-chip strong {
+  color: var(--ch-text);
+  font-weight: 600;
+}
+
+.ch-mgr-stat-chip.is-green {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: var(--ch-success);
+}
+
+.ch-mgr-stat-chip.is-green strong {
+  color: var(--ch-success);
+}
+
+.ch-mgr-stat-chip.is-blue {
+  background: var(--ch-plat-bg);
+  border-color: rgba(59, 130, 246, 0.25);
+  color: var(--ch-plat-text);
+}
+
+.ch-mgr-stat-chip.is-blue strong {
+  color: var(--ch-plat-text);
+}
+
+.ch-mgr-stat-chip.is-red {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.28);
+  color: var(--ch-error);
+}
+
+.ch-mgr-stat-chip.is-red strong {
+  color: var(--ch-error);
+}
+
+.ch-mgr-stat-chip.is-muted {
+  opacity: 0.85;
+}
+
+.ch-mgr-cost-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+  margin-left: auto;
+}
+
+.ch-mgr-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.ch-mgr-section-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--ch-text);
+}
+
+.ch-mgr-section-desc {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mgr-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ch-border);
+  border-radius: 12px;
+}
+
+.ch-mgr-log-scroll {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.ch-mgr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-mgr-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ch-tile-bg);
+  color: var(--ch-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--ch-border);
+  white-space: nowrap;
+}
+
+.ch-mgr-table td {
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--ch-divider);
+  color: var(--ch-text);
+  vertical-align: middle;
+}
+
+.ch-mgr-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ch-mgr-table tbody tr:hover {
+  background: var(--ch-tile-bg);
+}
+
+.ch-mgr-table tbody tr.is-row-hidden {
+  opacity: 0.62;
+}
+
+.ch-mgr-table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ch-mgr-table td.ch-val-success,
+.ch-mgr-table span.ch-val-success {
+  color: var(--ch-success);
+  font-weight: 500;
+}
+
+.ch-mgr-table td.ch-val-warn,
+.ch-mgr-table span.ch-val-warn {
+  color: var(--ch-warn);
+  font-weight: 500;
+}
+
+.ch-mgr-table td.ch-val-error,
+.ch-mgr-table span.ch-val-error {
+  color: var(--ch-error);
+  font-weight: 500;
+}
+
+.ch-mgr-group-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ch-mgr-plat-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--ch-avatar-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ch-mgr-group-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ch-mgr-group-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ch-mgr-group-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ch-text);
+}
+
+.ch-mgr-group-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--ch-text-secondary);
+  flex-wrap: wrap;
+}
+
+.ch-mgr-dot {
+  opacity: 0.5;
+}
+
+.ch-mgr-ch-zero {
+  color: var(--ch-error);
+  font-weight: 600;
+}
+
+.ch-mgr-img-tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--ch-success);
+}
+
+.ch-mgr-diag {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ch-mgr-diag-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ch-mgr-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ch-mgr-status-pill.is-ok {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--ch-success);
+}
+
+.ch-mgr-status-pill.is-err {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--ch-error);
+}
+
+.ch-mgr-status-pill.is-idle {
+  background: var(--ch-tile-bg);
+  border: 1px solid var(--ch-tile-border);
+  color: var(--ch-text-secondary);
+}
+
+.ch-mgr-diag-lat {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ch-text);
+}
+
+.ch-mgr-kind-tag {
+  font-size: 11px;
+  color: var(--ch-text-secondary);
+  background: var(--ch-tile-bg);
+  border: 1px solid var(--ch-tile-border);
+  padding: 0 6px;
+  border-radius: 5px;
+}
+
+.ch-mgr-diag-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mgr-ch-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ch-mgr-diag-error {
+  font-size: 11.5px;
+  color: var(--ch-error);
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: 6px;
+  padding: 3px 7px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.ch-mgr-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .ch-mgr-card {
+    padding: 14px;
+  }
+
+  .ch-mgr-cost-hint {
+    margin-left: 0;
+  }
+}

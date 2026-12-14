@@ -7,6 +7,23 @@ import (
 	"github.com/QuantumNous/new-api/setting/config"
 )
 
+const (
+	GroupHealthModeAuto         = "auto"
+	GroupHealthModeChat         = "chat"
+	GroupHealthModeConnectivity = "connectivity"
+	GroupHealthModePassive      = "passive"
+)
+
+// GroupHealthGroupConfig stores optional per-group overrides for /health monitoring.
+type GroupHealthGroupConfig struct {
+	// Visible controls whether the group appears on the public /health board (nil => true).
+	Visible *bool `json:"visible,omitempty"`
+	// Mode controls probing strategy: auto | chat | connectivity | passive.
+	Mode string `json:"mode,omitempty"`
+	// IntervalMinutes overrides the global probe interval for this group (0 => inherit global, 5–1440).
+	IntervalMinutes int `json:"interval_minutes,omitempty"`
+}
+
 // GroupHealthSetting configures scheduled active probing for /health channel monitoring.
 type GroupHealthSetting struct {
 	// ProbeEnabled toggles scheduled active probing for user-usable groups.
@@ -16,12 +33,16 @@ type GroupHealthSetting struct {
 	// ProbeModels is a JSON object mapping group name -> designated monitor model name,
 	// e.g. {"default":"deepseek-v4.1-flash"}. Empty entries fall back to auto selection.
 	ProbeModels string `json:"probe_models"`
+	// GroupConfigs is a JSON object mapping group name -> GroupHealthGroupConfig
+	// for per-group visibility, probe mode, and custom interval overrides.
+	GroupConfigs string `json:"group_configs"`
 }
 
 var groupHealthSetting = GroupHealthSetting{
 	ProbeEnabled:         true,
 	ProbeIntervalMinutes: 30,
 	ProbeModels:          `{"default":"deepseek-v4.1-flash"}`,
+	GroupConfigs:         `{}`,
 }
 
 func init() {
@@ -43,6 +64,19 @@ func GetGroupHealthProbeIntervalMinutes() int {
 	return v
 }
 
+func NormalizeGroupHealthMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case GroupHealthModeChat:
+		return GroupHealthModeChat
+	case GroupHealthModeConnectivity:
+		return GroupHealthModeConnectivity
+	case GroupHealthModePassive:
+		return GroupHealthModePassive
+	default:
+		return GroupHealthModeAuto
+	}
+}
+
 func GetGroupHealthProbeModelMap() map[string]string {
 	raw := strings.TrimSpace(groupHealthSetting.ProbeModels)
 	if raw == "" {
@@ -61,4 +95,61 @@ func GetGroupHealthProbeModelMap() map[string]string {
 		}
 	}
 	return cleaned
+}
+
+func GetGroupHealthGroupConfigMap() map[string]GroupHealthGroupConfig {
+	raw := strings.TrimSpace(groupHealthSetting.GroupConfigs)
+	if raw == "" {
+		return map[string]GroupHealthGroupConfig{}
+	}
+	var parsed map[string]GroupHealthGroupConfig
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		return map[string]GroupHealthGroupConfig{}
+	}
+	cleaned := make(map[string]GroupHealthGroupConfig, len(parsed))
+	for k, cfg := range parsed {
+		k = strings.TrimSpace(k)
+		if k == "" {
+			continue
+		}
+		cfg.Mode = NormalizeGroupHealthMode(cfg.Mode)
+		if cfg.IntervalMinutes < 0 {
+			cfg.IntervalMinutes = 0
+		} else if cfg.IntervalMinutes > 0 && cfg.IntervalMinutes < 5 {
+			cfg.IntervalMinutes = 5
+		} else if cfg.IntervalMinutes > 1440 {
+			cfg.IntervalMinutes = 1440
+		}
+		cleaned[k] = cfg
+	}
+	return cleaned
+}
+
+func IsGroupHealthVisible(group string) bool {
+	cfgs := GetGroupHealthGroupConfigMap()
+	cfg, ok := cfgs[group]
+	if !ok || cfg.Visible == nil {
+		return true
+	}
+	return *cfg.Visible
+}
+
+func GetGroupHealthMode(group string) string {
+	cfgs := GetGroupHealthGroupConfigMap()
+	cfg, ok := cfgs[group]
+	if !ok {
+		return GroupHealthModeAuto
+	}
+	return NormalizeGroupHealthMode(cfg.Mode)
+}
+
+func GetGroupHealthEffectiveIntervalMinutes(group string) int {
+	cfgs := GetGroupHealthGroupConfigMap()
+	if cfg, ok := cfgs[group]; ok && cfg.IntervalMinutes >= 5 {
+		if cfg.IntervalMinutes > 1440 {
+			return 1440
+		}
+		return cfg.IntervalMinutes
+	}
+	return GetGroupHealthProbeIntervalMinutes()
 }

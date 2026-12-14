@@ -133,7 +133,7 @@ func GetGroupHealth(c *gin.Context) {
 			})
 			return
 		}
-		if _, ok := usableGroups[filterGroup]; !ok {
+		if _, ok := usableGroups[filterGroup]; !ok || !operation_setting.IsGroupHealthVisible(filterGroup) {
 			c.JSON(http.StatusForbidden, gin.H{
 				"success": false,
 				"message": "Group is not available",
@@ -144,6 +144,9 @@ func GetGroupHealth(c *gin.Context) {
 	} else {
 		for g := range usableGroups {
 			if g == "auto" {
+				continue
+			}
+			if !operation_setting.IsGroupHealthVisible(g) {
 				continue
 			}
 			// Only include groups that have a configured ratio or active models so

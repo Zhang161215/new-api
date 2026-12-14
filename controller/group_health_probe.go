@@ -32,76 +32,117 @@ const (
 )
 
 var (
-	imageModelPattern       = regexp.MustCompile(`(?i)image|banana|dall-e|flux|midjourney|seedream|imagen|^mj[_-]|video|veo|sora|kling|firefly|hailuo|vidu`)
-	datedModelSuffixPattern = regexp.MustCompile(`-\d{4,}$`)
-	groupHealthProbeRunning atomic.Bool
-	groupHealthLastRunMu    sync.Mutex
-	groupHealthLastRunAt    time.Time
+	imageModelPattern         = regexp.MustCompile(`(?i)image|banana|dall-e|flux|midjourney|seedream|imagen|^mj[_-]|video|veo|sora|kling|firefly|hailuo|vidu`)
+	datedModelSuffixPattern   = regexp.MustCompile(`-\d{4,}$`)
+	groupHealthProbeRunning   atomic.Bool
+	groupHealthGroupInFlight  sync.Map // groupName -> bool
+	groupHealthLastRunMu      sync.Mutex
+	groupHealthLastRunByGroup = map[string]time.Time{}
 )
 
 type GroupProbeRunItem struct {
-	Group     string `json:"group"`
-	Model     string `json:"model"`
-	Kind      string `json:"kind"` // chat | image_upstream
-	Success   bool   `json:"success"`
-	LatencyMs int64  `json:"latency_ms"`
-	TtftMs    int64  `json:"ttft_ms"`
-	Error     string `json:"error,omitempty"`
+	Group       string `json:"group"`
+	Model       string `json:"model"`
+	Kind        string `json:"kind"` // chat | connectivity | image_upstream | skipped
+	Success     bool   `json:"success"`
+	Skipped     bool   `json:"skipped,omitempty"`
+	LatencyMs   int64  `json:"latency_ms"`
+	TtftMs      int64  `json:"ttft_ms"`
+	ChannelId   int    `json:"channel_id,omitempty"`
+	ChannelName string `json:"channel_name,omitempty"`
+	Error       string `json:"error,omitempty"`
+	ProbedAt    int64  `json:"probed_at,omitempty"`
 }
 
 // StartGroupHealthProbeTask launches the background periodic active probe loop
-// for /health monitoring. Interval and per-group models are read dynamically
-// from group_health_setting so admin edits take effect without restarting.
+// for /health monitoring. Interval, per-group modes, and models are read dynamically
+// from group_health_setting so admin edits take effect immediately without restarting.
 func StartGroupHealthProbeTask() {
 	go func() {
 		// Wait briefly for DB, caches, and routes to settle after startup.
 		time.Sleep(15 * time.Second)
-		maybeRunStartupGroupProbe()
+		hydrateGroupProbeLastRuns()
+		runDueGroupHealthProbes()
 
 		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()
 		for range ticker.C {
-			if !operation_setting.GetGroupHealthSetting().ProbeEnabled {
-				continue
-			}
-			interval := time.Duration(operation_setting.GetGroupHealthProbeIntervalMinutes()) * time.Minute
-			groupHealthLastRunMu.Lock()
-			due := groupHealthLastRunAt.IsZero() || time.Since(groupHealthLastRunAt) >= interval
-			groupHealthLastRunMu.Unlock()
-			if !due {
-				continue
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-			_, _ = RunGroupHealthProbeOnce(ctx)
-			cancel()
+			runDueGroupHealthProbes()
 		}
 	}()
 }
 
-func maybeRunStartupGroupProbe() {
+func hydrateGroupProbeLastRuns() {
+	latestMap, err := model.GetLatestGroupHealthProbePerGroup(nil)
+	if err != nil {
+		return
+	}
+	groupHealthLastRunMu.Lock()
+	defer groupHealthLastRunMu.Unlock()
+	for g, row := range latestMap {
+		if row.LastProbeAt > 0 {
+			groupHealthLastRunByGroup[g] = time.Unix(row.LastProbeAt, 0)
+		}
+	}
+}
+
+func runDueGroupHealthProbes() {
 	if !operation_setting.GetGroupHealthSetting().ProbeEnabled {
 		return
 	}
-	interval := time.Duration(operation_setting.GetGroupHealthProbeIntervalMinutes()) * time.Minute
-	latestTs, err := model.GetLatestGroupHealthProbeTime()
-	if err == nil && latestTs > 0 && time.Since(time.Unix(latestTs, 0)) < interval {
-		groupHealthLastRunMu.Lock()
-		groupHealthLastRunAt = time.Unix(latestTs, 0)
-		groupHealthLastRunMu.Unlock()
+	targetGroups, _, _ := collectHealthManageableGroups()
+	if len(targetGroups) == 0 {
+		return
+	}
+	now := time.Now()
+	dueGroups := make([]string, 0, len(targetGroups))
+
+	groupHealthLastRunMu.Lock()
+	for _, g := range targetGroups {
+		if operation_setting.GetGroupHealthMode(g) == operation_setting.GroupHealthModePassive {
+			continue
+		}
+		interval := time.Duration(operation_setting.GetGroupHealthEffectiveIntervalMinutes(g)) * time.Minute
+		lastRun, ok := groupHealthLastRunByGroup[g]
+		if !ok || now.Sub(lastRun) >= interval {
+			dueGroups = append(dueGroups, g)
+		}
+	}
+	groupHealthLastRunMu.Unlock()
+
+	if len(dueGroups) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	_, _ = RunGroupHealthProbeOnce(ctx)
+	_, _ = RunGroupHealthProbeForGroups(ctx, dueGroups, false)
+}
+
+type triggerGroupHealthProbeRequest struct {
+	Group string `json:"group"`
 }
 
 // TriggerGroupHealthProbe is an admin-only endpoint (POST /api/group-health/probe)
-// to immediately run one active probe cycle across all configured user groups.
+// to immediately run an active probe across all groups, or a single specified group.
 func TriggerGroupHealthProbe(c *gin.Context) {
+	targetGroup := strings.TrimSpace(c.Query("group"))
+	if targetGroup == "" && c.Request.Body != nil {
+		var req triggerGroupHealthProbeRequest
+		if err := c.ShouldBindJSON(&req); err == nil {
+			targetGroup = strings.TrimSpace(req.Group)
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Minute)
 	defer cancel()
 
-	items, err := RunGroupHealthProbeOnce(ctx)
+	var items []GroupProbeRunItem
+	var err error
+	if targetGroup != "" {
+		items, err = RunGroupHealthProbeForGroups(ctx, []string{targetGroup}, true)
+	} else {
+		items, err = RunGroupHealthProbeOnce(ctx)
+	}
 	if err != nil {
 		c.JSON(http.StatusConflict, gin.H{
 			"success": false,
@@ -111,38 +152,32 @@ func TriggerGroupHealthProbe(c *gin.Context) {
 	}
 
 	okCount := 0
+	skippedCount := 0
 	for _, it := range items {
+		if it.Skipped {
+			skippedCount++
+			continue
+		}
 		if it.Success {
 			okCount++
 		}
 	}
+	tested := len(items) - skippedCount
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
-			"total":   len(items),
+			"total":   tested,
 			"success": okCount,
-			"failed":  len(items) - okCount,
+			"failed":  tested - okCount,
+			"skipped": skippedCount,
 			"items":   items,
 		},
 	})
 }
 
-// RunGroupHealthProbeOnce executes one active probe pass across all user-usable groups.
-func RunGroupHealthProbeOnce(ctx context.Context) ([]GroupProbeRunItem, error) {
-	if !groupHealthProbeRunning.CompareAndSwap(false, true) {
-		return nil, fmt.Errorf("a group health probe is already running")
-	}
-	defer groupHealthProbeRunning.Store(false)
-
-	testUserID, err := resolveChannelTestUserID(nil)
-	if err != nil {
-		common.SysError("group health probe skipped: " + err.Error())
-		return nil, err
-	}
-
+func collectHealthManageableGroups() ([]string, map[string][]string, map[string]string) {
 	usableGroups := setting.GetUserUsableGroupsCopy()
 	groupRatios := ratio_setting.GetGroupRatioCopy()
-	configuredModels := operation_setting.GetGroupHealthProbeModelMap()
 
 	pricing := model.GetPricing()
 	modelsByGroup := make(map[string][]string)
@@ -176,6 +211,59 @@ func RunGroupHealthProbeOnce(ctx context.Context) ([]GroupProbeRunItem, error) {
 		targetGroups = append(targetGroups, g)
 	}
 	sort.Strings(targetGroups)
+	return targetGroups, modelsByGroup, usableGroups
+}
+
+// RunGroupHealthProbeOnce executes one active probe pass across all non-passive user-usable groups.
+func RunGroupHealthProbeOnce(ctx context.Context) ([]GroupProbeRunItem, error) {
+	targetGroups, _, _ := collectHealthManageableGroups()
+	return RunGroupHealthProbeForGroups(ctx, targetGroups, false)
+}
+
+// RunGroupHealthProbeForGroups probes the specified subset of groups.
+// When singleManual is true, probes only that group immediately (even if configured passive)
+// without taking the global full-sweep lock.
+func RunGroupHealthProbeForGroups(ctx context.Context, requestedGroups []string, singleManual bool) ([]GroupProbeRunItem, error) {
+	if !singleManual {
+		if !groupHealthProbeRunning.CompareAndSwap(false, true) {
+			return nil, fmt.Errorf("a group health probe is already running")
+		}
+		defer groupHealthProbeRunning.Store(false)
+	}
+
+	testUserID, err := resolveChannelTestUserID(nil)
+	if err != nil {
+		common.SysError("group health probe skipped: " + err.Error())
+		return nil, err
+	}
+
+	allGroups, modelsByGroup, _ := collectHealthManageableGroups()
+	allGroupSet := make(map[string]struct{}, len(allGroups))
+	for _, g := range allGroups {
+		allGroupSet[g] = struct{}{}
+	}
+
+	targetGroups := make([]string, 0, len(requestedGroups))
+	seen := make(map[string]struct{}, len(requestedGroups))
+	for _, g := range requestedGroups {
+		g = strings.TrimSpace(g)
+		if g == "" {
+			continue
+		}
+		if _, dup := seen[g]; dup {
+			continue
+		}
+		seen[g] = struct{}{}
+		if _, ok := allGroupSet[g]; !ok && !singleManual {
+			continue
+		}
+		targetGroups = append(targetGroups, g)
+	}
+	if len(targetGroups) == 0 {
+		return []GroupProbeRunItem{}, nil
+	}
+
+	configuredModels := operation_setting.GetGroupHealthProbeModelMap()
 
 	// Grab recent 24h top-model hints (from perf_metrics) so unconfigured groups pick active models.
 	topModelHints := map[string]string{}
@@ -195,53 +283,112 @@ func RunGroupHealthProbeOnce(ctx context.Context) ([]GroupProbeRunItem, error) {
 		wg.Add(1)
 		go func(i int, groupName string) {
 			defer wg.Done()
+			if _, loaded := groupHealthGroupInFlight.LoadOrStore(groupName, true); loaded {
+				results[i] = GroupProbeRunItem{
+					Group:   groupName,
+					Kind:    "skipped",
+					Skipped: true,
+					Error:   "probe already running for this group",
+				}
+				return
+			}
+			defer groupHealthGroupInFlight.Delete(groupName)
+
 			select {
 			case sem <- struct{}{}:
 				defer func() { <-sem }()
 			case <-ctx.Done():
 				return
 			}
-			results[i] = probeSingleGroup(ctx, testUserID, groupName, modelsByGroup[groupName], configuredModels, topModelHints)
+			results[i] = probeSingleGroup(ctx, testUserID, groupName, modelsByGroup[groupName], configuredModels, topModelHints, singleManual)
 		}(idx, g)
 	}
 	wg.Wait()
 
+	now := time.Now()
 	groupHealthLastRunMu.Lock()
-	groupHealthLastRunAt = time.Now()
+	for _, r := range results {
+		if !r.Skipped && r.Group != "" {
+			groupHealthLastRunByGroup[r.Group] = now
+		}
+	}
 	groupHealthLastRunMu.Unlock()
 
 	perfmetrics.ClearGroupHealthCache()
-	_ = model.DeleteGroupHealthProbesBefore(time.Now().Add(-groupProbeRetention).Unix())
+	if !singleManual {
+		_ = model.DeleteGroupHealthProbesBefore(now.Add(-groupProbeRetention).Unix())
+	}
 
 	okCnt := 0
+	testedCnt := 0
 	for _, r := range results {
+		if r.Skipped {
+			continue
+		}
+		testedCnt++
 		if r.Success {
 			okCnt++
 		}
 	}
-	common.SysLog(fmt.Sprintf("group health probe finished: total=%d ok=%d failed=%d", len(results), okCnt, len(results)-okCnt))
+	common.SysLog(fmt.Sprintf("group health probe finished: total=%d ok=%d failed=%d", testedCnt, okCnt, testedCnt-okCnt))
 	return results, nil
 }
 
-func probeSingleGroup(ctx context.Context, testUserID int, groupName string, models []string, configuredModels map[string]string, topModelHints map[string]string) GroupProbeRunItem {
+func resolveEffectiveProbeMode(groupName string, models []string, probeModel string, configuredMode string) string {
+	mode := operation_setting.NormalizeGroupHealthMode(configuredMode)
+	if mode == operation_setting.GroupHealthModePassive {
+		return operation_setting.GroupHealthModePassive
+	}
+	// Image/video groups or image models ALWAYS use free connectivity checks, never paid image generation.
+	if isImageGroup(groupName, models) || imageModelPattern.MatchString(probeModel) {
+		return operation_setting.GroupHealthModeConnectivity
+	}
+	if mode == operation_setting.GroupHealthModeConnectivity {
+		return operation_setting.GroupHealthModeConnectivity
+	}
+	return operation_setting.GroupHealthModeChat
+}
+
+func probeSingleGroup(ctx context.Context, testUserID int, groupName string, models []string, configuredModels map[string]string, topModelHints map[string]string, forceManual bool) GroupProbeRunItem {
 	probeModel := resolveGroupProbeModel(groupName, models, configuredModels, topModelHints)
+	configuredMode := operation_setting.GetGroupHealthMode(groupName)
+	effectiveMode := resolveEffectiveProbeMode(groupName, models, probeModel, configuredMode)
+
+	if effectiveMode == operation_setting.GroupHealthModePassive && !forceManual {
+		return GroupProbeRunItem{
+			Group:   groupName,
+			Model:   probeModel,
+			Kind:    "skipped",
+			Skipped: true,
+		}
+	}
+	// When admin manually clicks "probe once" on a passive group, test safely via effective non-passive mode.
+	if effectiveMode == operation_setting.GroupHealthModePassive && forceManual {
+		if isImageGroup(groupName, models) || imageModelPattern.MatchString(probeModel) {
+			effectiveMode = operation_setting.GroupHealthModeConnectivity
+		} else {
+			effectiveMode = operation_setting.GroupHealthModeChat
+		}
+	}
+
 	now := time.Now()
 	bucketTs := now.Unix() - (now.Unix() % 3600)
 
-	// Image/video groups must NEVER generate paid images; use free upstream /balance or /models check.
-	if isImageGroup(groupName, models) || imageModelPattern.MatchString(probeModel) {
-		item := probeImageGroup(ctx, groupName, probeModel)
+	if effectiveMode == operation_setting.GroupHealthModeConnectivity {
+		item := probeUpstreamConnectivity(ctx, groupName, probeModel)
+		item.ProbedAt = now.Unix()
 		recordGroupProbeRow(groupName, bucketTs, probeModel, item, now.Unix())
 		return item
 	}
 
 	if probeModel == "" {
 		item := GroupProbeRunItem{
-			Group:   groupName,
-			Model:   "",
-			Kind:    "chat",
-			Success: false,
-			Error:   "no enabled model",
+			Group:    groupName,
+			Model:    "",
+			Kind:     "chat",
+			Success:  false,
+			Error:    "no enabled model",
+			ProbedAt: now.Unix(),
 		}
 		recordGroupProbeRow(groupName, bucketTs, "", item, now.Unix())
 		return item
@@ -250,11 +397,12 @@ func probeSingleGroup(ctx context.Context, testUserID int, groupName string, mod
 	channels, err := model.GetEnabledChannelsForGroup(groupName, probeModel)
 	if err != nil || len(channels) == 0 {
 		item := GroupProbeRunItem{
-			Group:   groupName,
-			Model:   probeModel,
-			Kind:    "chat",
-			Success: false,
-			Error:   "no available channel",
+			Group:    groupName,
+			Model:    probeModel,
+			Kind:     "chat",
+			Success:  false,
+			Error:    "no available channel",
+			ProbedAt: now.Unix(),
 		}
 		recordGroupProbeRow(groupName, bucketTs, probeModel, item, now.Unix())
 		return item
@@ -279,7 +427,8 @@ func probeSingleGroup(ctx context.Context, testUserID int, groupName string, mod
 		}
 	}
 
-	recordGroupProbeRow(groupName, bucketTs, probeModel, lastItem, now.Unix())
+	lastItem.ProbedAt = time.Now().Unix()
+	recordGroupProbeRow(groupName, bucketTs, probeModel, lastItem, lastItem.ProbedAt)
 	return lastItem
 }
 
@@ -329,12 +478,14 @@ func probeGroupChatOnce(parentCtx context.Context, testUserID int, groupName str
 			errMsg = errMsg[:220]
 		}
 		return GroupProbeRunItem{
-			Group:     groupName,
-			Model:     probeModel,
-			Kind:      "chat",
-			Success:   false,
-			LatencyMs: elapsedMs,
-			Error:     errMsg,
+			Group:       groupName,
+			Model:       probeModel,
+			Kind:        "chat",
+			Success:     false,
+			LatencyMs:   elapsedMs,
+			ChannelId:   channel.Id,
+			ChannelName: channel.Name,
+			Error:       errMsg,
 		}
 	}
 
@@ -343,22 +494,24 @@ func probeGroupChatOnce(parentCtx context.Context, testUserID int, groupName str
 		latMs = elapsedMs
 	}
 	return GroupProbeRunItem{
-		Group:     groupName,
-		Model:     probeModel,
-		Kind:      "chat",
-		Success:   true,
-		LatencyMs: latMs,
-		TtftMs:    res.ttftMs,
+		Group:       groupName,
+		Model:       probeModel,
+		Kind:        "chat",
+		Success:     true,
+		LatencyMs:   latMs,
+		TtftMs:      res.ttftMs,
+		ChannelId:   channel.Id,
+		ChannelName: channel.Name,
 	}
 }
 
-func probeImageGroup(parentCtx context.Context, groupName string, probeModel string) GroupProbeRunItem {
+func probeUpstreamConnectivity(parentCtx context.Context, groupName string, probeModel string) GroupProbeRunItem {
 	channels, err := model.GetEnabledChannelsForGroup(groupName, "")
 	if err != nil || len(channels) == 0 {
 		return GroupProbeRunItem{
 			Group:   groupName,
 			Model:   probeModel,
-			Kind:    "image_upstream",
+			Kind:    "connectivity",
 			Success: false,
 			Error:   "no available channel",
 		}
@@ -367,6 +520,8 @@ func probeImageGroup(parentCtx context.Context, groupName string, probeModel str
 	client := &http.Client{Timeout: groupProbeImageTimeout}
 	var lastErr string
 	var lastMs int64
+	var lastChId int
+	var lastChName string
 
 	for _, ch := range channels {
 		base := strings.TrimRight(strings.TrimSpace(ch.GetBaseURL()), "/")
@@ -381,17 +536,21 @@ func probeImageGroup(parentCtx context.Context, groupName string, probeModel str
 		if key == "" {
 			continue
 		}
+		lastChId = ch.Id
+		lastChName = ch.Name
 
 		// Try free /v1/balance first, fallback to /v1/models on 401/403/404.
 		status, ms, reqErr := probeHTTPGet(parentCtx, client, baseV1+"/balance", key)
 		lastMs = ms
 		if reqErr == nil && status == http.StatusOK {
 			return GroupProbeRunItem{
-				Group:     groupName,
-				Model:     probeModel,
-				Kind:      "image_upstream",
-				Success:   true,
-				LatencyMs: ms,
+				Group:       groupName,
+				Model:       probeModel,
+				Kind:        "connectivity",
+				Success:     true,
+				LatencyMs:   ms,
+				ChannelId:   ch.Id,
+				ChannelName: ch.Name,
 			}
 		}
 		if reqErr == nil && (status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusNotFound) {
@@ -399,11 +558,13 @@ func probeImageGroup(parentCtx context.Context, groupName string, probeModel str
 			lastMs = ms2
 			if reqErr2 == nil && status2 == http.StatusOK {
 				return GroupProbeRunItem{
-					Group:     groupName,
-					Model:     probeModel,
-					Kind:      "image_upstream",
-					Success:   true,
-					LatencyMs: ms2,
+					Group:       groupName,
+					Model:       probeModel,
+					Kind:        "connectivity",
+					Success:     true,
+					LatencyMs:   ms2,
+					ChannelId:   ch.Id,
+					ChannelName: ch.Name,
 				}
 			}
 			if reqErr2 != nil {
@@ -424,12 +585,14 @@ func probeImageGroup(parentCtx context.Context, groupName string, probeModel str
 		lastErr = lastErr[:220]
 	}
 	return GroupProbeRunItem{
-		Group:     groupName,
-		Model:     probeModel,
-		Kind:      "image_upstream",
-		Success:   false,
-		LatencyMs: lastMs,
-		Error:     lastErr,
+		Group:       groupName,
+		Model:       probeModel,
+		Kind:        "connectivity",
+		Success:     false,
+		LatencyMs:   lastMs,
+		ChannelId:   lastChId,
+		ChannelName: lastChName,
+		Error:       lastErr,
 	}
 }
 
@@ -477,18 +640,27 @@ func recordGroupProbeRow(groupName string, bucketTs int64, probeModel string, it
 		ttftSum = item.TtftMs
 		ttftCount = 1
 	}
+	chName := item.ChannelName
+	if len(chName) > 120 {
+		chName = chName[:120]
+	}
 	err := model.UpsertGroupHealthProbe(&model.GroupHealthProbe{
-		Group:          groupName,
-		BucketTs:       bucketTs,
-		ProbeModel:     probeModel,
-		ProbeCount:     1,
-		SuccessCount:   successCount,
-		TotalLatencyMs: max(item.LatencyMs, 0),
-		TtftSumMs:      ttftSum,
-		TtftCount:      ttftCount,
-		LastProbeAt:    nowTs,
-		LastSuccess:    item.Success,
-		LastError:      item.Error,
+		Group:           groupName,
+		BucketTs:        bucketTs,
+		ProbeModel:      probeModel,
+		ProbeCount:      1,
+		SuccessCount:    successCount,
+		TotalLatencyMs:  max(item.LatencyMs, 0),
+		TtftSumMs:       ttftSum,
+		TtftCount:       ttftCount,
+		LastProbeAt:     nowTs,
+		LastSuccess:     item.Success,
+		LastError:       item.Error,
+		LastChannelId:   item.ChannelId,
+		LastChannelName: chName,
+		LastKind:        item.Kind,
+		LastLatencyMs:   max(item.LatencyMs, 0),
+		LastTtftMs:      max(item.TtftMs, 0),
 	})
 	if err != nil {
 		common.SysError(fmt.Sprintf("failed to save group health probe group=%s: %v", groupName, err))

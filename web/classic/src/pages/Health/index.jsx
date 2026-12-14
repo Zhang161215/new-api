@@ -2,11 +2,19 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dropdown, Empty, Skeleton } from '@douyinfe/semi-ui';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronsUpDown, Play, RefreshCw } from 'lucide-react';
+import {
+  Activity,
+  Check,
+  ChevronsUpDown,
+  Play,
+  RefreshCw,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { API, isAdmin, showError, showSuccess } from '../../helpers';
 import GroupHealthCard from './components/GroupHealthCard';
 import GroupDetailModal from './components/GroupDetailModal';
 import SupportedModelsModal from './components/SupportedModelsModal';
+import GroupHealthManagePanel from './components/GroupHealthManagePanel';
 import { PLATFORM_ORDER, renderPlatformIcon } from './utils';
 import './health.css';
 
@@ -86,6 +94,37 @@ const HealthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isConsole = location.pathname.startsWith('/console');
+  const adminUser = isAdmin();
+
+  const initialTab = useMemo(() => {
+    if (!adminUser) return 'overview';
+    const params = new URLSearchParams(location.search);
+    return params.get('tab') === 'manage' ? 'manage' : 'overview';
+  }, [adminUser, location.search]);
+
+  const [activeTab, setActiveTab] = useState(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const switchTab = useCallback(
+    (nextTab) => {
+      if (nextTab === 'manage' && !adminUser) return;
+      setActiveTab(nextTab);
+      const params = new URLSearchParams(location.search);
+      if (nextTab === 'manage') {
+        params.set('tab', 'manage');
+      } else {
+        params.delete('tab');
+      }
+      const searchStr = params.toString();
+      navigate(
+        `${location.pathname}${searchStr ? `?${searchStr}` : ''}`,
+        { replace: true },
+      );
+    },
+    [adminUser, location.pathname, location.search, navigate],
+  );
 
   const [groups, setGroups] = useState([]);
   const [overallStatus, setOverallStatus] = useState('no_data');
@@ -146,8 +185,9 @@ const HealthPage = () => {
     };
   }, [fetchHealth]);
 
-  // Countdown + auto-refresh timer (pauses cleanly when tab is hidden).
+  // Countdown + auto-refresh timer (pauses cleanly when tab is hidden or in manage view).
   useEffect(() => {
+    if (activeTab !== 'overview') return undefined;
     setCountdown(refreshInterval);
     const timer = setInterval(() => {
       if (document.hidden) return;
@@ -160,7 +200,7 @@ const HealthPage = () => {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [refreshInterval, fetchHealth]);
+  }, [refreshInterval, fetchHealth, activeTab]);
 
   const handleManualRefresh = () => {
     setCountdown(refreshInterval);
@@ -307,78 +347,122 @@ const HealthPage = () => {
         {/* Top Header */}
         <div className='ch-header'>
           <div className='ch-header-left'>
-            <h1 className='ch-title'>{t('渠道状态')}</h1>
+            <h1 className='ch-title'>
+              {activeTab === 'manage' ? t('渠道监测管理') : t('渠道状态')}
+            </h1>
             <p className='ch-subtitle'>
-              {t(
-                '仅展示服务健康概况，不公开站点请求数量、逐请求记录或内部渠道信息。',
-              )}
+              {activeTab === 'manage'
+                ? t(
+                    '管理各分组公开展示、监控模型、探测方式、独立间隔，并查看最近主动探测与故障诊断。',
+                  )
+                : t(
+                    '仅展示服务健康概况，不公开站点请求数量、逐请求记录或内部渠道信息。',
+                  )}
             </p>
           </div>
 
           <div className='ch-header-right'>
-            <span className={`ch-overall-status ${overallMeta.cls}`}>
-              <span className='ch-status-dot' aria-hidden='true' />
-              <span>{overallMeta.label}</span>
-            </span>
-
-            {isAdmin() && (
-              <button
-                type='button'
-                className={`ch-action-pill ${probingNow ? 'is-disabled' : ''}`}
-                disabled={probingNow}
-                onClick={handleTriggerProbe}
-              >
-                <Play size={12.5} />
-                <span>{probingNow ? t('检测中...') : t('立即检测')}</span>
-              </button>
+            {adminUser && (
+              <div className='ch-view-switch' role='tablist'>
+                <button
+                  type='button'
+                  role='tab'
+                  aria-selected={activeTab === 'overview'}
+                  className={`ch-view-tab ${activeTab === 'overview' ? 'is-active' : ''}`}
+                  onClick={() => switchTab('overview')}
+                >
+                  <Activity size={13.5} />
+                  <span>{t('状态总览')}</span>
+                </button>
+                <button
+                  type='button'
+                  role='tab'
+                  aria-selected={activeTab === 'manage'}
+                  className={`ch-view-tab ${activeTab === 'manage' ? 'is-active' : ''}`}
+                  onClick={() => switchTab('manage')}
+                >
+                  <SlidersHorizontal size={13.5} />
+                  <span>{t('监测管理')}</span>
+                </button>
+              </div>
             )}
 
-            <button
-              type='button'
-              className={`ch-icon-pill-btn ${refreshing ? 'is-spinning' : ''}`}
-              title={t('刷新')}
-              aria-label={t('刷新')}
-              onClick={handleManualRefresh}
-            >
-              <RefreshCw size={14} />
-            </button>
+            {activeTab === 'overview' && (
+              <>
+                <span className={`ch-overall-status ${overallMeta.cls}`}>
+                  <span className='ch-status-dot' aria-hidden='true' />
+                  <span>{overallMeta.label}</span>
+                </span>
 
-            <Dropdown
-              trigger='click'
-              position='bottomRight'
-              render={
-                <Dropdown.Menu className='ch-dropdown-menu'>
-                  {REFRESH_INTERVALS.map((sec) => (
-                    <Dropdown.Item
-                      key={sec}
-                      active={refreshInterval === sec}
-                      onClick={() => setRefreshInterval(sec)}
-                    >
-                      <span className='ch-dd-item'>
-                        <span>{sec}s</span>
-                        {refreshInterval === sec ? <Check size={13} /> : null}
-                      </span>
-                    </Dropdown.Item>
-                  ))}
-                </Dropdown.Menu>
-              }
-            >
-              <button
-                type='button'
-                className='ch-interval-pill'
-                aria-label={t('自动刷新间隔')}
-              >
-                <span>{refreshInterval}s</span>
-                <ChevronsUpDown size={13} />
-              </button>
-            </Dropdown>
+                {adminUser && (
+                  <button
+                    type='button'
+                    className={`ch-action-pill ${probingNow ? 'is-disabled' : ''}`}
+                    disabled={probingNow}
+                    onClick={handleTriggerProbe}
+                  >
+                    <Play size={12.5} />
+                    <span>{probingNow ? t('检测中...') : t('立即检测')}</span>
+                  </button>
+                )}
 
-            <span className='ch-countdown' aria-live='off'>
-              {countdown}s
-            </span>
+                <button
+                  type='button'
+                  className={`ch-icon-pill-btn ${refreshing ? 'is-spinning' : ''}`}
+                  title={t('刷新')}
+                  aria-label={t('刷新')}
+                  onClick={handleManualRefresh}
+                >
+                  <RefreshCw size={14} />
+                </button>
+
+                <Dropdown
+                  trigger='click'
+                  position='bottomRight'
+                  render={
+                    <Dropdown.Menu className='ch-dropdown-menu'>
+                      {REFRESH_INTERVALS.map((sec) => (
+                        <Dropdown.Item
+                          key={sec}
+                          active={refreshInterval === sec}
+                          onClick={() => setRefreshInterval(sec)}
+                        >
+                          <span className='ch-dd-item'>
+                            <span>{sec}s</span>
+                            {refreshInterval === sec ? (
+                              <Check size={13} />
+                            ) : null}
+                          </span>
+                        </Dropdown.Item>
+                      ))}
+                    </Dropdown.Menu>
+                  }
+                >
+                  <button
+                    type='button'
+                    className='ch-interval-pill'
+                    aria-label={t('自动刷新间隔')}
+                  >
+                    <span>{refreshInterval}s</span>
+                    <ChevronsUpDown size={13} />
+                  </button>
+                </Dropdown>
+
+                <span className='ch-countdown' aria-live='off'>
+                  {countdown}s
+                </span>
+              </>
+            )}
           </div>
         </div>
 
+        {activeTab === 'manage' && adminUser ? (
+          <GroupHealthManagePanel
+            onConfigSaved={() => fetchHealth({ silent: true })}
+            onProbeCompleted={() => fetchHealth({ silent: true })}
+          />
+        ) : (
+          <>
         {/* Platform Filter Pills */}
         <div className='ch-platform-bar' role='group' aria-label={t('平台')}>
           <button
@@ -539,6 +623,8 @@ const HealthPage = () => {
               />
             ))}
           </div>
+        )}
+          </>
         )}
       </div>
 

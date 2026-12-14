@@ -9,18 +9,23 @@ import (
 // GroupHealthProbe stores hourly aggregated active health probe results per user group.
 // Cache hit rates remain sourced from real-traffic perf_metrics so probes never dilute cache stats.
 type GroupHealthProbe struct {
-	Id             int    `json:"id" gorm:"primaryKey"`
-	Group          string `json:"group" gorm:"column:group;size:64;uniqueIndex:idx_ghp_group_bucket,priority:1"`
-	BucketTs       int64  `json:"bucket_ts" gorm:"uniqueIndex:idx_ghp_group_bucket,priority:2;index:idx_ghp_bucket_ts"`
-	ProbeModel     string `json:"probe_model" gorm:"size:128;default:''"`
-	ProbeCount     int64  `json:"-" gorm:"default:0"`
-	SuccessCount   int64  `json:"-" gorm:"default:0"`
-	TotalLatencyMs int64  `json:"-" gorm:"default:0"`
-	TtftSumMs      int64  `json:"-" gorm:"default:0"`
-	TtftCount      int64  `json:"-" gorm:"default:0"`
-	LastProbeAt    int64  `json:"last_probe_at" gorm:"default:0"`
-	LastSuccess    bool   `json:"last_success" gorm:"default:false"`
-	LastError      string `json:"-" gorm:"size:255;default:''"`
+	Id              int    `json:"id" gorm:"primaryKey"`
+	Group           string `json:"group" gorm:"column:group;size:64;uniqueIndex:idx_ghp_group_bucket,priority:1"`
+	BucketTs        int64  `json:"bucket_ts" gorm:"uniqueIndex:idx_ghp_group_bucket,priority:2;index:idx_ghp_bucket_ts"`
+	ProbeModel      string `json:"probe_model" gorm:"size:128;default:''"`
+	ProbeCount      int64  `json:"probe_count" gorm:"default:0"`
+	SuccessCount    int64  `json:"success_count" gorm:"default:0"`
+	TotalLatencyMs  int64  `json:"total_latency_ms" gorm:"default:0"`
+	TtftSumMs       int64  `json:"ttft_sum_ms" gorm:"default:0"`
+	TtftCount       int64  `json:"ttft_count" gorm:"default:0"`
+	LastProbeAt     int64  `json:"last_probe_at" gorm:"default:0;index:idx_ghp_last_probe_at"`
+	LastSuccess     bool   `json:"last_success" gorm:"default:false"`
+	LastError       string `json:"last_error" gorm:"size:255;default:''"`
+	LastChannelId   int    `json:"last_channel_id" gorm:"default:0"`
+	LastChannelName string `json:"last_channel_name" gorm:"size:128;default:''"`
+	LastKind        string `json:"last_kind" gorm:"size:32;default:''"`
+	LastLatencyMs   int64  `json:"last_latency_ms" gorm:"default:0"`
+	LastTtftMs      int64  `json:"last_ttft_ms" gorm:"default:0"`
 }
 
 func (GroupHealthProbe) TableName() string {
@@ -37,15 +42,20 @@ func UpsertGroupHealthProbe(row *GroupHealthProbe) error {
 			{Name: "bucket_ts"},
 		},
 		DoUpdates: clause.Assignments(map[string]any{
-			"probe_model":      row.ProbeModel,
-			"probe_count":      gorm.Expr("group_health_probes.probe_count + ?", row.ProbeCount),
-			"success_count":    gorm.Expr("group_health_probes.success_count + ?", row.SuccessCount),
-			"total_latency_ms": gorm.Expr("group_health_probes.total_latency_ms + ?", row.TotalLatencyMs),
-			"ttft_sum_ms":      gorm.Expr("group_health_probes.ttft_sum_ms + ?", row.TtftSumMs),
-			"ttft_count":       gorm.Expr("group_health_probes.ttft_count + ?", row.TtftCount),
-			"last_probe_at":    row.LastProbeAt,
-			"last_success":     row.LastSuccess,
-			"last_error":       row.LastError,
+			"probe_model":       row.ProbeModel,
+			"probe_count":       gorm.Expr("group_health_probes.probe_count + ?", row.ProbeCount),
+			"success_count":     gorm.Expr("group_health_probes.success_count + ?", row.SuccessCount),
+			"total_latency_ms":  gorm.Expr("group_health_probes.total_latency_ms + ?", row.TotalLatencyMs),
+			"ttft_sum_ms":       gorm.Expr("group_health_probes.ttft_sum_ms + ?", row.TtftSumMs),
+			"ttft_count":        gorm.Expr("group_health_probes.ttft_count + ?", row.TtftCount),
+			"last_probe_at":     row.LastProbeAt,
+			"last_success":      row.LastSuccess,
+			"last_error":        row.LastError,
+			"last_channel_id":   row.LastChannelId,
+			"last_channel_name": row.LastChannelName,
+			"last_kind":         row.LastKind,
+			"last_latency_ms":   row.LastLatencyMs,
+			"last_ttft_ms":      row.LastTtftMs,
 		}),
 	}).Create(row).Error
 }
@@ -70,11 +80,83 @@ func GetLatestGroupHealthProbeTime() (int64, error) {
 	return ts, err
 }
 
+// GetLatestGroupHealthProbePerGroup returns the latest probe record for each group.
+func GetLatestGroupHealthProbePerGroup(groups []string) (map[string]GroupHealthProbe, error) {
+	result := make(map[string]GroupHealthProbe)
+	if DB == nil || !DB.Migrator().HasTable(&GroupHealthProbe{}) {
+		return result, nil
+	}
+	var rows []GroupHealthProbe
+	query := DB.Model(&GroupHealthProbe{}).Where("last_probe_at > 0")
+	if groups != nil {
+		if len(groups) == 0 {
+			return result, nil
+		}
+		query = query.Where(commonGroupCol+" IN ?", groups)
+	}
+	// Limit scan to recent rows ordered newest first and pick the first per group.
+	if err := query.Order("last_probe_at DESC").Limit(500).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if _, exists := result[r.Group]; !exists {
+			result[r.Group] = r
+		}
+	}
+	return result, nil
+}
+
+// GetRecentGroupHealthProbes returns recent hourly probe records ordered by last_probe_at DESC.
+func GetRecentGroupHealthProbes(limit int) ([]GroupHealthProbe, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	if DB == nil || !DB.Migrator().HasTable(&GroupHealthProbe{}) {
+		return []GroupHealthProbe{}, nil
+	}
+	var rows []GroupHealthProbe
+	err := DB.Model(&GroupHealthProbe{}).
+		Where("last_probe_at > 0").
+		Order("last_probe_at DESC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
 func DeleteGroupHealthProbesBefore(cutoffTs int64) error {
 	if cutoffTs <= 0 {
 		return nil
 	}
 	return DB.Where("bucket_ts < ?", cutoffTs).Delete(&GroupHealthProbe{}).Error
+}
+
+// GetEnabledChannelCountsByGroup returns the number of distinct enabled channels serving each group.
+func GetEnabledChannelCountsByGroup(groups []string) (map[string]int, error) {
+	counts := make(map[string]int)
+	if len(groups) == 0 {
+		return counts, nil
+	}
+	type row struct {
+		GroupName string `gorm:"column:group_name"`
+		Cnt       int    `gorm:"column:cnt"`
+	}
+	var rows []row
+	err := DB.Table("abilities").
+		Select("abilities."+commonGroupCol+" AS group_name, COUNT(DISTINCT abilities.channel_id) AS cnt").
+		Joins("JOIN channels ON channels.id = abilities.channel_id").
+		Where("abilities."+commonGroupCol+" IN ? AND abilities.enabled = ? AND channels.status = ?", groups, true, common.ChannelStatusEnabled).
+		Group("abilities." + commonGroupCol).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		counts[r.GroupName] = r.Cnt
+	}
+	return counts, nil
 }
 
 // GetEnabledChannelsForGroup returns enabled channels serving (group, modelName)
