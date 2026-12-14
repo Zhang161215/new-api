@@ -419,6 +419,22 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	adminRejectReason := common.GetContextKeyString(ctx, constant.ContextKeyAdminRejectReason)
 	summary := calculateTextQuotaSummary(ctx, relayInfo, billingUsage)
 	relayInfo.PerformanceOutputTokens = int64(summary.CompletionTokens)
+	{
+		cacheRead := int64(summary.CacheTokens)
+		totalInput := int64(summary.PromptTokens)
+		if summary.IsClaudeUsageSemantic || cacheRead > totalInput {
+			totalInput = int64(summary.PromptTokens) + cacheRead + int64(summary.CacheCreationTokens)
+		}
+		if cacheRead > totalInput {
+			cacheRead = totalInput
+		}
+		if totalInput > 0 {
+			relayInfo.PerformancePromptTokens = totalInput
+			if cacheRead > 0 {
+				relayInfo.PerformanceCacheTokens = cacheRead
+			}
+		}
+	}
 
 	var tieredResult *billingexpr.TieredResult
 	var tieredTokens billingexpr.TokenParams

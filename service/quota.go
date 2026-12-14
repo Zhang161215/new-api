@@ -319,6 +319,19 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 
 	useTimeSeconds := time.Now().Unix() - relayInfo.StartTime.Unix()
 	relayInfo.PerformanceOutputTokens = int64(usage.CompletionTokens)
+	{
+		cacheRead := int64(usage.PromptTokensDetails.CachedTokens)
+		totalInput := int64(usage.PromptTokens)
+		if cacheRead > totalInput {
+			totalInput += cacheRead
+		}
+		if totalInput > 0 {
+			relayInfo.PerformancePromptTokens = totalInput
+			if cacheRead > 0 {
+				relayInfo.PerformanceCacheTokens = cacheRead
+			}
+		}
+	}
 	textInputTokens := usage.PromptTokensDetails.TextTokens
 	textOutTokens := usage.CompletionTokenDetails.TextTokens
 

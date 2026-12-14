@@ -66,6 +66,7 @@ const Invite = lazy(() => import('./pages/Invite'));
 const UserTicketList = lazy(() => import('./pages/Ticket/UserTicketList'));
 const AdminTicketList = lazy(() => import('./pages/Ticket/AdminTicketList'));
 const TicketChatDetail = lazy(() => import('./pages/Ticket/TicketChatDetail'));
+const Health = lazy(() => import('./pages/Health'));
 
 function DynamicOAuth2Callback() {
   const { provider } = useParams();
@@ -96,6 +97,23 @@ function App() {
       }
     }
     return false; // 默认不需要登录
+  }, [statusState?.status?.HeaderNavModules]);
+
+  // 获取渠道状态权限配置
+  const healthRequireAuth = useMemo(() => {
+    const headerNavModulesConfig = statusState?.status?.HeaderNavModules;
+    if (headerNavModulesConfig) {
+      try {
+        const modules = JSON.parse(headerNavModulesConfig);
+        if (typeof modules.health === 'boolean' || modules.health === undefined) {
+          return false;
+        }
+        return modules.health?.requireAuth === true;
+      } catch (error) {
+        return false;
+      }
+    }
+    return false;
   }, [statusState?.status?.HeaderNavModules]);
 
   return (
@@ -381,6 +399,16 @@ function App() {
           }
         />
         <Route
+          path='/console/health'
+          element={
+            <PrivateRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Health />
+              </Suspense>
+            </PrivateRoute>
+          }
+        />
+        <Route
           path='/console/daily-ranking'
           element={
             <AdminRoute>
@@ -433,6 +461,25 @@ function App() {
             ) : (
               <Suspense fallback={<Loading></Loading>} key={location.pathname}>
                 <Pricing />
+              </Suspense>
+            )
+          }
+        />
+        <Route
+          path='/health'
+          element={
+            healthRequireAuth ? (
+              <PrivateRoute>
+                <Suspense
+                  fallback={<Loading></Loading>}
+                  key={location.pathname}
+                >
+                  <Health />
+                </Suspense>
+              </PrivateRoute>
+            ) : (
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Health />
               </Suspense>
             )
           }

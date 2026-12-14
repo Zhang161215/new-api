@@ -46,6 +46,10 @@ export default function SettingsHeaderNavModules(props) {
       enabled: true,
       requireAuth: false, // 默认不需要登录鉴权
     },
+    health: {
+      enabled: true,
+      requireAuth: false,
+    },
     docs: true,
     about: true,
   });
@@ -54,10 +58,12 @@ export default function SettingsHeaderNavModules(props) {
   function handleHeaderNavModuleChange(moduleKey) {
     return (checked) => {
       const newModules = { ...headerNavModules };
-      if (moduleKey === 'pricing') {
-        // 对于pricing模块，只更新enabled属性
+      if (moduleKey === 'pricing' || moduleKey === 'health') {
+        // 对于带权限子配置的模块，只更新enabled属性
         newModules[moduleKey] = {
-          ...newModules[moduleKey],
+          ...(typeof newModules[moduleKey] === 'object'
+            ? newModules[moduleKey]
+            : { requireAuth: false }),
           enabled: checked,
         };
       } else {
@@ -67,14 +73,18 @@ export default function SettingsHeaderNavModules(props) {
     };
   }
 
-  // 处理模型广场权限控制变更
-  function handlePricingAuthChange(checked) {
-    const newModules = { ...headerNavModules };
-    newModules.pricing = {
-      ...newModules.pricing,
-      requireAuth: checked,
+  // 处理需要登录访问子开关变更
+  function handleModuleAuthChange(moduleKey) {
+    return (checked) => {
+      const newModules = { ...headerNavModules };
+      newModules[moduleKey] = {
+        ...(typeof newModules[moduleKey] === 'object'
+          ? newModules[moduleKey]
+          : { enabled: true }),
+        requireAuth: checked,
+      };
+      setHeaderNavModules(newModules);
     };
-    setHeaderNavModules(newModules);
   }
 
   // 重置顶栏模块为默认配置
@@ -83,6 +93,10 @@ export default function SettingsHeaderNavModules(props) {
       home: true,
       console: true,
       pricing: {
+        enabled: true,
+        requireAuth: false,
+      },
+      health: {
         enabled: true,
         requireAuth: false,
       },
@@ -141,6 +155,17 @@ export default function SettingsHeaderNavModules(props) {
             requireAuth: false, // 默认不需要登录鉴权
           };
         }
+        if (modules.health === undefined) {
+          modules.health = {
+            enabled: true,
+            requireAuth: false,
+          };
+        } else if (typeof modules.health === 'boolean') {
+          modules.health = {
+            enabled: modules.health,
+            requireAuth: false,
+          };
+        }
 
         setHeaderNavModules(modules);
       } catch (error) {
@@ -149,6 +174,10 @@ export default function SettingsHeaderNavModules(props) {
           home: true,
           console: true,
           pricing: {
+            enabled: true,
+            requireAuth: false,
+          },
+          health: {
             enabled: true,
             requireAuth: false,
           },
@@ -177,6 +206,14 @@ export default function SettingsHeaderNavModules(props) {
       title: t('模型广场'),
       description: t('模型定价，需要登录访问'),
       hasSubConfig: true, // 标识该模块有子配置
+      authDesc: t('开启后未登录用户无法访问模型广场'),
+    },
+    {
+      key: 'health',
+      title: t('渠道状态'),
+      description: t('服务渠道可用率与延迟监测'),
+      hasSubConfig: true,
+      authDesc: t('开启后未登录用户无法访问渠道状态页'),
     },
     {
       key: 'docs',
@@ -245,7 +282,7 @@ export default function SettingsHeaderNavModules(props) {
                   <div style={{ marginLeft: '16px' }}>
                     <Switch
                       checked={
-                        module.key === 'pricing'
+                        module.hasSubConfig
                           ? headerNavModules[module.key]?.enabled
                           : headerNavModules[module.key]
                       }
@@ -255,11 +292,9 @@ export default function SettingsHeaderNavModules(props) {
                   </div>
                 </div>
 
-                {/* 为模型广场添加权限控制子开关 */}
-                {module.key === 'pricing' &&
-                  (module.key === 'pricing'
-                    ? headerNavModules[module.key]?.enabled
-                    : headerNavModules[module.key]) && (
+                {/* 为支持权限控制的模块添加子开关 */}
+                {module.hasSubConfig &&
+                  headerNavModules[module.key]?.enabled && (
                     <div
                       style={{
                         borderTop: '1px solid var(--semi-color-border)',
@@ -295,15 +330,15 @@ export default function SettingsHeaderNavModules(props) {
                               display: 'block',
                             }}
                           >
-                            {t('开启后未登录用户无法访问模型广场')}
+                            {module.authDesc}
                           </Text>
                         </div>
                         <div style={{ marginLeft: '16px' }}>
                           <Switch
                             checked={
-                              headerNavModules.pricing?.requireAuth || false
+                              headerNavModules[module.key]?.requireAuth || false
                             }
-                            onChange={handlePricingAuthChange}
+                            onChange={handleModuleAuthChange(module.key)}
                             size='default'
                           />
                         </div>

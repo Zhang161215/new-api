@@ -67,6 +67,8 @@ func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr 
 		Success:      outcome == OutcomeSuccess,
 		OutputTokens: outputTokens,
 		GenerationMs: generationMs,
+		PromptTokens: info.PerformancePromptTokens,
+		CacheTokens:  info.PerformanceCacheTokens,
 	})
 }
 
@@ -95,6 +97,8 @@ func (c *counters) merge(v counters) {
 	c.ttftCount += v.ttftCount
 	c.outputTokens += v.outputTokens
 	c.generationMs += v.generationMs
+	c.promptTokens += v.promptTokens
+	c.cacheTokens += v.cacheTokens
 }
 
 // FlushAll 停机前把内存里所有桶（含当前小时）落库。上游只落已结束的小时桶，
@@ -118,6 +122,8 @@ func FlushAll() {
 			TtftCount:      drained.ttftCount,
 			OutputTokens:   drained.outputTokens,
 			GenerationMs:   drained.generationMs,
+			PromptTokens:   drained.promptTokens,
+			CacheTokens:    drained.cacheTokens,
 		})
 		if err != nil {
 			bucket.addCounters(drained)

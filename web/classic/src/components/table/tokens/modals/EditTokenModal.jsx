@@ -79,7 +79,7 @@ const EditTokenModal = (props) => {
     model_limits_enabled: false,
     model_limits: [],
     allow_ips: '',
-    group: '',
+    group: props.editingToken?.group || '',
     cross_group_retry: false,
     tokenCount: 1,
   });
@@ -201,7 +201,19 @@ const EditTokenModal = (props) => {
     } else {
       formApiRef.current?.reset();
     }
-  }, [props.visiable, props.editingToken.id]);
+  }, [props.visiable, props.editingToken.id, props.editingToken.group]);
+
+  useEffect(() => {
+    if (
+      props.visiable &&
+      !isEdit &&
+      props.editingToken?.group &&
+      groups.length > 0 &&
+      formApiRef.current
+    ) {
+      formApiRef.current.setValue('group', props.editingToken.group);
+    }
+  }, [props.visiable, isEdit, props.editingToken?.group, groups]);
 
   const generateRandomSuffix = () => {
     const characters =
@@ -352,9 +364,14 @@ const EditTokenModal = (props) => {
     >
       <Spin spinning={loading}>
         <Form
-          key={isEdit ? 'edit' : 'new'}
+          key={isEdit ? 'edit' : `new-${props.editingToken?.group || ''}`}
           initValues={getInitValues()}
-          getFormApi={(api) => (formApiRef.current = api)}
+          getFormApi={(api) => {
+            formApiRef.current = api;
+            if (!isEdit && props.editingToken?.group) {
+              api.setValue('group', props.editingToken.group);
+            }
+          }}
           onSubmit={submit}
         >
           {({ values }) => (

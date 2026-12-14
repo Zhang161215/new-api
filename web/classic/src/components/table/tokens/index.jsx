@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Notification,
   Button,
@@ -382,6 +383,18 @@ function TokensPage() {
     // Translation
     t,
   } = tokensData;
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const createGroup = searchParams.get('create');
+    if (createGroup) {
+      setEditingToken({ id: undefined, group: createGroup });
+      setShowEdit(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('create');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, setEditingToken, setShowEdit]);
 
   return (
     <>

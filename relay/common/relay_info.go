@@ -233,6 +233,8 @@ type RelayInfo struct {
 	// PerformanceOutputTokens is captured by settlement and sampled once at
 	// the request boundary, independently of billing success or failure.
 	PerformanceOutputTokens      int64
+	PerformancePromptTokens      int64
+	PerformanceCacheTokens       int64
 	PerformanceBusinessRejection bool
 
 	// convOptions caches the converter settings snapshot (see ConvOptions).

@@ -556,6 +556,12 @@ func recordRedis(key bucketKey, sample Sample) {
 		pipe.HIncrBy(ctx, redisKey, "out", sample.OutputTokens)
 		pipe.HIncrBy(ctx, redisKey, "gen_ms", sample.GenerationMs)
 	}
+	if sample.PromptTokens > 0 {
+		pipe.HIncrBy(ctx, redisKey, "in", sample.PromptTokens)
+		if sample.CacheTokens > 0 {
+			pipe.HIncrBy(ctx, redisKey, "cache", min(sample.CacheTokens, sample.PromptTokens))
+		}
+	}
 	pipe.Expire(ctx, redisKey, time.Hour)
 	_, _ = pipe.Exec(ctx)
 }

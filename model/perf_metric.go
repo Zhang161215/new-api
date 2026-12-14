@@ -20,6 +20,8 @@ type PerfMetric struct {
 	TtftCount      int64  `json:"-" gorm:"default:0"`
 	OutputTokens   int64  `json:"-" gorm:"default:0"`
 	GenerationMs   int64  `json:"-" gorm:"default:0"`
+	PromptTokens   int64  `json:"-" gorm:"default:0"`
+	CacheTokens    int64  `json:"-" gorm:"default:0"`
 }
 
 func (PerfMetric) TableName() string {
@@ -44,6 +46,8 @@ func UpsertPerfMetric(metric *PerfMetric) error {
 			"ttft_count":       gorm.Expr("perf_metrics.ttft_count + ?", metric.TtftCount),
 			"output_tokens":    gorm.Expr("perf_metrics.output_tokens + ?", metric.OutputTokens),
 			"generation_ms":    gorm.Expr("perf_metrics.generation_ms + ?", metric.GenerationMs),
+			"prompt_tokens":    gorm.Expr("perf_metrics.prompt_tokens + ?", metric.PromptTokens),
+			"cache_tokens":     gorm.Expr("perf_metrics.cache_tokens + ?", metric.CacheTokens),
 		}),
 	}).Create(metric).Error
 }
@@ -146,4 +150,48 @@ func PerfMetricStartTime(hours int) int64 {
 		hours = 24
 	}
 	return time.Now().Add(-time.Duration(hours) * time.Hour).Unix()
+}
+
+// PerfMetricGroupBucket holds per-(group, bucket_ts) aggregated performance counters
+// for channel/group health monitoring across 24h / 30d / 12w windows.
+type PerfMetricGroupBucket struct {
+	GroupName      string `gorm:"column:group_name"`
+	BucketTs       int64  `gorm:"column:bucket_ts"`
+	RequestCount   int64  `gorm:"column:request_count"`
+	SuccessCount   int64  `gorm:"column:success_count"`
+	TotalLatencyMs int64  `gorm:"column:total_latency_ms"`
+	TtftSumMs      int64  `gorm:"column:ttft_sum_ms"`
+	TtftCount      int64  `gorm:"column:ttft_count"`
+	OutputTokens   int64  `gorm:"column:output_tokens"`
+	GenerationMs   int64  `gorm:"column:generation_ms"`
+	PromptTokens   int64  `gorm:"column:prompt_tokens"`
+	CacheTokens    int64  `gorm:"column:cache_tokens"`
+}
+
+func GetPerfMetricsGroupBuckets(startTs int64, endTs int64, groups []string) ([]PerfMetricGroupBucket, error) {
+	var rows []PerfMetricGroupBucket
+	query := DB.Model(&PerfMetric{}).
+		Select(commonGroupCol+` AS group_name, bucket_ts,
+			SUM(request_count) AS request_count,
+			SUM(success_count) AS success_count,
+			SUM(total_latency_ms) AS total_latency_ms,
+			SUM(ttft_sum_ms) AS ttft_sum_ms,
+			SUM(ttft_count) AS ttft_count,
+			SUM(output_tokens) AS output_tokens,
+			SUM(generation_ms) AS generation_ms,
+			SUM(prompt_tokens) AS prompt_tokens,
+			SUM(cache_tokens) AS cache_tokens`).
+		Where("bucket_ts >= ? AND bucket_ts <= ?", startTs, endTs)
+	if groups != nil {
+		if len(groups) == 0 {
+			return rows, nil
+		}
+		query = query.Where(commonGroupCol+" IN ?", groups)
+	}
+	err := query.
+		Group(commonGroupCol + ", bucket_ts").
+		Having("SUM(request_count) > 0").
+		Order("bucket_ts ASC").
+		Find(&rows).Error
+	return rows, err
 }

@@ -125,6 +125,8 @@ func queryRawWindow(now int64) (*rawWindow, error) {
 			ttftCount:      row.TtftCount,
 			outputTokens:   row.OutputTokens,
 			generationMs:   row.GenerationMs,
+			promptTokens:   row.PromptTokens,
+			cacheTokens:    row.CacheTokens,
 		})
 	}
 	hotBuckets.Range(func(key, value any) bool {

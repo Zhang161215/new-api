@@ -16,6 +16,8 @@ type Sample struct {
 	Success      bool
 	OutputTokens int64
 	GenerationMs int64
+	PromptTokens int64
+	CacheTokens  int64
 }
 
 type QueryParams struct {
@@ -99,6 +101,8 @@ type counters struct {
 	ttftCount      int64
 	outputTokens   int64
 	generationMs   int64
+	promptTokens   int64
+	cacheTokens    int64
 }
 
 type atomicBucket struct {
@@ -109,6 +113,8 @@ type atomicBucket struct {
 	ttftCount      atomic.Int64
 	outputTokens   atomic.Int64
 	generationMs   atomic.Int64
+	promptTokens   atomic.Int64
+	cacheTokens    atomic.Int64
 }
 
 func (b *atomicBucket) add(sample Sample) {
@@ -127,6 +133,12 @@ func (b *atomicBucket) add(sample Sample) {
 		b.outputTokens.Add(sample.OutputTokens)
 		b.generationMs.Add(sample.GenerationMs)
 	}
+	if sample.PromptTokens > 0 {
+		b.promptTokens.Add(sample.PromptTokens)
+		if sample.CacheTokens > 0 {
+			b.cacheTokens.Add(min(sample.CacheTokens, sample.PromptTokens))
+		}
+	}
 }
 
 func (b *atomicBucket) snapshot() counters {
@@ -138,6 +150,8 @@ func (b *atomicBucket) snapshot() counters {
 		ttftCount:      b.ttftCount.Load(),
 		outputTokens:   b.outputTokens.Load(),
 		generationMs:   b.generationMs.Load(),
+		promptTokens:   b.promptTokens.Load(),
+		cacheTokens:    b.cacheTokens.Load(),
 	}
 }
 
@@ -150,6 +164,8 @@ func (b *atomicBucket) drain() counters {
 		ttftCount:      b.ttftCount.Swap(0),
 		outputTokens:   b.outputTokens.Swap(0),
 		generationMs:   b.generationMs.Swap(0),
+		promptTokens:   b.promptTokens.Swap(0),
+		cacheTokens:    b.cacheTokens.Swap(0),
 	}
 }
 
@@ -174,5 +190,11 @@ func (b *atomicBucket) addCounters(c counters) {
 	}
 	if c.generationMs != 0 {
 		b.generationMs.Add(c.generationMs)
+	}
+	if c.promptTokens != 0 {
+		b.promptTokens.Add(c.promptTokens)
+	}
+	if c.cacheTokens != 0 {
+		b.cacheTokens.Add(c.cacheTokens)
 	}
 }

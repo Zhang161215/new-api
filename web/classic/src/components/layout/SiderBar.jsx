@@ -47,6 +47,7 @@ const routerMap = {
   dailyRanking: '/console/daily-ranking',
   subscription: '/console/subscription',
   log: '/console/log',
+  health: '/console/health',
   midjourney: '/console/midjourney',
   promptAudit: '/console/prompt-audit',
   setting: '/console/setting',
@@ -158,6 +159,11 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         text: t('使用日志'),
         itemKey: 'log',
         to: '/log',
+      },
+      {
+        text: t('渠道状态'),
+        itemKey: 'health',
+        to: '/console/health',
       },
       {
         text: t('运营总览'),

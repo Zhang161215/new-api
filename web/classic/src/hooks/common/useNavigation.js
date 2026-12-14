@@ -26,6 +26,7 @@ export const useNavigation = (t, docsLink, headerNavModules) => {
       home: true,
       console: true,
       pricing: true,
+      health: true,
       docs: true,
       about: true,
     };
@@ -48,6 +49,11 @@ export const useNavigation = (t, docsLink, headerNavModules) => {
         text: t('模型广场'),
         itemKey: 'pricing',
         to: '/pricing',
+      },
+      {
+        text: t('渠道状态'),
+        itemKey: 'health',
+        to: '/health',
       },
       ...(docsLink
         ? [
@@ -76,6 +82,12 @@ export const useNavigation = (t, docsLink, headerNavModules) => {
         return typeof modules.pricing === 'object'
           ? modules.pricing.enabled
           : modules.pricing;
+      }
+      if (link.itemKey === 'health') {
+        if (modules.health === undefined) return true;
+        return typeof modules.health === 'object'
+          ? modules.health.enabled
+          : modules.health;
       }
       return modules[link.itemKey] === true;
     });

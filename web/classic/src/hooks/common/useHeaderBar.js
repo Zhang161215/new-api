@@ -74,6 +74,17 @@ export const useHeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
             requireAuth: false, // 默认不需要登录鉴权
           };
         }
+        if (modules.health === undefined) {
+          modules.health = {
+            enabled: true,
+            requireAuth: false,
+          };
+        } else if (typeof modules.health === 'boolean') {
+          modules.health = {
+            enabled: modules.health,
+            requireAuth: false,
+          };
+        }
 
         return modules;
       } catch (error) {
@@ -92,6 +103,16 @@ export const useHeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
         : false; // 默认不需要登录
     }
     return false; // 默认不需要登录
+  }, [headerNavModules]);
+
+  // 获取渠道状态权限配置
+  const healthRequireAuth = useMemo(() => {
+    if (headerNavModules?.health) {
+      return typeof headerNavModules.health === 'object'
+        ? headerNavModules.health.requireAuth
+        : false;
+    }
+    return false;
   }, [headerNavModules]);
 
   const isConsoleRoute = location.pathname.startsWith('/console');
@@ -244,6 +265,7 @@ export const useHeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
     drawerOpen,
     headerNavModules,
     pricingRequireAuth,
+    healthRequireAuth,
 
     // Actions
     logout,

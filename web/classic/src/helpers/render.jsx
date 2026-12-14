@@ -86,6 +86,7 @@ import {
   ShieldCheck,
   LifeBuoy,
   Headphones,
+  Activity,
 } from 'lucide-react';
 import {
   SiAtlassian,
@@ -136,6 +137,8 @@ export function getLucideIcon(key, selected = false) {
       return <Key {...commonProps} color={iconColor} />;
     case 'log':
       return <BarChart3 {...commonProps} color={iconColor} />;
+    case 'health':
+      return <Activity {...commonProps} color={iconColor} />;
     case 'dailyRanking':
       return <PieChart {...commonProps} color={iconColor} />;
     case 'affiliateRebates':
