@@ -2,7 +2,6 @@ package perfmetrics
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -93,9 +92,15 @@ type groupHealthCacheEntry struct {
 	rows      map[string]map[int64]counters // group -> bucketTs -> counters
 }
 
+type groupHealthProbeCacheEntry struct {
+	expiresAt time.Time
+	rows      map[string]map[int64]probeCounters // group -> bucketTs -> probeCounters
+}
+
 var (
-	groupHealthCache     = map[string]groupHealthCacheEntry{}
-	groupHealthCacheLock sync.Mutex
+	groupHealthCache      = map[string]groupHealthCacheEntry{}
+	groupHealthProbeCache = map[string]groupHealthProbeCacheEntry{}
+	groupHealthCacheLock  sync.Mutex
 )
 
 // NormalizeGroupHealthRange normalizes query range parameter to hour/day/week.
@@ -192,42 +197,15 @@ func getGroupHealthMetricsAt(now time.Time, rangeKey string, groups []string, pr
 			}
 		}
 	} else {
-		realByGroup, err = loadLongRangeGroupBuckets(rangeKey, windowStart, windowEnd, groups)
+		realByGroup, err = loadLongRangeGroupBuckets(rangeKey, windowStart, windowEnd)
 		if err != nil {
 			return nil, err
 		}
 		fallbackByGroup = realByGroup
 	}
 
-	// 2. Load active scheduled probes for the window (table may not exist in isolated unit tests).
-	probesByGroup := make(map[string]map[int64]probeCounters)
-	if model.DB != nil && model.DB.Migrator().HasTable(&model.GroupHealthProbe{}) {
-		probeRows, pErr := model.GetGroupHealthProbes(windowStart, windowEnd, groups)
-		if pErr != nil {
-			common.SysError("group health probes query failed: " + pErr.Error())
-		} else {
-			for _, pr := range probeRows {
-				if pr.ProbeCount <= 0 {
-					continue
-				}
-				if _, ok := probesByGroup[pr.Group]; !ok {
-					probesByGroup[pr.Group] = make(map[int64]probeCounters)
-				}
-				cur := probesByGroup[pr.Group][pr.BucketTs]
-				cur.merge(probeCounters{
-					probeCount:     pr.ProbeCount,
-					successCount:   pr.SuccessCount,
-					totalLatencyMs: pr.TotalLatencyMs,
-					ttftSumMs:      pr.TtftSumMs,
-					ttftCount:      pr.TtftCount,
-					lastProbeAt:    pr.LastProbeAt,
-					lastSuccess:    pr.LastSuccess,
-					probeModel:     pr.ProbeModel,
-				})
-				probesByGroup[pr.Group][pr.BucketTs] = cur
-			}
-		}
-	}
+	// 2. Load active scheduled probes for the window (cached per range+window, table may not exist in isolated unit tests).
+	probesByGroup := loadGroupProbeBuckets(rangeKey, windowStart, windowEnd)
 
 	result := make(map[string]GroupHealthMetrics, len(groups))
 	for _, grp := range groups {
@@ -246,12 +224,69 @@ func getGroupHealthMetricsAt(now time.Time, rangeKey string, groups []string, pr
 	return result, nil
 }
 
-func loadLongRangeGroupBuckets(rangeKey string, startTs int64, endTs int64, groups []string) (map[string]map[int64]counters, error) {
-	sortedGroups := make([]string, len(groups))
-	copy(sortedGroups, groups)
-	sort.Strings(sortedGroups)
+func loadGroupProbeBuckets(rangeKey string, startTs int64, endTs int64) map[string]map[int64]probeCounters {
+	if model.DB == nil || !model.DB.Migrator().HasTable(&model.GroupHealthProbe{}) {
+		return map[string]map[int64]probeCounters{}
+	}
 
-	cacheKey := fmt.Sprintf("%s:%d:%s", rangeKey, startTs, strings.Join(sortedGroups, ","))
+	cacheKey := fmt.Sprintf("probe:%s:%d", rangeKey, startTs)
+	now := time.Now()
+
+	groupHealthCacheLock.Lock()
+	if entry, ok := groupHealthProbeCache[cacheKey]; ok && now.Before(entry.expiresAt) {
+		rows := entry.rows
+		groupHealthCacheLock.Unlock()
+		return rows
+	}
+	groupHealthCacheLock.Unlock()
+
+	probeRows, pErr := model.GetGroupHealthProbes(startTs, endTs, nil)
+	if pErr != nil {
+		common.SysError("group health probes query failed: " + pErr.Error())
+		return map[string]map[int64]probeCounters{}
+	}
+
+	probesByGroup := make(map[string]map[int64]probeCounters)
+	for _, pr := range probeRows {
+		if pr.ProbeCount <= 0 {
+			continue
+		}
+		if _, ok := probesByGroup[pr.Group]; !ok {
+			probesByGroup[pr.Group] = make(map[int64]probeCounters)
+		}
+		cur := probesByGroup[pr.Group][pr.BucketTs]
+		cur.merge(probeCounters{
+			probeCount:     pr.ProbeCount,
+			successCount:   pr.SuccessCount,
+			totalLatencyMs: pr.TotalLatencyMs,
+			ttftSumMs:      pr.TtftSumMs,
+			ttftCount:      pr.TtftCount,
+			lastProbeAt:    pr.LastProbeAt,
+			lastSuccess:    pr.LastSuccess,
+			probeModel:     pr.ProbeModel,
+		})
+		probesByGroup[pr.Group][pr.BucketTs] = cur
+	}
+
+	ttl := groupHealthLongCacheTTL
+	if rangeKey == GroupHealthRangeHour {
+		ttl = groupHealthHourCacheTTL
+	}
+	groupHealthCacheLock.Lock()
+	if len(groupHealthProbeCache) > 32 {
+		groupHealthProbeCache = map[string]groupHealthProbeCacheEntry{}
+	}
+	groupHealthProbeCache[cacheKey] = groupHealthProbeCacheEntry{
+		expiresAt: now.Add(ttl),
+		rows:      probesByGroup,
+	}
+	groupHealthCacheLock.Unlock()
+
+	return probesByGroup
+}
+
+func loadLongRangeGroupBuckets(rangeKey string, startTs int64, endTs int64) (map[string]map[int64]counters, error) {
+	cacheKey := fmt.Sprintf("%s:%d", rangeKey, startTs)
 	now := time.Now()
 
 	groupHealthCacheLock.Lock()
@@ -262,22 +297,14 @@ func loadLongRangeGroupBuckets(rangeKey string, startTs int64, endTs int64, grou
 	}
 	groupHealthCacheLock.Unlock()
 
-	dbRows, err := model.GetPerfMetricsGroupBuckets(startTs, endTs, sortedGroups)
+	dbRows, err := model.GetPerfMetricsGroupBuckets(startTs, endTs, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	groupSet := make(map[string]struct{}, len(sortedGroups))
-	for _, g := range sortedGroups {
-		groupSet[g] = struct{}{}
-	}
-
-	merged := make(map[string]map[int64]counters, len(sortedGroups))
+	merged := make(map[string]map[int64]counters)
 	addRow := func(grp string, ts int64, c counters) {
-		if c.requestCount == 0 || ts < startTs || ts > endTs {
-			return
-		}
-		if _, ok := groupSet[grp]; !ok {
+		if c.requestCount == 0 || ts < startTs || ts > endTs || grp == "" {
 			return
 		}
 		if _, ok := merged[grp]; !ok {
@@ -591,5 +618,6 @@ func ClearGroupHealthCache() {
 
 	groupHealthCacheLock.Lock()
 	groupHealthCache = map[string]groupHealthCacheEntry{}
+	groupHealthProbeCache = map[string]groupHealthProbeCacheEntry{}
 	groupHealthCacheLock.Unlock()
 }

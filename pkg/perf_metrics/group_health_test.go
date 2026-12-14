@@ -196,6 +196,18 @@ func TestGroupHealthRangesAndCacheHitRate(t *testing.T) {
 	}
 	info.SetFirstResponseTime()
 	RecordRelayResult(context.Background(), info, nil)
+
+	// Non-streaming request must still count toward requests/success, but MUST NOT dilute cache hit rate.
+	nonStreamInfo := &relaycommon.RelayInfo{
+		OriginModelName:         "claude-sonnet-4-5",
+		UsingGroup:              "claude-vip",
+		StartTime:               now.Add(-1 * time.Second),
+		IsStream:                false,
+		PerformanceOutputTokens: 50,
+		PerformancePromptTokens: 50000,
+		PerformanceCacheTokens:  0,
+	}
+	RecordRelayResult(context.Background(), nonStreamInfo, nil)
 	ClearGroupHealthCache()
 
 	groups := []string{"claude-vip", "gpt-bad", "empty-group"}
@@ -209,9 +221,9 @@ func TestGroupHealthRangesAndCacheHitRate(t *testing.T) {
 	assert.Equal(t, "healthy", claude.Status)
 	assert.Equal(t, "claude-sonnet-4-5", claude.TopModel)
 	assert.Len(t, claude.Buckets, 24)
-	assert.InDelta(t, 96.15, claude.SuccessRate, 0.05) // 25/26
+	assert.InDelta(t, 96.30, claude.SuccessRate, 0.05) // 26/27 (including non-stream success)
 	require.NotNil(t, claude.CacheHitRate)
-	// (80000 + 16000 + 9000) / (100000 + 20000 + 10000) = 105000 / 130000 = 80.77%
+	// Non-stream 50000/0 excluded: (80000 + 16000 + 9000) / (100000 + 20000 + 10000) = 105000 / 130000 = 80.77%
 	assert.InDelta(t, 80.77, *claude.CacheHitRate, 0.05)
 	assert.Equal(t, "healthy", claude.Buckets[23].Status)
 

@@ -17,35 +17,98 @@ const RANGE_OPTIONS = [
   { key: 'week', label: '近 12 周' },
 ];
 
-const GroupDetailModal = ({ visible, groupItem, onClose }) => {
+const MODAL_CACHE_TTL_MS = 60 * 1000;
+const detailRangeCache = new Map(); // `${group}:${range}` -> { data, ts }
+
+function readDetailCache(group, rangeKey) {
+  const entry = detailRangeCache.get(`${group}:${rangeKey}`);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > MODAL_CACHE_TTL_MS) {
+    detailRangeCache.delete(`${group}:${rangeKey}`);
+    return null;
+  }
+  return entry.data;
+}
+
+function writeDetailCache(group, rangeKey, data) {
+  if (!group || !data) return;
+  detailRangeCache.set(`${group}:${rangeKey}`, { data, ts: Date.now() });
+}
+
+const GroupDetailModal = ({
+  visible,
+  groupItem,
+  prefetchedRanges,
+  onClose,
+}) => {
   const { t } = useTranslation();
   const [rangeKey, setRangeKey] = useState('hour');
   const [cacheByRange, setCacheByRange] = useState({});
   const [loading, setLoading] = useState(false);
 
-  // Reset when switching to a different group or opening modal.
+  // Hydrate immediately from hour item, page-level prefetched day/week data, and 60s modal cache.
   useEffect(() => {
-    if (visible && groupItem) {
-      setRangeKey('hour');
-      setCacheByRange({ hour: groupItem });
-    }
-  }, [visible, groupItem]);
+    if (!visible || !groupItem?.group) return;
+    const g = groupItem.group;
+    setRangeKey('hour');
+    const next = { hour: groupItem };
+    const preDay = prefetchedRanges?.day?.[g] || readDetailCache(g, 'day');
+    const preWeek = prefetchedRanges?.week?.[g] || readDetailCache(g, 'week');
+    if (preDay) next.day = preDay;
+    if (preWeek) next.week = preWeek;
+    setCacheByRange(next);
+  }, [visible, groupItem?.group]);
+
+  // If background prefetch lands while modal is open, merge seamlessly.
+  useEffect(() => {
+    if (!visible || !groupItem?.group || !prefetchedRanges) return;
+    const g = groupItem.group;
+    setCacheByRange((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      if (!next.day && prefetchedRanges.day?.[g]) {
+        next.day = prefetchedRanges.day[g];
+        changed = true;
+      }
+      if (!next.week && prefetchedRanges.week?.[g]) {
+        next.week = prefetchedRanges.week[g];
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [visible, groupItem?.group, prefetchedRanges]);
 
   useEffect(() => {
     if (!visible || !groupItem?.group) return;
-    if (cacheByRange[rangeKey]) return;
+    if (rangeKey === 'hour') {
+      setLoading(false);
+      return;
+    }
+    const g = groupItem.group;
+    if (cacheByRange[rangeKey] || prefetchedRanges?.[rangeKey]?.[g]) {
+      setLoading(false);
+      return;
+    }
+
+    const cached = readDetailCache(g, rangeKey);
+    if (cached) {
+      setCacheByRange((prev) => ({ ...prev, [rangeKey]: cached }));
+      setLoading(false);
+      return;
+    }
 
     let cancelled = false;
     const fetchRange = async () => {
       setLoading(true);
       try {
         const res = await API.get('/api/group-health', {
-          params: { range: rangeKey, group: groupItem.group },
+          params: { range: rangeKey, group: g },
           skipErrorHandler: true,
         });
         if (!cancelled && res?.data?.success) {
           const found = (res.data.data?.groups || [])[0];
           if (found) {
+            writeDetailCache(g, rangeKey, found);
             setCacheByRange((prev) => ({ ...prev, [rangeKey]: found }));
           }
         }
@@ -65,7 +128,12 @@ const GroupDetailModal = ({ visible, groupItem, onClose }) => {
     };
   }, [visible, groupItem?.group, rangeKey, cacheByRange, t]);
 
-  const activeData = cacheByRange[rangeKey] || groupItem;
+  const activeData =
+    cacheByRange[rangeKey] ||
+    (rangeKey !== 'hour' && groupItem?.group
+      ? prefetchedRanges?.[rangeKey]?.[groupItem.group]
+      : null) ||
+    groupItem;
   const statusMeta = getStatusMeta(groupItem?.status, t);
 
   const tableRows = useMemo(() => {

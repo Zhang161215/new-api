@@ -58,6 +58,14 @@ func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr 
 		// 图片/向量/语音这类按"张/条"计费的请求，completion_tokens 也不是生成速度。
 		outputTokens = 0
 	}
+	promptTokens := info.PerformancePromptTokens
+	cacheTokens := info.PerformanceCacheTokens
+	if !info.IsStream || !countsThroughput(info.RelayMode) {
+		// 缓存命中率仅统计流式对话请求：非流式请求（短任务、标题生成、检测等）通常无上下文缓存，
+		// 混算会拉低真实流式会话的缓存命中率；生图/向量/语音等非对话模式也不计入缓存命中率。
+		promptTokens = 0
+		cacheTokens = 0
+	}
 	Record(Sample{
 		Model:        truncate(info.OriginModelName, maxModelLength),
 		Group:        truncate(info.UsingGroup, maxGroupLength),
@@ -67,8 +75,8 @@ func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr 
 		Success:      outcome == OutcomeSuccess,
 		OutputTokens: outputTokens,
 		GenerationMs: generationMs,
-		PromptTokens: info.PerformancePromptTokens,
-		CacheTokens:  info.PerformanceCacheTokens,
+		PromptTokens: promptTokens,
+		CacheTokens:  cacheTokens,
 	})
 }
 

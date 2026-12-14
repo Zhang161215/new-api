@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Dropdown, Empty, Skeleton } from '@douyinfe/semi-ui';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -89,6 +96,38 @@ function statusRank(status, statusSortDir) {
   return 2;
 }
 
+// Isolated countdown component so ticking every 1s never re-renders cards or dropdowns.
+const RefreshCountdown = memo(({ intervalSec, active, resetKey, onExpire }) => {
+  const [countdown, setCountdown] = useState(intervalSec);
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
+
+  useEffect(() => {
+    setCountdown(intervalSec);
+  }, [intervalSec, resetKey]);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          onExpireRef.current?.();
+          return intervalSec;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [intervalSec, active]);
+
+  return (
+    <span className='ch-countdown' aria-live='off'>
+      {countdown}s
+    </span>
+  );
+});
+
 const HealthPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -136,14 +175,49 @@ const HealthPage = () => {
   const [metricSort, setMetricSort] = useState({ key: 'ratio', dir: 'asc' });
   const [statusSort, setStatusSort] = useState('healthy_first');
   const [refreshInterval, setRefreshInterval] = useState(60);
-  const [countdown, setCountdown] = useState(60);
+  const [countdownResetKey, setCountdownResetKey] = useState(0);
+  const [prefetchedRanges, setPrefetchedRanges] = useState({
+    day: null,
+    week: null,
+  });
 
   const [detailGroup, setDetailGroup] = useState(null);
   const [modelsGroup, setModelsGroup] = useState(null);
   const mountedRef = useRef(true);
+  const prefetchStartedRef = useRef(false);
+
+  const prefetchLongRanges = useCallback(async () => {
+    try {
+      const [dayRes, weekRes] = await Promise.all([
+        API.get('/api/group-health', {
+          params: { range: 'day' },
+          skipErrorHandler: true,
+        }),
+        API.get('/api/group-health', {
+          params: { range: 'week' },
+          skipErrorHandler: true,
+        }),
+      ]);
+      if (!mountedRef.current) return;
+      const toMap = (res) => {
+        if (!res?.data?.success) return null;
+        const m = {};
+        for (const g of res.data.data?.groups || []) {
+          if (g?.group) m[g.group] = g;
+        }
+        return m;
+      };
+      setPrefetchedRanges({
+        day: toMap(dayRes),
+        week: toMap(weekRes),
+      });
+    } catch {
+      // Non-blocking background prefetch; modal will fall back on demand if needed.
+    }
+  }, []);
 
   const fetchHealth = useCallback(
-    async ({ silent = false } = {}) => {
+    async ({ silent = false, refreshLong = false } = {}) => {
       if (silent) {
         setRefreshing(true);
       } else {
@@ -159,6 +233,10 @@ const HealthPage = () => {
           const payload = res.data.data || {};
           setGroups(Array.isArray(payload.groups) ? payload.groups : []);
           setOverallStatus(payload.overall_status || 'no_data');
+          if (!prefetchStartedRef.current || refreshLong) {
+            prefetchStartedRef.current = true;
+            prefetchLongRanges();
+          }
         } else if (!silent) {
           showError(res?.data?.message || t('加载渠道状态失败'));
         }
@@ -174,7 +252,7 @@ const HealthPage = () => {
         }
       }
     },
-    [t],
+    [t, prefetchLongRanges],
   );
 
   useEffect(() => {
@@ -185,26 +263,13 @@ const HealthPage = () => {
     };
   }, [fetchHealth]);
 
-  // Countdown + auto-refresh timer (pauses cleanly when tab is hidden or in manage view).
-  useEffect(() => {
-    if (activeTab !== 'overview') return undefined;
-    setCountdown(refreshInterval);
-    const timer = setInterval(() => {
-      if (document.hidden) return;
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          fetchHealth({ silent: true });
-          return refreshInterval;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [refreshInterval, fetchHealth, activeTab]);
+  const handleAutoRefresh = useCallback(() => {
+    fetchHealth({ silent: true, refreshLong: true });
+  }, [fetchHealth]);
 
   const handleManualRefresh = () => {
-    setCountdown(refreshInterval);
-    fetchHealth({ silent: true });
+    setCountdownResetKey((k) => k + 1);
+    fetchHealth({ silent: true, refreshLong: true });
   };
 
   const handleTriggerProbe = async () => {
@@ -220,8 +285,8 @@ const HealthPage = () => {
             total: d.total ?? 0,
           }),
         );
-        setCountdown(refreshInterval);
-        await fetchHealth({ silent: true });
+        setCountdownResetKey((k) => k + 1);
+        await fetchHealth({ silent: true, refreshLong: true });
       } else {
         showError(res?.data?.message || t('触发渠道检测失败'));
       }
@@ -448,9 +513,12 @@ const HealthPage = () => {
                   </button>
                 </Dropdown>
 
-                <span className='ch-countdown' aria-live='off'>
-                  {countdown}s
-                </span>
+                <RefreshCountdown
+                  intervalSec={refreshInterval}
+                  active={activeTab === 'overview'}
+                  resetKey={countdownResetKey}
+                  onExpire={handleAutoRefresh}
+                />
               </>
             )}
           </div>
@@ -458,8 +526,12 @@ const HealthPage = () => {
 
         {activeTab === 'manage' && adminUser ? (
           <GroupHealthManagePanel
-            onConfigSaved={() => fetchHealth({ silent: true })}
-            onProbeCompleted={() => fetchHealth({ silent: true })}
+            onConfigSaved={() =>
+              fetchHealth({ silent: true, refreshLong: true })
+            }
+            onProbeCompleted={() =>
+              fetchHealth({ silent: true, refreshLong: true })
+            }
           />
         ) : (
           <>
@@ -632,6 +704,7 @@ const HealthPage = () => {
       <GroupDetailModal
         visible={Boolean(detailGroup)}
         groupItem={detailGroup}
+        prefetchedRanges={prefetchedRanges}
         onClose={() => setDetailGroup(null)}
       />
 

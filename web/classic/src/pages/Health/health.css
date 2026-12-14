@@ -87,7 +87,7 @@ html.dark .ch-modal {
 }
 
 .ch-container {
-  max-width: 1520px;
+  max-width: 1460px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -339,25 +339,31 @@ html.dark .ch-modal {
   font-size: 13px;
 }
 
-/* Grid (adapts to actual container width regardless of sidebar state) */
+/* Grid (4 cards per row on desktop >= 1100px container, adapts gracefully) */
 .ch-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
 }
 
-@container (max-width: 1259px) {
+@container (max-width: 1099px) {
   .ch-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @container (max-width: 819px) {
   .ch-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ch-sort-bar {
     justify-content: flex-start;
+  }
+}
+
+@container (max-width: 539px) {
+  .ch-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -366,9 +372,9 @@ html.dark .ch-modal {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 16px;
+  gap: 11px;
+  padding: 14px;
+  border-radius: 14px;
   border: 1px solid var(--ch-border);
   background: var(--ch-card-bg);
   cursor: pointer;
@@ -384,18 +390,18 @@ html.dark .ch-modal {
 
 .ch-card-skeleton {
   cursor: default;
-  min-height: 254px;
+  min-height: 224px;
 }
 
 .ch-card-head {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 9px;
 }
 
 .ch-card-avatar {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   background: var(--ch-avatar-bg);
   display: flex;
@@ -410,19 +416,19 @@ html.dark .ch-modal {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .ch-card-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
 }
 
 .ch-card-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 600;
   line-height: 1.3;
   color: var(--ch-text);
@@ -433,30 +439,35 @@ html.dark .ch-modal {
 
 .ch-card-badges {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .ch-pill {
   display: inline-flex;
   align-items: center;
-  height: 21px;
-  padding: 0 8px;
+  height: 19px;
+  padding: 0 6.5px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 500;
   line-height: 1;
   max-width: 100%;
   box-sizing: border-box;
+  white-space: nowrap;
 }
 
 .ch-pill-platform {
+  flex-shrink: 0;
   background: var(--ch-plat-bg);
   color: var(--ch-plat-text);
 }
 
 .ch-pill-ratio {
+  flex-shrink: 0;
   background: var(--ch-ratio-bg);
   border: 1px solid var(--ch-ratio-border);
   color: var(--ch-ratio-text);
@@ -464,24 +475,25 @@ html.dark .ch-modal {
 }
 
 .ch-pill-model {
+  flex: 0 1 auto;
+  min-width: 0;
   border: 1px solid var(--ch-border);
   background: var(--ch-pill-bg);
   color: var(--ch-text-secondary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-  max-width: 220px;
+  font-size: 10.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   display: inline-block;
-  line-height: 19px;
+  line-height: 17px;
 }
 
 /* 3 Inset KPI Tiles */
 .ch-kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 @media (max-width: 480px) {
@@ -491,11 +503,12 @@ html.dark .ch-modal {
 }
 
 .ch-kpi-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 9px 10px;
-  border-radius: 12px;
+  gap: 2px;
+  padding: 7px 7px;
+  border-radius: 10px;
   border: 1px solid var(--ch-tile-border);
   background: var(--ch-tile-bg);
   min-width: 0;
@@ -504,27 +517,67 @@ html.dark .ch-modal {
 .ch-kpi-label {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
+  gap: 3px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--ch-text-secondary);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ch-kpi-label svg {
+  flex-shrink: 0;
 }
 
 .ch-kpi-sub {
-  font-size: 10.5px;
+  font-size: 9.5px;
   color: var(--ch-text-muted);
   line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ch-kpi-val {
-  margin-top: 3px;
-  font-size: 17.5px;
+  margin-top: 2px;
+  font-size: 14.5px;
   font-weight: 650;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
   color: var(--ch-text);
+  white-space: nowrap;
+}
+
+/* Lightweight CSS hover popover for latency breakdown (zero Tooltip portal overhead) */
+.ch-kpi-hover-tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 7px);
+  z-index: 40;
+  min-width: 168px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #18181b;
+  color: #f4f4f5;
+  font-size: 11.5px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+.ch-kpi-tile-lat:hover .ch-kpi-hover-tip {
+  display: block;
+}
+
+body[theme-mode='dark'] .ch-kpi-hover-tip,
+html.dark .ch-kpi-hover-tip {
+  background: #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .ch-val-success {
@@ -546,10 +599,10 @@ html.dark .ch-modal {
 /* Card Footer */
 .ch-card-foot {
   border-top: 1px solid var(--ch-divider);
-  padding-top: 12px;
+  padding-top: 9px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ch-card-foot-top {
@@ -557,42 +610,44 @@ html.dark .ch-modal {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .ch-card-time {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: 11.5px;
-  line-height: 1.3;
+  gap: 1px;
+  font-size: 10.5px;
+  line-height: 1.28;
   color: var(--ch-text-secondary);
 }
 
 .ch-card-time-val {
   font-variant-numeric: tabular-nums;
   color: var(--ch-text-muted);
+  white-space: nowrap;
 }
 
 .ch-card-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 5px;
 }
 
 .ch-action-pill {
-  height: 28px;
-  padding: 0 11px;
+  height: 25px;
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid var(--ch-border);
   background: var(--ch-pill-bg);
   color: var(--ch-text);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -606,14 +661,15 @@ html.dark .ch-modal {
 .ch-hb-wrap {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .ch-hb-bars {
+  position: relative;
   display: flex;
   align-items: stretch;
-  height: 26px;
-  gap: 4px;
+  height: 22px;
+  gap: 2.5px;
   width: 100%;
 }
 
@@ -625,13 +681,14 @@ html.dark .ch-modal {
 .ch-hb-seg {
   flex: 1 1 0;
   min-width: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   transition: opacity 0.12s ease, transform 0.12s ease;
 }
 
-.ch-hb-seg:hover {
+.ch-hb-seg:hover,
+.ch-hb-seg.is-hovered {
   opacity: 0.78;
-  transform: scaleY(1.06);
+  transform: scaleY(1.08);
 }
 
 .ch-hb-seg-healthy {
@@ -654,9 +711,47 @@ html.dark .ch-modal {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ch-text-muted);
   line-height: 1;
+}
+
+/* Lightweight single-hover floating tooltip (replaces 264 Semi Tooltip instances) */
+.ch-hb-float-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 50;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #18181b;
+  color: #f4f4f5;
+  font-size: 11.5px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.ch-hb-float-tip.is-center {
+  transform: translateX(-50%);
+}
+
+.ch-hb-float-tip.is-left {
+  left: 0 !important;
+  transform: none;
+}
+
+.ch-hb-float-tip.is-right {
+  left: auto !important;
+  right: 0;
+  transform: none;
+}
+
+body[theme-mode='dark'] .ch-hb-float-tip,
+html.dark .ch-hb-float-tip {
+  background: #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 /* Tooltips */
