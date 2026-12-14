@@ -4261,6 +4261,20 @@
     "状态 / 报错": "Status / Error",
     "近期无异常探测记录": "No recent probe errors",
     "暂无探测记录": "No probe records yet",
-    "本小时曾波动（最近已恢复）": "Fluctuated this hour (recovered)"
+    "本小时曾波动（最近已恢复）": "Fluctuated this hour (recovered)",
+    "加入QQ群（需有充值记录）": "Join QQ Group (Top-up required)",
+    "加入官方 QQ 交流群": "Join Official QQ Group",
+    "入群前请先阅读提醒": "Please read before joining",
+    "必须有充值记录之后才能进群": "A top-up record is required to join the group",
+    "，无充值记录的加群申请将无法通过审核。": "; requests without a top-up record cannot be approved.",
+    "如果需要测试额度，": "If you need test credits, ",
+    "请直接添加群主账号联系领取": "please add the group owner directly to request them",
+    "，无需先申请加群。": " instead of applying to join the group first.",
+    "群主 QQ（测试额度）": "Owner QQ (Test Credits)",
+    "群主 QQ": "Owner QQ",
+    "官方 QQ 群号": "Official QQ Group",
+    "QQ 群号": "QQ Group",
+    "暂不加群": "Cancel",
+    "已有充值记录，前往加群": "I Have Topped Up, Join Group"
   }
 }

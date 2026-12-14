@@ -21,3 +21,5 @@ export const QQ_GROUP_CODE = '1054145226';
 
 export const QQ_GROUP_JOIN_URL =
   'https://qm.qq.com/cgi-bin/qm/qr?k=&jump_from=webapi&group_code=1054145226';
+
+export const QQ_OWNER_ACCOUNT = '1052607423';

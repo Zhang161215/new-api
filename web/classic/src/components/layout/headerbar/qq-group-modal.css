@@ -1,0 +1,224 @@
+.qq-join-modal .semi-modal-content {
+  border-radius: 16px;
+  padding: 20px 22px 22px;
+}
+
+.qq-join-modal .semi-modal-header {
+  margin-bottom: 14px;
+}
+
+.qq-join-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--semi-color-text-0);
+}
+
+.qq-join-badge-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(18, 183, 245, 0.14);
+  color: #0ea5e9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qq-join-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qq-join-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+body[theme-mode='dark'] .qq-join-alert,
+html.dark .qq-join-alert {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+.qq-join-alert-ico {
+  color: #d97706;
+  flex-shrink: 0;
+  margin-top: 2px;
+  display: inline-flex;
+}
+
+body[theme-mode='dark'] .qq-join-alert-ico,
+html.dark .qq-join-alert-ico {
+  color: #fbbf24;
+}
+
+.qq-join-alert-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qq-join-alert-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--semi-color-text-0);
+}
+
+.qq-join-alert-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12.8px;
+  line-height: 1.65;
+  color: var(--semi-color-text-1);
+}
+
+.qq-join-alert-list li + li {
+  margin-top: 4px;
+}
+
+.qq-join-alert-list strong {
+  color: var(--semi-color-text-0);
+  font-weight: 600;
+}
+
+.qq-join-info-box {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-fill-0);
+  overflow: hidden;
+}
+
+.qq-join-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+}
+
+.qq-join-info-row + .qq-join-info-row {
+  border-top: 1px solid var(--semi-color-border);
+}
+
+.qq-join-info-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--semi-color-text-1);
+  white-space: nowrap;
+}
+
+.qq-join-info-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qq-join-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--semi-color-text-0);
+  letter-spacing: 0.02em;
+}
+
+.qq-join-code.is-owner {
+  color: #0284c7;
+}
+
+body[theme-mode='dark'] .qq-join-code.is-owner,
+html.dark .qq-join-code.is-owner {
+  color: #38bdf8;
+}
+
+.qq-join-copy {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-bg-2);
+  color: var(--semi-color-text-1);
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.qq-join-copy:hover {
+  border-color: #0ea5e9;
+  color: #0ea5e9;
+}
+
+.qq-join-copy.is-copied {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+body[theme-mode='dark'] .qq-join-copy.is-copied,
+html.dark .qq-join-copy.is-copied {
+  color: #34d399;
+}
+
+.qq-join-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.qq-join-cancel-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--semi-color-border);
+  background: transparent;
+  color: var(--semi-color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.qq-join-cancel-btn:hover {
+  background: var(--semi-color-fill-0);
+}
+
+.qq-join-confirm-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  color: #ffffff !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 8px 20px -8px rgba(14, 165, 233, 0.6);
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.qq-join-confirm-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  color: #ffffff !important;
+  text-decoration: none;
+}

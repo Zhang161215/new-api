@@ -46,6 +46,7 @@ import {
   X,
 } from 'lucide-react';
 import './notice-modal.css';
+import QQGroupJoinModal from './headerbar/QQGroupJoinModal';
 
 const QQIcon = () => (
   <svg
@@ -114,6 +115,7 @@ const NoticeModal = ({
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [copiedKey, setCopiedKey] = useState('');
+  const [qqJoinOpen, setQqJoinOpen] = useState(false);
 
   const [statusState] = useContext(StatusContext);
   const systemName = statusState?.status?.system_name || getSystemName() || 'Synai996';
@@ -289,7 +291,7 @@ const NoticeModal = ({
       <div className='sx-perks-box'>
         <div className='sx-perks-head'>
           <span className='sx-perks-title'>加入官方交流群</span>
-          <span className='sx-perks-pill'>进群领 $2 试用</span>
+          <span className='sx-perks-pill'>需有充值记录</span>
         </div>
         <div className='sx-perks-grid'>
           <div className='sx-perk-item'>
@@ -306,8 +308,8 @@ const NoticeModal = ({
               <Gift size={14} />
             </span>
             <div>
-              <strong>福利与试用</strong>
-              <span>新人 $2 试用及不定期活动</span>
+              <strong>测试额度领取</strong>
+              <span>请直接加群主 QQ 联系领取</span>
             </div>
           </div>
           <div className='sx-perk-item'>
@@ -332,26 +334,26 @@ const NoticeModal = ({
       </div>
 
       <div className='sx-qq-stack'>
-        <a
+        <button
+          type='button'
           className='sx-qq-cta'
-          href={info.qqUrl}
-          target='_blank'
-          rel='noopener noreferrer'
+          style={{ border: 0, cursor: 'pointer' }}
+          onClick={() => setQqJoinOpen(true)}
         >
           <QQIcon />
           <span>加入 QQ 交流群</span>
           <span className='sx-qq-code'>{info.groupCode}</span>
           <ArrowUpRight size={14} />
-        </a>
+        </button>
         <div className='sx-support-line'>
-          <span>站长客服 QQ：</span>
+          <span>须有充值记录才可进群；需测试额度请直接加群主 QQ：</span>
           <button
             type='button'
             className={`sx-support-copy${copiedKey === 'adminqq' ? ' is-copied' : ''}`}
             onClick={() =>
-              handleCopy('adminqq', info.adminQQ, `站长客服 QQ ${info.adminQQ}`)
+              handleCopy('adminqq', info.adminQQ, `群主 QQ ${info.adminQQ}`)
             }
-            title='点击复制站长客服 QQ'
+            title='点击复制群主 QQ'
           >
             <strong>{info.adminQQ}</strong>
             {copiedKey === 'adminqq' ? <Check size={11} /> : <Copy size={11} />}
@@ -359,6 +361,13 @@ const NoticeModal = ({
           </button>
         </div>
       </div>
+      <QQGroupJoinModal
+        visible={qqJoinOpen}
+        onClose={() => setQqJoinOpen(false)}
+        groupCode={info.groupCode}
+        joinUrl={info.qqUrl}
+        ownerQQ={info.adminQQ}
+      />
     </div>
   );
 

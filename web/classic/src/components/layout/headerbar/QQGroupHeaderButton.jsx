@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
-    13|but WITHOUT ANY WARRANTY; without even the implied warranty of
+but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU Affero General Public License for more details.
 
@@ -17,9 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Tooltip } from '@douyinfe/semi-ui';
-import { QQ_GROUP_JOIN_URL } from '../../../constants/community.constants';
+import QQGroupJoinModal from './QQGroupJoinModal';
 
 const QQPenguinIcon = () => (
   <svg
@@ -34,19 +34,26 @@ const QQPenguinIcon = () => (
 );
 
 const QQGroupHeaderButton = ({ t }) => {
+  const [modalOpen, setModalOpen] = useState(false);
+
   return (
-    <Tooltip content={t('加入QQ群')} position='bottom'>
-      <a
-        href={QQ_GROUP_JOIN_URL}
-        target='_blank'
-        rel='noopener noreferrer'
-        aria-label={t('加入QQ群')}
-        className='lz-hdr-qq'
-      >
-        <QQPenguinIcon />
-        <span>{t('QQ群')}</span>
-      </a>
-    </Tooltip>
+    <>
+      <Tooltip content={t('加入QQ群（需有充值记录）')} position='bottom'>
+        <button
+          type='button'
+          aria-label={t('加入QQ群')}
+          className='lz-hdr-qq'
+          onClick={() => setModalOpen(true)}
+        >
+          <QQPenguinIcon />
+          <span>{t('QQ群')}</span>
+        </button>
+      </Tooltip>
+      <QQGroupJoinModal
+        visible={modalOpen}
+        onClose={() => setModalOpen(false)}
+      />
+    </>
   );
 };
 
