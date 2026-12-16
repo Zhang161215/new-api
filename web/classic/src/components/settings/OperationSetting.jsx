@@ -48,6 +48,7 @@ const OperationSetting = () => {
     AffiliateRebateExtraRules: '',
     AffiliateRebateSameIPCheck: true,
     AffiliateRebateSharedIPs: '',
+    AffiliateRebateClaimMinUsedUSD: 100,
     'quota_setting.enable_free_model_pre_consume': true,
 
     /* 通用设置 */

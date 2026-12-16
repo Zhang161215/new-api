@@ -142,6 +142,9 @@ var AffiliateRebateDelayDays = 3         // 到账延迟天数
 var AffiliateRebateExtraRules = ""       // 自定义规则补充说明（多行，渲染时按 \n 拆分）
 var AffiliateRebateSameIPCheck = true    // 被邀人与邀请人注册 IP 相同（IPv6 按 /64）视为非真实邀请，不返利
 var AffiliateRebateSharedIPs = ""        // 共享出口 IP / CIDR（线路机、公司网等），不参与同 IP 判断；逗号或换行分隔
+// AffiliateRebateClaimMinUsedUSD 本站：邀请人累计消费（used_quota，$，全站 1 元 = $1）满这么多才能把邀请奖励转入余额；0 = 不限制。
+// 门槛上线前已到账的奖励（users.aff_legacy_quota）不受限，见 model/aff_claim.go。
+var AffiliateRebateClaimMinUsedUSD = 100.0
 
 var ChannelDisableThreshold = 5.0
 var AutomaticDisableChannelEnabled = false

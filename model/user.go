@@ -107,6 +107,8 @@ type User struct {
 	AffQuota              int                        `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`                 // 邀请剩余额度
 	AffPendingQuota       int                        `json:"aff_pending_quota" gorm:"type:int;default:0;column:aff_pending_quota"` // 邀请待到账额度
 	AffHistoryQuota       int                        `json:"aff_history_quota" gorm:"type:int;default:0;column:aff_history"`       // 邀请历史额度
+	// AffLegacyQuota 本站：领取门槛上线时已到账的邀请奖励，不受消费门槛限制；有效值 = min(此值, aff_quota)，见 aff_claim.go
+	AffLegacyQuota        int                        `json:"-" gorm:"type:int;default:0;column:aff_legacy_quota"`
 	InviterId             int                        `json:"inviter_id" gorm:"type:int;column:inviter_id;index"`
 	InviteCodeId          int                        `json:"-" gorm:"type:int;column:invite_code_id;default:0"` // 本站：注册时用的自定义邀请码（aff_invite_codes.id），0 = 默认码
 	RegisterIP            string                     `json:"register_ip,omitempty" gorm:"type:varchar(64);column:register_ip;index"`
@@ -631,6 +633,14 @@ func (user *User) TransferAffQuotaToQuota(quota int) error {
 	if user.AffQuota < quota {
 		return common.NewMessage("Invitation quota is insufficient!")
 	}
+	// 本站：领取门槛（累计消费不够时只能领门槛上线前已到账的部分）
+	if claimable := AffClaimableQuota(user.AffQuota, user.AffLegacyQuota, user.UsedQuota); quota > claimable {
+		if claimable <= 0 {
+			return affClaimLockedError(user.UsedQuota)
+		}
+		return affClaimPartialError(claimable)
+	}
+	user.AffLegacyQuota = affLegacyAfterTransfer(user.AffQuota, user.AffLegacyQuota, quota)
 
 	// 更新用户额度（返利转入是赠送额度：先把 recharged_quota 压到转入前的余额）
 	if user.RechargedQuota > user.Quota {

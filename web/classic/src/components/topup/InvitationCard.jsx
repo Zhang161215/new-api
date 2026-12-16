@@ -39,7 +39,7 @@ import {
   History,
   ArrowRight,
 } from 'lucide-react';
-import { API } from '../../helpers';
+import { API, renderQuota } from '../../helpers';
 import AffiliateHistoryModal from './modals/AffiliateHistoryModal';
 
 const { Text } = Typography;
@@ -334,7 +334,11 @@ const InvitationCard = ({
               <div className='flex items-start gap-2'>
                 <Badge dot type='success' />
                 <Text type='tertiary' className='text-sm'>
-                  {t('到账后可随时划转到余额使用')}
+                  {config.claim_min_used_quota > 0
+                    ? t('到账后，累计消费满 {{min}} 即可划转到余额使用', {
+                        min: renderQuota(config.claim_min_used_quota),
+                      })
+                    : t('到账后可随时划转到余额使用')}
                 </Text>
               </div>
               {/* 自定义补充说明（管理员后台填写，按 \n 拆分多行） */}

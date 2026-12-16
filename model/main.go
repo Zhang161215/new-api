@@ -404,6 +404,10 @@ func migrateDB() error {
 		return err
 	}
 	// 真实充值余额的历史回填不在启动时同步跑：由开票维护任务后台补记（SyncTopUpRechargedQuota），不拖慢发版健康检查。
+	// 本站：邀请奖励领取门槛上线时给已到账的奖励拍一次存量快照（只跑一次，一条 UPDATE）
+	if err := initAffClaimLegacySnapshot(); err != nil {
+		return fmt.Errorf("initialize affiliate claim legacy snapshot: %w", err)
+	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
 	}

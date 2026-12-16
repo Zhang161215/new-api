@@ -152,6 +152,7 @@ func TestMaskEmail(t *testing.T) {
 
 func TestTransferAllAffQuotaAndApproveSkipped(t *testing.T) {
 	setupAffInviteTables(t)
+	withAffClaimMinUsedUSD(t, 0) // 这里只测转入和补发；领取门槛见 aff_claim_test.go
 	u := newAffTestUser(t, "tr", "trr1", 0, 0)
 	_, err := TransferAllAffQuotaToQuota(u.Id)
 	require.ErrorIs(t, err, ErrNoAffQuotaToTransfer)

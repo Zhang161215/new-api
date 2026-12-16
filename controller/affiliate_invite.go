@@ -72,6 +72,10 @@ func GetUserAffiliateOverview(c *gin.Context) {
 		"aff_pending_quota": user.AffPendingQuota,
 		"aff_history_quota": user.AffHistoryQuota,
 		"rebate_total":      rebateTotal,
+		// 本站：领取门槛（quota 单位；0 = 不限制）、累计消费、现在能领的金额
+		"claim_min_used_quota": model.AffClaimMinUsedQuota(),
+		"used_quota":           user.UsedQuota,
+		"claimable_quota":      model.AffClaimableQuota(user.AffQuota, user.AffLegacyQuota, user.UsedQuota),
 		"default_code": inviteCodeView{
 			Code: user.AffCode, InviteCount: def.InviteCount, RebateQuota: def.RebateQuota,
 		},

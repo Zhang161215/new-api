@@ -155,6 +155,7 @@ func InitOptionMap() {
 	common.OptionMap["AffiliateRebateEveryTopUp"] = strconv.FormatBool(common.AffiliateRebateEveryTopUp)
 	common.OptionMap["AffiliateRebateSameIPCheck"] = strconv.FormatBool(common.AffiliateRebateSameIPCheck)
 	common.OptionMap["AffiliateRebateSharedIPs"] = common.AffiliateRebateSharedIPs
+	common.OptionMap["AffiliateRebateClaimMinUsedUSD"] = strconv.FormatFloat(common.AffiliateRebateClaimMinUsedUSD, 'f', -1, 64)
 	common.OptionMap["QuotaRemindEnabled"] = strconv.FormatBool(common.QuotaRemindEnabled)
 	common.OptionMap["QuotaRemindThreshold"] = strconv.Itoa(common.QuotaRemindThreshold)
 	common.OptionMap["PreConsumedQuota"] = strconv.Itoa(common.PreConsumedQuota)
@@ -676,6 +677,10 @@ func updateOptionMap(key string, value string) (err error) {
 		common.AffiliateRebateSameIPCheck, _ = strconv.ParseBool(value)
 	case "AffiliateRebateSharedIPs":
 		common.AffiliateRebateSharedIPs = value
+	case "AffiliateRebateClaimMinUsedUSD":
+		if v, err := strconv.ParseFloat(value, 64); err == nil && v >= 0 {
+			common.AffiliateRebateClaimMinUsedUSD = v
+		}
 	case "QuotaRemindThreshold":
 		common.QuotaRemindThreshold, _ = strconv.Atoi(value)
 	case "PreConsumedQuota":

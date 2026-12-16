@@ -472,6 +472,7 @@ func TestInvoiceGiftAfterPaidConsumedNotCounted(t *testing.T) {
 	require.Equal(t, 0, eff())
 
 	// 返利转入 $1
+	withAffClaimMinUsedUSD(t, 0)
 	require.NoError(t, DB.Model(&User{}).Where("id = ?", user.Id).Update("aff_quota", 500_000).Error)
 	_, err = TransferAllAffQuotaToQuota(user.Id)
 	require.NoError(t, err)

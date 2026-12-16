@@ -35,6 +35,7 @@ export default function SettingsAffiliateRebate(props) {
     AffiliateRebateExtraRules: '',
     AffiliateRebateSameIPCheck: true,
     AffiliateRebateSharedIPs: '',
+    AffiliateRebateClaimMinUsedUSD: 100,
   });
   const refForm = useRef();
   const [inputsRow, setInputsRow] = useState(inputs);
@@ -177,6 +178,21 @@ export default function SettingsAffiliateRebate(props) {
                 min={0}
                 onChange={(value) =>
                   setInputs({ ...inputs, AffiliateRebateDelayDays: value })
+                }
+              />
+            </Col>
+            <Col xs={24} sm={12} md={16}>
+              <Form.InputNumber
+                label={t('领取门槛：邀请人累计消费满')}
+                field={'AffiliateRebateClaimMinUsedUSD'}
+                step={10}
+                min={0}
+                suffix={'USD'}
+                extraText={t(
+                  '邀请人自己累计消费达到这个金额后，才能把邀请奖励转入余额；填 0 不限制。门槛上线前已到账的奖励不受限制',
+                )}
+                onChange={(value) =>
+                  setInputs({ ...inputs, AffiliateRebateClaimMinUsedUSD: value })
                 }
               />
             </Col>

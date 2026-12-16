@@ -39,6 +39,7 @@ const InviteStrip = ({
 }) => {
   const navigate = useNavigate();
   const [percent, setPercent] = useState(null);
+  const [claimMinUsed, setClaimMinUsed] = useState(0);
   const user = userState?.user;
   const affQuota = user?.aff_quota || 0;
 
@@ -46,7 +47,10 @@ const InviteStrip = ({
     (async () => {
       try {
         const res = await API.get('/api/user/affiliate/config');
-        if (res?.data?.success) setPercent(res.data.data?.percent ?? null);
+        if (res?.data?.success) {
+          setPercent(res.data.data?.percent ?? null);
+          setClaimMinUsed(Number(res.data.data?.claim_min_used_quota || 0));
+        }
       } catch {
         // ignore
       }
@@ -69,7 +73,12 @@ const InviteStrip = ({
           <div className='wallet-card-name truncate'>{t('邀请奖励')}</div>
           <div className='wallet-card-desc truncate'>
             {percent
-              ? t('好友充值即返 {{p}}%，可随时转入账户余额', { p: percent })
+              ? claimMinUsed > 0
+                ? t('好友充值即返 {{p}}%，累计消费满 {{min}} 后可转入余额', {
+                    p: percent,
+                    min: renderQuota(claimMinUsed),
+                  })
+                : t('好友充值即返 {{p}}%，可随时转入账户余额', { p: percent })
               : t('邀请好友注册充值获得返利，可随时转入余额')}
           </div>
         </div>

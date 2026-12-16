@@ -189,8 +189,17 @@ const Invite = () => {
   const affQuota = Number(overview?.aff_quota || 0);
   const pendingQuota = Number(overview?.aff_pending_quota || 0);
   const historyQuota = Number(overview?.aff_history_quota || 0);
-  const affUsd = affQuota / quotaPerUnit;
   const transferEnabled = overview?.transfer_enabled !== false;
+  // 领取门槛：邀请人累计消费满 claimMinUsed 才能领上线后新产生的奖励；旧版后端没有这些字段时按全部可领
+  const claimMinUsed = Number(overview?.claim_min_used_quota || 0);
+  const usedQuota = Number(overview?.used_quota || 0);
+  const claimableQuota = Math.min(
+    affQuota,
+    Number(overview?.claimable_quota ?? affQuota),
+  );
+  const lockedQuota = Math.max(0, affQuota - claimableQuota);
+  const claimThresholdMet = claimMinUsed <= 0 || usedQuota >= claimMinUsed;
+  const affUsd = claimableQuota / quotaPerUnit;
 
   const createCode = async () => {
     const code = newCode.trim();
@@ -241,12 +250,12 @@ const Invite = () => {
   };
 
   const fillAllClaim = () => {
-    if (affQuota <= 0) return;
+    if (claimableQuota <= 0) return;
     setClaimInput(affUsd.toFixed(4).replace(/\.?0+$/, ''));
   };
 
   const handleClaim = async () => {
-    if (!transferEnabled || affQuota <= 0) return;
+    if (!transferEnabled || claimableQuota <= 0) return;
     const raw = claimInput.trim();
     const parsedUsd = raw ? Number.parseFloat(raw) : affUsd;
     if (!Number.isFinite(parsedUsd) || parsedUsd <= 0) {
@@ -256,7 +265,7 @@ const Invite = () => {
 
     const wantQuota = Math.round(parsedUsd * quotaPerUnit);
     // 未填金额，或者接近全部金额时直接走一键全部转入，避免浮点误差与 1 美元门槛限制
-    const isFullTransfer = !raw || wantQuota >= affQuota - 500;
+    const isFullTransfer = !raw || wantQuota >= claimableQuota - 500;
 
     if (!isFullTransfer && wantQuota < quotaPerUnit) {
       showError(
@@ -266,7 +275,7 @@ const Invite = () => {
       );
       return;
     }
-    if (!isFullTransfer && wantQuota > affQuota) {
+    if (!isFullTransfer && wantQuota > claimableQuota) {
       showError(t('领取金额不能超过当前可领取返利'));
       return;
     }
@@ -277,7 +286,7 @@ const Invite = () => {
         const res = await API.post('/api/user/affiliate/transfer_all');
         const { success, message, data } = res.data;
         if (success) {
-          const moved = Number(data?.quota || affQuota);
+          const moved = Number(data?.quota || claimableQuota);
           showSuccess(
             t('已转入平台余额 {{amount}}', { amount: renderQuota(moved) }),
           );
@@ -288,7 +297,7 @@ const Invite = () => {
               payload: {
                 ...userState.user,
                 quota: (userState.user.quota || 0) + moved,
-                aff_quota: 0,
+                aff_quota: Math.max(0, affQuota - moved),
               },
             });
           }
@@ -338,7 +347,9 @@ const Invite = () => {
         : t('充值即时到账'),
       t('仅钱包充值计返利'),
       t('订阅套餐不计返利'),
-      t('可随时转入平台余额'),
+      claimMinUsed > 0
+        ? t('累计消费满 {{min}} 后可转入余额', { min: renderQuota(claimMinUsed) })
+        : t('可随时转入平台余额'),
     ];
     if (overview?.min_threshold_usd > 0) {
       list.push(
@@ -349,7 +360,7 @@ const Invite = () => {
       list.push(t('同网络注册不计返利'));
     }
     return list;
-  }, [overview, percentText, t]);
+  }, [overview, percentText, claimMinUsed, t]);
 
   const extraRuleLines = useMemo(
     () =>
@@ -478,9 +489,16 @@ const Invite = () => {
       label: t('可领取返利'),
       value: renderQuota(affQuota),
       sub:
-        pendingQuota > 0
-          ? t('另有 {{amount}} 待到账', { amount: renderQuota(pendingQuota) })
-          : t('可随时转入平台余额'),
+        lockedQuota > 0
+          ? t('{{amount}} 需累计消费满 {{min}} 后领取', {
+              amount: renderQuota(lockedQuota),
+              min: renderQuota(claimMinUsed),
+            })
+          : pendingQuota > 0
+            ? t('另有 {{amount}} 待到账', { amount: renderQuota(pendingQuota) })
+            : claimMinUsed > 0 && !claimThresholdMet
+              ? t('累计消费满 {{min}} 后可转入余额', { min: renderQuota(claimMinUsed) })
+              : t('可随时转入平台余额'),
     },
     {
       key: 'history',
@@ -492,7 +510,7 @@ const Invite = () => {
     },
   ];
 
-  const canClaim = transferEnabled && affQuota > 0;
+  const canClaim = transferEnabled && claimableQuota > 0;
 
   return (
     <div className='inv-page w-full mt-[60px] px-2'>
@@ -798,7 +816,7 @@ const Invite = () => {
                 <Input
                   value={claimInput}
                   onChange={setClaimInput}
-                  placeholder={affQuota > 0 ? affUsd.toFixed(2) : '0.00'}
+                  placeholder={claimableQuota > 0 ? affUsd.toFixed(2) : '0.00'}
                   disabled={!canClaim}
                   onEnterPress={handleClaim}
                 />
@@ -816,13 +834,38 @@ const Invite = () => {
             <div className='inv-claim-hints'>
               <div>
                 {t('本次最多可领取：')}{' '}
-                <strong className='inv-mono'>{renderQuota(affQuota)}</strong>
+                <strong className='inv-mono'>{renderQuota(claimableQuota)}</strong>
               </div>
+              {claimMinUsed > 0 && !claimThresholdMet && (
+                <div className='inv-claim-gate'>
+                  <div className='inv-claim-gate-row'>
+                    <span>{t('领取门槛：累计消费满 {{min}}', { min: renderQuota(claimMinUsed) })}</span>
+                    <span className='inv-mono'>
+                      {renderQuota(usedQuota)} / {renderQuota(claimMinUsed)}
+                    </span>
+                  </div>
+                  <div className='inv-claim-gate-bar'>
+                    <span
+                      style={{
+                        width: `${Math.min(100, (usedQuota / claimMinUsed) * 100).toFixed(1)}%`,
+                      }}
+                    />
+                  </div>
+                  {lockedQuota > 0 && (
+                    <div className='inv-warn-text'>
+                      {t('{{amount}} 奖励需累计消费满 {{min}} 后才能领取', {
+                        amount: renderQuota(lockedQuota),
+                        min: renderQuota(claimMinUsed),
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
               {!transferEnabled ? (
                 <div className='inv-warn-text'>
                   {t('邀请奖励划转暂未开放，需管理员确认合规声明。')}
                 </div>
-              ) : affQuota <= 0 ? (
+              ) : claimableQuota <= 0 && lockedQuota > 0 ? null : affQuota <= 0 ? (
                 <div>{t('当前暂无可领取的已到账返利')}</div>
               ) : (
                 <div>{t('转入后即时计入账户余额，可直接用于模型调用')}</div>

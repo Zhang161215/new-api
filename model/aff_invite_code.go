@@ -377,19 +377,25 @@ func TransferAllAffQuotaToQuota(userId int) (int, error) {
 	moved := 0
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var u User
-		if err := lockForUpdate(tx).Select("id, aff_quota").First(&u, "id = ?", userId).Error; err != nil {
+		if err := lockForUpdate(tx).Select("id, aff_quota, aff_legacy_quota, used_quota").First(&u, "id = ?", userId).Error; err != nil {
 			return err
 		}
 		if u.AffQuota <= 0 {
 			return ErrNoAffQuotaToTransfer
+		}
+		// 本站：领取门槛——累计消费不够时只转门槛上线前已到账的部分，一分都不能转就报错
+		claimable := AffClaimableQuota(u.AffQuota, u.AffLegacyQuota, u.UsedQuota)
+		if claimable <= 0 {
+			return affClaimLockedError(u.UsedQuota)
 		}
 		// 返利转入是赠送额度：先把 recharged_quota 压到转入前的余额
 		if err := clampRechargedQuotaBeforeGiftTx(tx, userId); err != nil {
 			return err
 		}
 		res := tx.Model(&User{}).Where("id = ? AND aff_quota = ?", userId, u.AffQuota).Updates(map[string]any{
-			"aff_quota": gorm.Expr("aff_quota - ?", u.AffQuota),
-			"quota":     gorm.Expr("quota + ?", u.AffQuota),
+			"aff_quota":        gorm.Expr("aff_quota - ?", claimable),
+			"quota":            gorm.Expr("quota + ?", claimable),
+			"aff_legacy_quota": affLegacyAfterTransfer(u.AffQuota, u.AffLegacyQuota, claimable),
 		})
 		if res.Error != nil {
 			return res.Error
@@ -397,7 +403,7 @@ func TransferAllAffQuotaToQuota(userId int) (int, error) {
 		if res.RowsAffected == 0 {
 			return errors.New("返利额度有变动，请刷新后重试")
 		}
-		moved = u.AffQuota
+		moved = claimable
 		return nil
 	})
 	if err != nil {

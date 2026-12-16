@@ -31,6 +31,7 @@ func GetUserAffiliateSummary(c *gin.Context) {
 		"aff_pending_quota": user.AffPendingQuota,
 		"aff_history_quota": user.AffHistoryQuota,
 		"aff_count":         user.AffCount,
+		"claimable_quota":   model.AffClaimableQuota(user.AffQuota, user.AffLegacyQuota, user.UsedQuota),
 	})
 }
 
@@ -46,6 +47,8 @@ func GetUserAffiliateConfig(c *gin.Context) {
 		"extra_rules":       common.AffiliateRebateExtraRules,
 		"every_top_up":      common.AffiliateRebateEveryTopUp,
 		"same_ip_check":     common.AffiliateRebateSameIPCheck,
+		// 本站：邀请人累计消费满这么多（quota 单位）才能把奖励转入余额；0 = 不限制
+		"claim_min_used_quota": model.AffClaimMinUsedQuota(),
 	})
 }
 
