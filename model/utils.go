@@ -61,6 +61,16 @@ func addNewRecord(type_ int, id int, value int) {
 	batchUpdateStores[type_][id] = sum
 }
 
+// getPendingBatchUserQuotaDelta 读取当前进程内尚未刷盘的用户额度增量（仅在 BatchUpdateEnabled 时非零）。
+func getPendingBatchUserQuotaDelta(userId int) int {
+	if !common.BatchUpdateEnabled {
+		return 0
+	}
+	batchUpdateLocks[BatchUpdateTypeUserQuota].Lock()
+	defer batchUpdateLocks[BatchUpdateTypeUserQuota].Unlock()
+	return batchUpdateStores[BatchUpdateTypeUserQuota][userId]
+}
+
 func batchUpdate() {
 	// check if there's any data to update
 	hasData := false

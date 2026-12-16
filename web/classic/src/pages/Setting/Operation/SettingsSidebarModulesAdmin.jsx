@@ -178,6 +178,11 @@ export default function SettingsSidebarModulesAdmin(props) {
           description: t('邀请码与返利管理'),
         },
         {
+          key: 'invoice',
+          title: t('开票中心'),
+          description: t('自助申请与下载电子发票'),
+        },
+        {
           key: 'ticket',
           title: t('我的工单'),
           description: t('提交和查看客服工单'),
@@ -221,6 +226,11 @@ export default function SettingsSidebarModulesAdmin(props) {
           key: 'ticketAdmin',
           title: t('工单管理'),
           description: t('处理用户提交的工单'),
+        },
+        {
+          key: 'invoiceAdmin',
+          title: t('开票管理'),
+          description: t('审核开票申请与上传电子发票'),
         },
         {
           key: 'promptAudit',

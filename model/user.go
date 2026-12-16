@@ -95,6 +95,9 @@ type User struct {
 	AccessToken           *string                    `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
 	AccessTokenCreatedAt  *int64                     `json:"-" gorm:"type:bigint;column:access_token_created_at"`    // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
 	Quota                 int                        `json:"quota" gorm:"type:int;default:0"`
+	// 本站：真实付费充值剩余额度（不含满赠/签到/抽奖/返利/手工调整等赠送额度）。
+	// 消费遵循 A2 口径：常规消耗优先扣赠送余额，赠送耗尽后再扣充值余额；开票余额付税费仅允许扣除本字段。
+	RechargedQuota        int                        `json:"recharged_quota" gorm:"type:bigint;default:0;column:recharged_quota"`
 	UsedQuota             int                        `json:"used_quota" gorm:"type:int;default:0;column:used_quota"` // used quota
 	RequestCount          int                        `json:"request_count" gorm:"type:int;default:0;"`               // request number
 	Group                 string                     `json:"group" gorm:"type:varchar(64);default:'default'"`
@@ -857,6 +860,7 @@ func (user *User) UpdateWithTx(tx *gorm.DB, updatePassword bool) error {
 	if err = tx.Model(&current).Omit(
 		"access_token",
 		"quota",
+		"recharged_quota",
 		"used_quota",
 		"request_count",
 		"aff_count",
@@ -947,6 +951,13 @@ func (user *User) EditWithTx(tx *gorm.DB, updatePassword bool, provided map[stri
 		}
 	}
 	if len(updates) > 0 {
+		if _, quotaProvided := provided["quota"]; quotaProvided && newUser.Quota < current.RechargedQuota {
+			clamped := newUser.Quota
+			if clamped < 0 {
+				clamped = 0
+			}
+			updates["recharged_quota"] = clamped
+		}
 		if err = tx.Model(&current).Updates(updates).Error; err != nil {
 			return err
 		}
@@ -1452,7 +1463,12 @@ func DecreaseUserQuota(id int, quota int, db bool) (err error) {
 }
 
 func decreaseUserQuota(id int, quota int) (err error) {
-	err = DB.Model(&User{}).Where("id = ?", id).Update("quota", gorm.Expr("quota - ?", quota)).Error
+	// A2 口径：常规消耗先扣赠送余额，余额跌破 recharged_quota 时再同步下调 recharged_quota。
+	// SQL 将 recharged_quota 放在 quota 之前赋值，保证 MySQL/PostgreSQL/SQLite 三种方言语义一致。
+	err = DB.Exec(
+		"UPDATE users SET recharged_quota = CASE WHEN quota - ? <= 0 THEN 0 WHEN recharged_quota > quota - ? THEN quota - ? ELSE recharged_quota END, quota = quota - ? WHERE id = ?",
+		quota, quota, quota, quota, id,
+	).Error
 	if err != nil {
 		return err
 	}
@@ -1496,17 +1512,18 @@ func UpdateUserUsedQuota(id int, quota int) {
 		addNewRecord(BatchUpdateTypeUsedQuota, id, quota)
 		return
 	}
-	if err := DB.Model(&User{}).Where("id = ?", id).Update("used_quota", gorm.Expr("used_quota + ?", quota)).Error; err != nil {
+	if err := DB.Exec(
+		"UPDATE users SET recharged_quota = CASE WHEN quota <= 0 THEN 0 WHEN recharged_quota > quota THEN quota ELSE recharged_quota END, used_quota = used_quota + ? WHERE id = ?",
+		quota, id,
+	).Error; err != nil {
 		common.SysLog(common.LogText("failed to update user used quota: %s", err.Error()))
 	}
 }
 
 func updateUserUsedQuotaAndRequestCount(id int, quota int, count int) {
-	err := DB.Model(&User{}).Where("id = ?", id).Updates(
-		map[string]any{
-			"used_quota":    gorm.Expr("used_quota + ?", quota),
-			"request_count": gorm.Expr("request_count + ?", count),
-		},
+	err := DB.Exec(
+		"UPDATE users SET recharged_quota = CASE WHEN quota <= 0 THEN 0 WHEN recharged_quota > quota THEN quota ELSE recharged_quota END, used_quota = used_quota + ?, request_count = request_count + ? WHERE id = ?",
+		quota, count, id,
 	).Error
 	if err != nil {
 		common.SysLog(common.LogText("failed to update user used quota and request count: %s", err.Error()))
@@ -1524,12 +1541,9 @@ func updateUserQuotaUsedQuotaAndRequestCount(id int, quota int, usedQuota int, r
 		return
 	}
 
-	err := DB.Model(&User{}).Where("id = ?", id).Updates(
-		map[string]any{
-			"quota":         gorm.Expr("quota + ?", quota),
-			"used_quota":    gorm.Expr("used_quota + ?", usedQuota),
-			"request_count": gorm.Expr("request_count + ?", requestCount),
-		},
+	err := DB.Exec(
+		"UPDATE users SET recharged_quota = CASE WHEN quota + ? <= 0 THEN 0 WHEN recharged_quota > quota + ? THEN quota + ? ELSE recharged_quota END, quota = quota + ?, used_quota = used_quota + ?, request_count = request_count + ? WHERE id = ?",
+		quota, quota, quota, quota, usedQuota, requestCount, id,
 	).Error
 	if err != nil {
 		common.SysLog(common.LogText("failed to batch update user quota, used quota and request count: %s", err.Error()))

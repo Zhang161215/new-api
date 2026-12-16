@@ -258,6 +258,44 @@ func SetApiRouter(router *gin.Engine) {
 			}
 		}
 
+		// 本站：开票中心
+		invoiceRoute := apiRouter.Group("/invoice")
+		{
+			// 易支付税费回调（签名校验，无需登录）
+			invoiceRoute.POST("/epay/notify", anonymousRequestBodyLimit, controller.InvoiceEpayNotify)
+			invoiceRoute.GET("/epay/notify", controller.InvoiceEpayNotify)
+			invoiceRoute.POST("/epay/return", anonymousRequestBodyLimit, controller.InvoiceEpayReturn)
+			invoiceRoute.GET("/epay/return", controller.InvoiceEpayReturn)
+
+			invoiceUserRoute := invoiceRoute.Group("")
+			invoiceUserRoute.Use(middleware.DisableCache(), middleware.UserAuth())
+			{
+				invoiceUserRoute.GET("/overview", controller.GetInvoiceOverview)
+				invoiceUserRoute.GET("/self", controller.GetSelfInvoices)
+				invoiceUserRoute.GET("/self/:id", controller.GetSelfInvoiceDetail)
+				invoiceUserRoute.POST("", middleware.UserCriticalRateLimit("invoice"), controller.CreateSelfInvoice)
+				invoiceUserRoute.POST("/self/:id/pay", middleware.UserCriticalRateLimit("invoice"), controller.PaySelfInvoice)
+				invoiceUserRoute.POST("/self/:id/cancel", controller.CancelSelfInvoice)
+				invoiceUserRoute.GET("/file/:id", controller.DownloadInvoiceFile)
+			}
+
+			invoiceAdminRoute := invoiceRoute.Group("/admin")
+			invoiceAdminRoute.Use(middleware.DisableCache(), middleware.AdminAuth())
+			{
+				invoiceAdminRoute.GET("", controller.GetAdminInvoices)
+				invoiceAdminRoute.GET("/stats", controller.GetAdminInvoiceStats)
+				invoiceAdminRoute.GET("/export", controller.AdminExportInvoices)
+				invoiceAdminRoute.GET("/config", controller.GetAdminInvoiceConfig)
+				invoiceAdminRoute.PUT("/config", controller.UpdateAdminInvoiceConfig)
+				invoiceAdminRoute.GET("/:id", controller.GetAdminInvoiceDetail)
+				invoiceAdminRoute.POST("/:id/issue", controller.AdminIssueInvoice)
+				invoiceAdminRoute.POST("/:id/reject", controller.AdminRejectInvoice)
+				invoiceAdminRoute.POST("/:id/cancel", controller.AdminCancelInvoice)
+				invoiceAdminRoute.POST("/:id/mark-refunded", controller.AdminMarkInvoiceTaxRefunded)
+				invoiceAdminRoute.PUT("/:id/note", controller.AdminUpdateInvoiceNote)
+			}
+		}
+
 		// Affiliate rebate (admin only)
 		affiliateRebateRoute := apiRouter.Group("/affiliate-rebates")
 		affiliateRebateRoute.Use(middleware.AdminAuth())

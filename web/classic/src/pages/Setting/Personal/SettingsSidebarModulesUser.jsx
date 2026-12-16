@@ -96,6 +96,7 @@ export default function SettingsSidebarModulesUser() {
         enabled: true,
         topup: isSidebarModuleAllowed('personal', 'topup'),
         invite: isSidebarModuleAllowed('personal', 'invite'),
+        invoice: isSidebarModuleAllowed('personal', 'invoice'),
         ticket: isSidebarModuleAllowed('personal', 'ticket'),
         personal: isSidebarModuleAllowed('personal', 'personal'),
       };
@@ -337,6 +338,11 @@ export default function SettingsSidebarModulesUser() {
           key: 'invite',
           title: t('邀请返利'),
           description: t('邀请码与返利管理'),
+        },
+        {
+          key: 'invoice',
+          title: t('开票中心'),
+          description: t('自助申请与下载电子发票'),
         },
         {
           key: 'ticket',

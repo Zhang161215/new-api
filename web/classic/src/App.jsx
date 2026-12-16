@@ -67,6 +67,8 @@ const UserTicketList = lazy(() => import('./pages/Ticket/UserTicketList'));
 const AdminTicketList = lazy(() => import('./pages/Ticket/AdminTicketList'));
 const TicketChatDetail = lazy(() => import('./pages/Ticket/TicketChatDetail'));
 const Health = lazy(() => import('./pages/Health'));
+const InvoiceCenter = lazy(() => import('./pages/Invoice'));
+const AdminInvoicePage = lazy(() => import('./pages/Invoice/AdminInvoicePage'));
 
 function DynamicOAuth2Callback() {
   const { provider } = useParams();
@@ -376,6 +378,26 @@ function App() {
             <AdminRoute>
               <Suspense fallback={<Loading></Loading>} key={location.pathname}>
                 <TicketChatDetail mode='admin' />
+              </Suspense>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path='/console/invoice'
+          element={
+            <PrivateRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <InvoiceCenter />
+              </Suspense>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path='/console/invoice-admin'
+          element={
+            <AdminRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <AdminInvoicePage />
               </Suspense>
             </AdminRoute>
           }

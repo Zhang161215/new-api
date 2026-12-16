@@ -331,6 +331,13 @@ func RevokeAffRebateById(id int, operatorId int, reason string) error {
 			}
 			if remain > 0 {
 				updates["quota"] = gorm.Expr("quota - ?", remain)
+				afterQuota := inviter.Quota - remain
+				if afterQuota < inviter.RechargedQuota {
+					if afterQuota < 0 {
+						afterQuota = 0
+					}
+					updates["recharged_quota"] = afterQuota
+				}
 			}
 			if err := tx.Unscoped().Model(&User{}).Where("id = ?", r.InviterId).Updates(updates).Error; err != nil {
 				return err

@@ -92,6 +92,28 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/ticket/admin/:id/reopen":   accessTokenScopeRule("user:write"),
 	"POST /api/ticket/admin/batch-close":  accessTokenScopeRule("user:write"),
 
+	// 开票中心（用户）
+	"GET /api/invoice/overview":        accessTokenScopeRule("wallet:read"),
+	"GET /api/invoice/self":            accessTokenScopeRule("wallet:read"),
+	"GET /api/invoice/self/:id":        accessTokenScopeRule("wallet:read"),
+	"GET /api/invoice/file/:id":        accessTokenScopeRule("wallet:read"),
+	"POST /api/invoice":                accessTokenScopeRule("wallet:write"),
+	"POST /api/invoice/self/:id/pay":   accessTokenScopeRule("wallet:write"),
+	"POST /api/invoice/self/:id/cancel": accessTokenScopeRule("wallet:write"),
+
+	// 开票中心（管理）
+	"GET /api/invoice/admin":             accessTokenScopeRule("billing:read"),
+	"GET /api/invoice/admin/stats":       accessTokenScopeRule("billing:read"),
+	"GET /api/invoice/admin/export":      accessTokenScopeRule("billing:read"),
+	"GET /api/invoice/admin/config":      accessTokenScopeRule("billing:read"),
+	"GET /api/invoice/admin/:id":         accessTokenScopeRule("billing:read"),
+	"PUT /api/invoice/admin/config":      accessTokenScopeRule("billing:write"),
+	"POST /api/invoice/admin/:id/issue":         accessTokenScopeRule("billing:write"),
+	"POST /api/invoice/admin/:id/reject":        accessTokenScopeRule("billing:write"),
+	"POST /api/invoice/admin/:id/cancel":        accessTokenScopeRule("billing:write"),
+	"POST /api/invoice/admin/:id/mark-refunded": accessTokenScopeRule("billing:write"),
+	"PUT /api/invoice/admin/:id/note":           accessTokenScopeRule("billing:write"),
+
 	// classic 仍在用、上游已删的接口
 	"POST /api/option/migrate_console_setting": accessTokenScopeRule("option:write"),
 	"DELETE /api/log/":                         accessTokenScopeRule("ops:write"),

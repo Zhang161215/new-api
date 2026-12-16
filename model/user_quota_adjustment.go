@@ -59,7 +59,16 @@ func AdjustUserQuota(userID, operatorRole int, mode string, value int) (*UserQuo
 		// An unchanged override is a successful operation, including on MySQL
 		// configurations that count only changed rows in RowsAffected.
 		if after != user.Quota {
-			result := tx.Model(&User{}).Where("id = ?", userID).Update("quota", after)
+			updates := map[string]any{"quota": after}
+			// 管理员手工调增属于非付费额度，不增加 recharged_quota；调低时钳制 recharged_quota <= max(0, after)。
+			if after < user.RechargedQuota {
+				clamped := after
+				if clamped < 0 {
+					clamped = 0
+				}
+				updates["recharged_quota"] = clamped
+			}
+			result := tx.Model(&User{}).Where("id = ?", userID).Updates(updates)
 			if result.Error != nil {
 				return result.Error
 			}

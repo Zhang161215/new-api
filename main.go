@@ -190,6 +190,9 @@ func main() {
 	// 本站：工单超时自动关闭、截图到期清理（每 10 分钟）
 	service.StartTicketMaintenanceTask()
 
+	// 本站：开票中心待支付税费超时自动取消（每分钟）
+	service.StartInvoiceMaintenanceTask()
+
 	// 本站：渠道状态页定时主动拨测（默认每 30 分钟，后台可配置开关、间隔与各分组监控模型）
 	controller.StartGroupHealthProbeTask()
 

@@ -155,14 +155,29 @@ func ValidateTopUpQuotaCapacity(userId int, creditedQuota int) error {
 // Keeping the predicate and increment in one UPDATE prevents two
 // concurrent callbacks from both passing a separate read/check.
 func creditTopUpQuota(tx *gorm.DB, userId int, creditedQuota int, updates map[string]any) error {
+	return creditTopUpQuotaWithRecharged(tx, userId, creditedQuota, 0, updates)
+}
+
+// creditTopUpQuotaWithRecharged 在给用户加余额的同时，把其中属于真实付费充值的部分累加到 recharged_quota。
+// 赠送额度（满赠 bonus、兑换码、抽奖、签到、返利等）传入 rechargedQuota=0，不计入可支付税费的充值余额。
+func creditTopUpQuotaWithRecharged(tx *gorm.DB, userId int, creditedQuota int, rechargedQuota int, updates map[string]any) error {
 	maxCurrentQuota, err := topUpQuotaMaxCurrent(creditedQuota)
 	if err != nil {
 		return err
 	}
+	if rechargedQuota < 0 {
+		rechargedQuota = 0
+	}
+	if rechargedQuota > creditedQuota {
+		rechargedQuota = creditedQuota
+	}
 
-	updateFields := make(map[string]any, len(updates)+1)
+	updateFields := make(map[string]any, len(updates)+2)
 	maps.Copy(updateFields, updates)
 	updateFields["quota"] = gorm.Expr("quota + ?", creditedQuota)
+	if rechargedQuota > 0 {
+		updateFields["recharged_quota"] = gorm.Expr("recharged_quota + ?", rechargedQuota)
+	}
 
 	result := tx.Model(&User{}).
 		Where("id = ? AND quota <= ?", userId, maxCurrentQuota).
@@ -271,9 +286,14 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 			topUp.PaymentMethod = actualPaymentMethod
 		}
 		var quotaErr error
+		baseQuota, baseErr := common.WalletQuotaFromDecimalStrict(
+			decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
+		)
+		if baseErr != nil || baseQuota <= 0 {
+			return ErrInvalidTopUpQuota
+		}
 		quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
-			decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
-				Add(decimal.NewFromInt(int64(topUpBonusQuota(topUp)))),
+			decimal.NewFromInt(int64(baseQuota)).Add(decimal.NewFromInt(int64(topUpBonusQuota(topUp)))),
 		)
 		if quotaErr != nil || quotaToAdd <= 0 {
 			return ErrInvalidTopUpQuota
@@ -283,7 +303,8 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 		if err := tx.Save(topUp).Error; err != nil {
 			return err
 		}
-		return creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil)
+		// 仅真实付费部分（baseQuota，不含满赠 bonus）计入 recharged_quota
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, baseQuota, nil)
 	})
 	if err != nil {
 		if !errors.Is(err, ErrTopUpNotFound) && !errors.Is(err, ErrPaymentMethodMismatch) && !errors.Is(err, ErrTopUpStatusInvalid) {
@@ -343,7 +364,7 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 		if err != nil || quota <= 0 {
 			return ErrInvalidTopUpQuota
 		}
-		return creditTopUpQuota(tx, topUp.UserId, quota, map[string]any{
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quota, quota, map[string]any{
 			"stripe_customer": customerId,
 		})
 	})
@@ -563,18 +584,24 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 		// - Stripe 订单：Money 代表经分组倍率换算后的美元数量，直接 * QuotaPerUnit
 		// - 其他订单（如易支付）：Amount 为美元数量，* QuotaPerUnit
 		var quotaErr error
+		var baseQuota int
 		if topUp.PaymentProvider == PaymentProviderStripe {
 			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
 				decimal.NewFromFloat(topUp.Money).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
 			)
+			baseQuota = quotaToAdd
 		} else {
-			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
-				decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
-					Add(decimal.NewFromInt(int64(topUpBonusQuota(topUp)))),
+			baseQuota, quotaErr = common.WalletQuotaFromDecimalStrict(
+				decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
 			)
-			bonusQuota = topUpBonusQuota(topUp)
+			if quotaErr == nil {
+				bonusQuota = topUpBonusQuota(topUp)
+				quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
+					decimal.NewFromInt(int64(baseQuota)).Add(decimal.NewFromInt(int64(bonusQuota))),
+				)
+			}
 		}
-		if quotaErr != nil || quotaToAdd <= 0 {
+		if quotaErr != nil || quotaToAdd <= 0 || baseQuota <= 0 {
 			return ErrInvalidTopUpQuota
 		}
 
@@ -585,8 +612,8 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 			return err
 		}
 
-		// 增加用户额度（立即写库，保持一致性）
-		if err := creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil); err != nil {
+		// 增加用户额度（立即写库，保持一致性）；仅真实付费部分计入 recharged_quota
+		if err := creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, baseQuota, nil); err != nil {
 			return err
 		}
 
@@ -665,7 +692,7 @@ func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQ
 			return err
 		}
 		if quotaToAdd > 0 {
-			if err := tx.Model(&User{}).Where("id = ?", userId).Update("quota", gorm.Expr("quota + ?", quotaToAdd)).Error; err != nil {
+			if err := creditTopUpQuotaWithRecharged(tx, userId, quotaToAdd, quotaToAdd, nil); err != nil {
 				return err
 			}
 		}
@@ -676,6 +703,7 @@ func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQ
 	}
 
 	if quotaToAdd > 0 {
+		syncCreditUserQuotaCache(userId, quotaToAdd, common.LogText("offline topup"))
 		RecordLog(userId, LogTypeTopup, common.NewMessage("管理员线下充值成功，充值金额: {{quota}}，支付金额：{{amount}}，订单号：{{trade_no}}", map[string]any{
 			"quota":    logger.FormatQuota(quotaToAdd),
 			"amount":   fmt.Sprintf("%.2f", money),
@@ -749,7 +777,7 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 			}
 		}
 
-		return creditTopUpQuota(tx, topUp.UserId, quota, updateFields)
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quota, quota, updateFields)
 	})
 
 	if err != nil {
@@ -809,7 +837,7 @@ func RechargeWaffo(tradeNo string, callerIp string) (err error) {
 			return err
 		}
 
-		return creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil)
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, quotaToAdd, nil)
 	})
 
 	if err != nil {
@@ -871,7 +899,7 @@ func RechargeWaffoPancake(tradeNo string) (err error) {
 			return err
 		}
 
-		return creditTopUpQuota(tx, topUp.UserId, quotaToAdd, nil)
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, quotaToAdd, nil)
 	})
 
 	if err != nil {

@@ -123,7 +123,8 @@ func GetStatus(c *gin.Context) {
 		"user_agreement_enabled":      legalSetting.UserAgreement != "",
 		"privacy_policy_enabled":      legalSetting.PrivacyPolicy != "",
 		"checkin_enabled":             operation_setting.GetCheckinSetting().Enabled,
-		"ticket_enabled":              operation_setting.GetTicketSetting().Enabled, // 本站：工单入口
+		"ticket_enabled":              operation_setting.GetTicketSetting().Enabled,         // 本站：工单入口
+		"invoice_enabled":             operation_setting.GetInvoiceSettingSnapshot().Enabled, // 本站：开票中心入口
 		"log_export_enabled":          operation_setting.GetLogSetting().UserExportEnabled,
 		"log_max_range_days":          operation_setting.GetLogSetting().MaxRangeDays,
 		"log_show_cache_hit_rate":     operation_setting.GetLogSetting().ShowCacheHitRate, // 本站：普通用户是否可见缓存命中率

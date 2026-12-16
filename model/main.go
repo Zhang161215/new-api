@@ -394,9 +394,16 @@ func migrateDB() error {
 		&Ticket{},
 		&TicketMessage{},
 		&TicketAttachment{},
+		// 本站：开票中心
+		&InvoiceApplication{},
+		&InvoiceOrderItem{},
+		&InvoiceTaxPaymentAttempt{},
 	)
 	if err != nil {
 		return err
+	}
+	if err := BackfillUserRechargedQuotaOnce(); err != nil {
+		common.SysError(common.LogText("failed to backfill user recharged quota: %s", err.Error()))
 	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err

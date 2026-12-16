@@ -28,6 +28,7 @@ import { useMinimumLoadingTime } from '../../hooks/common/useMinimumLoadingTime'
 import { API, isAdmin, isRoot, showError } from '../../helpers';
 import { StatusContext } from '../../context/Status';
 import { TICKET_BADGE_EVENT } from '../../pages/Ticket/ticketUtils';
+import { INVOICE_BADGE_EVENT } from '../../pages/Invoice/invoiceUtils';
 import SkeletonWrapper from './components/SkeletonWrapper';
 
 import { Nav, Divider, Button } from '@douyinfe/semi-ui';
@@ -40,6 +41,8 @@ const routerMap = {
   lottery: '/console/lottery-admin',
   topup: '/console/topup',
   invite: '/console/invite',
+  invoice: '/console/invoice',
+  invoiceAdmin: '/console/invoice-admin',
   ticket: '/console/ticket',
   ticketAdmin: '/console/ticket-admin',
   user: '/console/user',
@@ -79,14 +82,17 @@ const SiderBar = ({ onNavigate = () => {} }) => {
   const [routerMapState, setRouterMapState] = useState(routerMap);
   const [statusState] = useContext(StatusContext);
   const ticketEnabled = Boolean(statusState?.status?.ticket_enabled);
+  const invoiceEnabled = statusState?.status?.invoice_enabled !== false;
   const [ticketUnread, setTicketUnread] = useState(0);
   const [adminTicketPending, setAdminTicketPending] = useState(0);
+  const [adminInvoicePending, setAdminInvoicePending] = useState(0);
 
   const fetchTicketBadges = useCallback(async () => {
     const loggedIn = Boolean(localStorage.getItem('user'));
     if (!loggedIn) {
       setTicketUnread(0);
       setAdminTicketPending(0);
+      setAdminInvoicePending(0);
       return;
     }
 
@@ -117,8 +123,21 @@ const SiderBar = ({ onNavigate = () => {} }) => {
       } catch (_) {
         // Ignore silent polling errors
       }
+      try {
+        const invRes = await API.get('/api/invoice/admin/stats', {
+          skipErrorHandler: true,
+        });
+        if (invRes?.data?.success) {
+          setAdminInvoicePending(
+            Number(invRes.data.data?.pending_review_count || 0),
+          );
+        }
+      } catch (_) {
+        // Ignore silent polling errors
+      }
     } else {
       setAdminTicketPending(0);
+      setAdminInvoicePending(0);
     }
   }, [ticketEnabled]);
 
@@ -133,9 +152,11 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     }, 60000);
     const handleRefresh = () => fetchTicketBadges();
     window.addEventListener(TICKET_BADGE_EVENT, handleRefresh);
+    window.addEventListener(INVOICE_BADGE_EVENT, handleRefresh);
     return () => {
       clearInterval(timer);
       window.removeEventListener(TICKET_BADGE_EVENT, handleRefresh);
+      window.removeEventListener(INVOICE_BADGE_EVENT, handleRefresh);
     };
   }, [fetchTicketBadges]);
 
@@ -217,6 +238,12 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         to: '/invite',
       },
       {
+        text: t('开票中心'),
+        itemKey: 'invoice',
+        to: '/console/invoice',
+        className: invoiceEnabled || isAdmin() ? '' : 'tableHiddle',
+      },
+      {
         text: t('我的工单'),
         itemKey: 'ticket',
         to: '/ticket',
@@ -237,7 +264,7 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     });
 
     return filteredItems;
-  }, [t, isModuleVisible, ticketEnabled, ticketUnread]);
+  }, [t, isModuleVisible, invoiceEnabled, ticketEnabled, ticketUnread]);
 
   const adminItems = useMemo(() => {
     const items = [
@@ -291,6 +318,13 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {
+        text: t('开票管理'),
+        itemKey: 'invoiceAdmin',
+        to: '/console/invoice-admin',
+        badge: adminInvoicePending,
+        className: isAdmin() ? '' : 'tableHiddle',
+      },
+      {
         text: t('安全审核'),
         itemKey: 'promptAudit',
         to: '/prompt-audit',
@@ -311,7 +345,7 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     });
 
     return filteredItems;
-  }, [isAdmin(), isRoot(), t, isModuleVisible, adminTicketPending]);
+  }, [isAdmin(), isRoot(), t, isModuleVisible, adminTicketPending, adminInvoicePending]);
 
   const chatMenuItems = useMemo(() => {
     const items = [
