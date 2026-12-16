@@ -734,3 +734,18 @@ body[theme-mode='dark'] .inv-invitee-code {
     flex-direction: column;
   }
 }
+
+/* 管理员视图切换：我的邀请 / 全部邀请记录 */
+.inv-view-tabs {
+  margin-top: 6px;
+}
+
+.inv-view-tabs button {
+  height: 30px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.inv-records-view[hidden] {
+  display: none;
+}

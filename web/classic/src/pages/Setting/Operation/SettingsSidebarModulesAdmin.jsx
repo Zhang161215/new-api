@@ -218,11 +218,6 @@ export default function SettingsSidebarModulesAdmin(props) {
         },
         { key: 'user', title: t('用户管理'), description: t('用户账户管理') },
         {
-          key: 'affiliateRebates',
-          title: t('返利管理'),
-          description: t('邀请充值返利记录管理'),
-        },
-        {
           key: 'ticketAdmin',
           title: t('工单管理'),
           description: t('处理用户提交的工单'),

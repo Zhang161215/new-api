@@ -75,7 +75,6 @@ import {
   CreditCard,
   Layers,
   Gift,
-  Handshake,
   HeartHandshake,
   User,
   Settings,
@@ -143,8 +142,6 @@ export function getLucideIcon(key, selected = false) {
       return <Activity {...commonProps} color={iconColor} />;
     case 'dailyRanking':
       return <PieChart {...commonProps} color={iconColor} />;
-    case 'affiliateRebates':
-      return <Handshake {...commonProps} color={iconColor} />;
     case 'midjourney':
       return <ImageIcon {...commonProps} color={iconColor} />;
     case 'task':

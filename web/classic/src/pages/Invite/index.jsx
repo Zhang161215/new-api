@@ -33,16 +33,19 @@ import {
   Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   API,
   copy,
   getQuotaPerUnit,
+  isAdmin,
   renderQuota,
   showError,
   showSuccess,
   timestamp2string,
 } from '../../helpers';
 import { UserContext } from '../../context/User';
+import AffiliateRebatesTable from '../../components/table/affiliate-rebates/AffiliateRebatesTable';
 import './invite.css';
 
 const { Text } = Typography;
@@ -68,6 +71,23 @@ const HISTORY_STATUS_MAP = {
 const Invite = () => {
   const { t } = useTranslation();
   const [userState, userDispatch] = useContext(UserContext);
+
+  // 管理员多一个「全部邀请记录」标签（原侧边栏「邀请奖励管理」页面并到这里）；?tab=records 直达
+  const adminView = isAdmin();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view =
+    adminView && searchParams.get('tab') === 'records' ? 'records' : 'mine';
+  // 切走后保留表格（筛选条件和页码不丢），第一次打开时才加载
+  const [recordsMounted, setRecordsMounted] = useState(view === 'records');
+  useEffect(() => {
+    if (view === 'records') setRecordsMounted(true);
+  }, [view]);
+  const switchView = (key) => {
+    if (key === view) return;
+    setSearchParams(key === 'records' ? { tab: 'records' } : {}, {
+      replace: true,
+    });
+  };
 
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -457,14 +477,6 @@ const Invite = () => {
     },
   ];
 
-  if (loading && !overview) {
-    return (
-      <div className='inv-page mt-[60px] px-2'>
-        <div className='inv-loading'>{t('加载中...')}</div>
-      </div>
-    );
-  }
-
   const statCards = [
     {
       key: 'percent',
@@ -512,8 +524,8 @@ const Invite = () => {
 
   const canClaim = transferEnabled && claimableQuota > 0;
 
-  return (
-    <div className='inv-page w-full mt-[60px] px-2'>
+  const mineView = (
+    <>
       {/* 顶部简介栏 */}
       <div className='inv-topbar'>
         <p className='inv-intro'>
@@ -909,6 +921,43 @@ const Invite = () => {
           }
         />
       </section>
+    </>
+  );
+
+  return (
+    <div className='inv-page w-full mt-[60px] px-2'>
+      {adminView && (
+        <div className='inv-bill-tabs inv-view-tabs' role='tablist'>
+          {[
+            { key: 'mine', label: t('我的邀请') },
+            { key: 'records', label: t('全部邀请记录') },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type='button'
+              role='tab'
+              aria-selected={view === tab.key}
+              className={view === tab.key ? 'is-active' : ''}
+              onClick={() => switchView(tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view === 'mine' &&
+        (loading && !overview ? (
+          <div className='inv-loading'>{t('加载中...')}</div>
+        ) : (
+          mineView
+        ))}
+
+      {recordsMounted && (
+        <div className='inv-records-view' hidden={view !== 'records'}>
+          <AffiliateRebatesTable />
+        </div>
+      )}
     </div>
   );
 };

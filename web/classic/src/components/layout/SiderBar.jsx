@@ -46,7 +46,6 @@ const routerMap = {
   ticket: '/console/ticket',
   ticketAdmin: '/console/ticket-admin',
   user: '/console/user',
-  affiliateRebates: '/console/affiliate-rebates',
   dailyRanking: '/console/daily-ranking',
   subscription: '/console/subscription',
   log: '/console/log',
@@ -302,12 +301,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         text: t('用户管理'),
         itemKey: 'user',
         to: '/user',
-        className: isAdmin() ? '' : 'tableHiddle',
-      },
-      {
-        text: t('返利管理'),
-        itemKey: 'affiliateRebates',
-        to: '/affiliate-rebates',
         className: isAdmin() ? '' : 'tableHiddle',
       },
       {

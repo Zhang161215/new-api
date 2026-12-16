@@ -100,6 +100,14 @@ const AffiliateRebatesTable = () => {
     fetchList(1, pageSize, statusFilter, inviterId, inviteeId);
   };
 
+  // 点邀请人名字：只看这个人的全部记录
+  const filterByInviter = (id) => {
+    const iv = String(id);
+    setInviterId(iv);
+    setPage(1);
+    fetchList(1, pageSize, statusFilter, iv, inviteeId);
+  };
+
   const onReset = () => {
     setStatusFilter('');
     setInviterId('');
@@ -185,7 +193,13 @@ const AffiliateRebatesTable = () => {
     {
       title: t('邀请人'),
       dataIndex: 'inviter_username',
-      render: (v, r) => (v ? `${v} (#${r.inviter_id})` : `#${r.inviter_id}`),
+      render: (v, r) => (
+        <Tooltip content={t('只看该邀请人的记录')}>
+          <Text link onClick={() => filterByInviter(r.inviter_id)}>
+            {v ? `${v} (#${r.inviter_id})` : `#${r.inviter_id}`}
+          </Text>
+        </Tooltip>
+      ),
     },
     {
       title: t('被邀人'),
@@ -286,10 +300,10 @@ const AffiliateRebatesTable = () => {
   const descriptionArea = (
     <div className='flex items-center gap-2 mb-2'>
       <Text strong style={{ fontSize: 16 }}>
-        {t('返利管理')}
+        {t('全部邀请记录')}
       </Text>
       <Text type='tertiary' className='text-sm'>
-        {t('邀请充值返利记录管理')}
+        {t('全站每一笔邀请奖励，可提前到账、撤销，或补发被同 IP 拦下的奖励')}
       </Text>
     </div>
   );

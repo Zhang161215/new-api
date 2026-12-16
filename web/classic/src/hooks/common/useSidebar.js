@@ -57,7 +57,6 @@ export const DEFAULT_ADMIN_CONFIG = {
     redemption: true,
     lottery: true,
     user: true,
-    affiliateRebates: true,
     ticketAdmin: true,
     invoiceAdmin: true,
     subscription: true,

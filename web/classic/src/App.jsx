@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { lazy, Suspense, useContext, useMemo } from 'react';
-import { Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import Loading from './components/common/ui/Loading';
 import User from './pages/User';
 import { AuthRedirect, PrivateRoute, AdminRoute } from './helpers';
@@ -54,7 +54,6 @@ import PersonalSetting from './components/settings/PersonalSetting';
 import Setup from './pages/Setup';
 import SetupCheck from './components/layout/SetupCheck';
 import DailyRanking from './pages/DailyRanking';
-import AffiliateRebates from './pages/AffiliateRebates';
 
 const Home = lazy(() => import('./pages/Home'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -220,11 +219,7 @@ function App() {
         />
         <Route
           path='/console/affiliate-rebates'
-          element={
-            <AdminRoute>
-              <AffiliateRebates />
-            </AdminRoute>
-          }
+          element={<Navigate to='/console/invite?tab=records' replace />}
         />
         <Route
           path='/user/reset'
