@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Input, InputNumber, Modal, Select, Switch, Toast, Typography } from '@douyinfe/semi-ui';
 import { API } from '../../helpers';
 
@@ -9,6 +9,22 @@ const METHOD_OPTIONS = [
   { value: 'usdt', label: 'USDT' },
 ];
 
+// 和后端 TopUpBonusPercent 同一规则：取不超过实收金额（取整）的最高一档，比例 <= 0 表示不送，上限 100%
+function bonusPercentFor(tiers, money) {
+  const amount = Math.floor(Number(money) || 0);
+  let best = 0;
+  let pct = 0;
+  Object.entries(tiers || {}).forEach(([threshold, p]) => {
+    const th = Number(threshold);
+    if (th > 0 && th <= amount && th > best) {
+      best = th;
+      pct = Number(p) || 0;
+    }
+  });
+  if (pct <= 0) return 0;
+  return Math.min(pct, 100);
+}
+
 export default function OfflineTopupModal({ visible, onCancel, onSuccess, t }) {
   const [userId, setUserId] = useState();
   const [userOptions, setUserOptions] = useState([]);
@@ -18,6 +34,22 @@ export default function OfflineTopupModal({ visible, onCancel, onSuccess, t }) {
   const [creditQuota, setCreditQuota] = useState(true);
   const [remark, setRemark] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [bonusTiers, setBonusTiers] = useState({});
+
+  useEffect(() => {
+    if (!visible) return;
+    API.get('/api/user/topup/info', { skipErrorHandler: true })
+      .then((res) => {
+        if (res?.data?.success) setBonusTiers(res.data.data?.bonus || {});
+      })
+      .catch(() => {});
+  }, [visible]);
+
+  const bonusPreview = useMemo(() => {
+    const pct = bonusPercentFor(bonusTiers, money);
+    if (!creditQuota || pct <= 0 || !(Number(money) > 0)) return null;
+    return { pct, usd: Math.floor(Number(money) * pct) / 100 };
+  }, [bonusTiers, money, creditQuota]);
 
   useEffect(() => {
     if (!visible) return;
@@ -77,9 +109,12 @@ export default function OfflineTopupModal({ visible, onCancel, onSuccess, t }) {
         return;
       }
       const data = res.data.data || {};
+      const quotaPerUnit = parseFloat(localStorage.getItem('quota_per_unit') || '500000') || 500000;
+      const bonusUsd = Number(data.bonus_quota || 0) / quotaPerUnit;
+      const bonusText = bonusUsd > 0 ? `，${t('含赠送')} $${bonusUsd.toFixed(2)}` : '';
       Toast.success(
         creditQuota
-          ? t('已入账并记入签到累计') + `  ${data.trade_no || ''}`
+          ? t('已入账并记入签到累计') + bonusText + `  ${data.trade_no || ''}`
           : t('已记订单，未加额度') + `  ${data.trade_no || ''}`,
       );
       onSuccess?.();
@@ -137,6 +172,12 @@ export default function OfflineTopupModal({ visible, onCancel, onSuccess, t }) {
             onChange={setMoney}
             placeholder='例如 50'
           />
+          {bonusPreview && (
+            <Text type='success' size='small' style={{ display: 'block', marginTop: 6 }}>
+              {t('按充值赠送档位另送')} ${bonusPreview.usd.toFixed(2)}（{bonusPreview.pct}%）
+              {t('，赠送部分不算真实充值、不开票')}
+            </Text>
+          )}
         </div>
         <div>
           <Text type='tertiary' size='small'>

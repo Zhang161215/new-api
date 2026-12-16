@@ -92,11 +92,11 @@ func TestGetAdminTicketContextFillsTopUpCurrency(t *testing.T) {
 }
 
 func TestTicketTopupTotalsMergesSameCurrency(t *testing.T) {
-	totals := ticketTopupTotals(map[string]float64{"alipay": 100, "wxpay": 50, "offline": 200, "stripe": 0})
-	require.Len(t, totals, 2, "支付宝和微信都是人民币，合成一条；金额为 0 的渠道不显示")
-	assert.Equal(t, "USD", totals[0].CurrencyCode)
-	assert.InDelta(t, 200, totals[0].Amount, 0.001)
-	assert.Equal(t, "CNY", totals[1].CurrencyCode)
-	assert.InDelta(t, 150, totals[1].Amount, 0.001)
+	totals := ticketTopupTotals(map[string]float64{"alipay": 100, "wxpay": 50, "offline": 200, "creem": 30, "stripe": 0})
+	require.Len(t, totals, 2, "支付宝、微信和线下补单（录入实收人民币）都是人民币，合成一条；金额为 0 的渠道不显示")
+	assert.Equal(t, "CNY", totals[0].CurrencyCode)
+	assert.InDelta(t, 350, totals[0].Amount, 0.001)
+	assert.Equal(t, "USD", totals[1].CurrencyCode)
+	assert.InDelta(t, 30, totals[1].Amount, 0.001)
 	assert.Empty(t, ticketTopupTotals(nil))
 }

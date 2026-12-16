@@ -796,3 +796,55 @@ func TestInvoiceEpaySafetyRetryAmountMismatchAndLateCallback(t *testing.T) {
 	require.True(t, lateRes.LateRecovered)
 	require.Equal(t, InvoiceStatusPendingReview, lateRes.App.Status)
 }
+
+// 线下补单按充值赠送档位送赠金：赠金加到余额，但不算真实充值、不进开票金额。
+func TestOfflineTopUpBonusIsGiftNotRecharged(t *testing.T) {
+	cleanup := setupInvoiceTestDB(t)
+	defer cleanup()
+
+	ps := operation_setting.GetPaymentSetting()
+	oldBonus := ps.AmountBonus
+	ps.AmountBonus = map[int]float64{100: 2, 500: 3, 1000: 5}
+	defer func() { ps.AmountBonus = oldBonus }()
+
+	user := &User{Username: "offline_bonus", AffCode: "OFFB1", Password: "x", Status: 1, Role: common.RoleCommonUser}
+	require.NoError(t, DB.Create(user).Error)
+
+	top, quota, err := CreateOfflineTopUp(user.Id, 1000, "offline", true)
+	require.NoError(t, err)
+	require.Equal(t, 25_000_000, top.BonusQuota) // ¥1000 命中 5% 档，送 $50
+	require.Equal(t, 525_000_000, quota)
+
+	var u User
+	require.NoError(t, DB.First(&u, user.Id).Error)
+	require.Equal(t, 525_000_000, u.Quota)
+	require.Equal(t, 500_000_000, u.RechargedQuota)
+
+	// 不到最低档不送；只补订单不加额度时也不送
+	small, quota, err := CreateOfflineTopUp(user.Id, 99.5, "usdt", true)
+	require.NoError(t, err)
+	require.Equal(t, 0, small.BonusQuota)
+	require.Equal(t, 49_750_000, quota)
+	noCredit, quota, err := CreateOfflineTopUp(user.Id, 600, "offline", false)
+	require.NoError(t, err)
+	require.Equal(t, 0, noCredit.BonusQuota)
+	require.Equal(t, 0, quota)
+
+	// 开票金额按实收：1000 + 99.5 + 600（只补订单的也有实收，可开票）
+	orders, err := ListEligibleInvoiceOrders(user.Id)
+	require.NoError(t, err)
+	got := map[int]float64{}
+	for _, o := range orders {
+		got[o.OrderRefId] = o.Amount
+	}
+	require.InDelta(t, 1000.0, got[top.Id], 0.001)
+	require.InDelta(t, 99.5, got[small.Id], 0.001)
+
+	// 补记任务不会重复计入，赠金也不会被算进真实充值
+	n, err := SyncTopUpRechargedQuota(time.Now().Unix()+3600, 1000)
+	require.NoError(t, err)
+	require.Equal(t, 0, n)
+	_, r, _, err := GetUserAvailableRechargedQuota(user.Id)
+	require.NoError(t, err)
+	require.Equal(t, 549_750_000, r)
+}

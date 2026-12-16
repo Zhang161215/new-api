@@ -192,7 +192,7 @@ func (r LotteryGrantRule) TicketsForAmount(amountCNY float64) int {
 }
 
 // LotteryPaidAmountCNY 把订单实付折成人民币，币种口径与收据一致：
-// 易支付系（alipay/wxpay/custom）收人民币；stripe/creem/offline/usdt 记美元；waffo 看配置。
+// 易支付系（alipay/wxpay/custom）和管理员线下补单（offline/usdt，录入实收人民币）按人民币；stripe/creem 记美元；waffo 看配置。
 // 其他币种无汇率可用，按原数算。
 func LotteryPaidAmountCNY(money float64, paymentMethod string) float64 {
 	if money <= 0 {
@@ -200,7 +200,7 @@ func LotteryPaidAmountCNY(money float64, paymentMethod string) float64 {
 	}
 	usd := false
 	switch strings.ToLower(strings.TrimSpace(paymentMethod)) {
-	case "stripe", "creem", "offline", "usdt":
+	case "stripe", "creem":
 		usd = true
 	case "waffo":
 		usd = strings.EqualFold(strings.TrimSpace(setting.WaffoCurrency), "USD")

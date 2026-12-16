@@ -58,7 +58,8 @@ func TestLotteryPaidAmountCNY(t *testing.T) {
 	require.InDelta(t, 10, LotteryPaidAmountCNY(10, "alipay"), 1e-9)
 	require.InDelta(t, 10, LotteryPaidAmountCNY(10, "wxpay"), 1e-9)
 	require.InDelta(t, 70, LotteryPaidAmountCNY(10, "stripe"), 1e-9)
-	require.InDelta(t, 70, LotteryPaidAmountCNY(10, "offline"), 1e-9)
+	require.InDelta(t, 10, LotteryPaidAmountCNY(10, "offline"), 1e-9) // 线下补单录入的就是人民币
+	require.InDelta(t, 10, LotteryPaidAmountCNY(10, "usdt"), 1e-9)
 	require.InDelta(t, 0, LotteryPaidAmountCNY(-1, "alipay"), 1e-9)
 }
 

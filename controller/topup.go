@@ -683,6 +683,7 @@ func AdminCreateOfflineTopUp(c *gin.Context) {
 		"user_id":      topUp.UserId,
 		"money":        topUp.Money,
 		"quota":        quotaToAdd,
+		"bonus_quota":  topUp.BonusQuota,
 		"credit_quota": creditQuota,
 	})
 }

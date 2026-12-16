@@ -87,7 +87,7 @@ func FillTopUpCurrency(topups []*model.TopUp) {
 // symbol 可能为空（冷门币种不硬猜符号），前端需回退成显示币种代码。
 func receiptCurrency(paymentMethod string) (code string, symbol string) {
 	switch strings.ToLower(strings.TrimSpace(paymentMethod)) {
-	case "stripe", "creem", "offline", "usdt":
+	case "stripe", "creem":
 		return "USD", "$"
 	case "waffo":
 		// Waffo 的币种是管理员可配的，读实际配置而不是假定
@@ -100,7 +100,8 @@ func receiptCurrency(paymentMethod string) (code string, symbol string) {
 			return strings.ToUpper(strings.TrimSpace(setting.WaffoCurrency)), ""
 		}
 	default:
-		// 易支付系（alipay / wxpay / custom*）一律人民币收款
+		// 易支付系（alipay / wxpay / custom*）一律人民币收款；
+		// 管理员线下补单（offline / usdt）录入的是实收人民币（补单弹窗「实收金额（元）」）
 		return "CNY", "¥"
 	}
 }

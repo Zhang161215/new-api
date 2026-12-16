@@ -9,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
@@ -660,8 +661,27 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 	return nil
 }
 
+// offlineTopUpBonusQuota 线下补单的充值赠送：和在线充值同一套档位（按实收金额取不超过它的最高一档），
+// 向下取整（宁可少送一点也不多送）。补单弹窗录入的是实收人民币，按 1 元 = $1 额度换算。
+func offlineTopUpBonusQuota(dMoney decimal.Decimal) int {
+	pct := operation_setting.TopUpBonusPercent(dMoney.IntPart())
+	if pct <= 0 || !dMoney.IsPositive() {
+		return 0
+	}
+	bonus := dMoney.Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
+		Mul(decimal.NewFromFloat(pct)).
+		Div(decimal.NewFromInt(100)).
+		Floor()
+	value, err := common.WalletQuotaFromDecimalStrict(bonus)
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
+}
+
 // CreateOfflineTopUp 管理员为线下转账补一张成功充值单。
-// money 按美元记，计入签到累计；creditQuota=true 时同时加余额。
+// money 是实收人民币（补单弹窗「实收金额（元）」，加余额时 1 元 = $1 额度），计入签到累计；
+// creditQuota=true 时同时加余额，并按充值赠送档位加赠金（赠金算赠送：不计入真实充值、不开票）。
 func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQuota bool) (*TopUp, int, error) {
 	if userId <= 0 {
 		return nil, 0, errors.New("请选择用户")
@@ -682,10 +702,17 @@ func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQ
 	}
 
 	quotaToAdd := 0
+	baseQuota := 0
+	bonusQuota := 0
 	if creditQuota {
-		quotaToAdd = int(dMoney.Mul(decimal.NewFromFloat(common.QuotaPerUnit)).IntPart())
-		if quotaToAdd <= 0 {
+		baseQuota = int(dMoney.Mul(decimal.NewFromFloat(common.QuotaPerUnit)).IntPart())
+		if baseQuota <= 0 {
 			return nil, 0, errors.New("无效的充值额度")
+		}
+		bonusQuota = offlineTopUpBonusQuota(dMoney)
+		quotaToAdd = baseQuota + bonusQuota
+		if err := common.ValidateWalletQuota(quotaToAdd); err != nil {
+			return nil, 0, err
 		}
 	}
 
@@ -699,6 +726,7 @@ func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQ
 		CreateTime:    now,
 		CompleteTime:  now,
 		Status:        common.TopUpStatusSuccess,
+		BonusQuota:    bonusQuota,
 	}
 
 	err := DB.Transaction(func(tx *gorm.DB) error {
@@ -710,7 +738,8 @@ func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQ
 			return err
 		}
 		if quotaToAdd > 0 {
-			return creditTopUpQuotaWithRecharged(tx, userId, quotaToAdd, quotaToAdd, topUp.Id, nil)
+			// 只有实收部分计入真实充值，赠金不算
+			return creditTopUpQuotaWithRecharged(tx, userId, quotaToAdd, baseQuota, topUp.Id, nil)
 		}
 		// 只补订单、没加额度：也登记为已处理（计入 0），补记任务不会把它当成真实充值
 		_, err := markTopUpRechargedCreditTx(tx, topUp.Id, userId, 0, topUpRechargedCreditSourceLive)
@@ -722,11 +751,20 @@ func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQ
 
 	if quotaToAdd > 0 {
 		syncCreditUserQuotaCache(userId, quotaToAdd, common.LogText("offline topup"))
-		RecordLog(userId, LogTypeTopup, common.NewMessage("管理员线下充值成功，充值金额: {{quota}}，支付金额：{{amount}}，订单号：{{trade_no}}", map[string]any{
-			"quota":    logger.FormatQuota(quotaToAdd),
-			"amount":   fmt.Sprintf("%.2f", money),
-			"trade_no": topUp.TradeNo,
-		}))
+		if bonusQuota > 0 {
+			RecordLog(userId, LogTypeTopup, common.NewMessage("管理员线下充值成功，充值金额: {{quota}}（含赠送 {{bonus}}），支付金额：{{amount}}，订单号：{{trade_no}}", map[string]any{
+				"quota":    logger.FormatQuota(quotaToAdd),
+				"bonus":    logger.FormatQuota(bonusQuota),
+				"amount":   fmt.Sprintf("%.2f", money),
+				"trade_no": topUp.TradeNo,
+			}))
+		} else {
+			RecordLog(userId, LogTypeTopup, common.NewMessage("管理员线下充值成功，充值金额: {{quota}}，支付金额：{{amount}}，订单号：{{trade_no}}", map[string]any{
+				"quota":    logger.FormatQuota(quotaToAdd),
+				"amount":   fmt.Sprintf("%.2f", money),
+				"trade_no": topUp.TradeNo,
+			}))
+		}
 	} else {
 		RecordLog(userId, LogTypeTopup, common.NewMessage("管理员补记线下充值订单（未加额度），支付金额：{{amount}}，订单号：{{trade_no}}", map[string]any{
 			"amount":   fmt.Sprintf("%.2f", money),
