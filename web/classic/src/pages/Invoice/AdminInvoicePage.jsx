@@ -19,6 +19,7 @@ import {
   Tabs,
   Tag,
   TextArea,
+  Tooltip,
 } from '@douyinfe/semi-ui';
 import {
   CheckCircle2,
@@ -564,6 +565,13 @@ const AdminInvoicePage = () => {
               {formatTitleTypeLabel(record.title_type, t)}
             </Tag>
             <span style={{ fontWeight: 600, fontSize: 12.5 }}>{record.title}</span>
+            {record.title_needs_check && (
+              <Tooltip content={t('抬头结尾不像单位全称（例如缺少「有限公司」），开票前请核对营业执照名称')}>
+                <Tag size='small' color='orange' shape='circle'>
+                  {t('抬头待核对')}
+                </Tag>
+              </Tooltip>
+            )}
           </div>
           {record.tax_no ? (
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
@@ -838,6 +846,11 @@ const AdminInvoicePage = () => {
                   <strong>
                     {formatInvoiceTypeLabel(issueTarget.invoice_type, t)} ·{' '}
                     {issueTarget.title}
+                    {issueTarget.title_needs_check && (
+                      <Tag size='small' color='orange' shape='circle' style={{ marginLeft: 6 }}>
+                        {t('抬头待核对')}
+                      </Tag>
+                    )}
                   </strong>
                   <button
                     type='button'
@@ -1368,6 +1381,11 @@ const AdminInvoicePage = () => {
                                     {t(st.label)}
                                   </span>
                                   <span className='inv-app-title'>{record.title}</span>
+                                  {record.title_needs_check && (
+                                    <Tag size='small' color='orange' shape='circle'>
+                                      {t('抬头待核对')}
+                                    </Tag>
+                                  )}
                                 </div>
                                 <span className='inv-order-amount'>
                                   {formatCNY(record.invoice_amount)}

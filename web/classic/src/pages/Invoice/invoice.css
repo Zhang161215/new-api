@@ -555,6 +555,20 @@ body[theme-mode='dark'] .inv-app-reject {
   color: #ef4444;
 }
 
+.inv-field-error,
+.inv-field-warn {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.inv-field-error {
+  color: var(--semi-color-danger);
+}
+
+.inv-field-warn {
+  color: var(--semi-color-warning);
+}
+
 .inv-seg-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

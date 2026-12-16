@@ -26,10 +26,7 @@ import (
 
 // 本站：开票中心接口（用户侧 /api/invoice/*，管理侧 /api/invoice/admin/*，易支付回调 /api/invoice/epay/*）。
 
-var (
-	invoiceEmailRegex = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
-	invoiceTaxNoRegex = regexp.MustCompile(`^[A-Za-z0-9]{15,20}$`)
-)
+var invoiceEmailRegex = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
 type invoicePayMethodOption struct {
 	Key   string `json:"key"`
@@ -101,6 +98,7 @@ func invoiceAppView(app *model.InvoiceApplication, includeAdminNote bool) gin.H 
 		"title_type":           app.TitleType,
 		"title":                app.Title,
 		"tax_no":               app.TaxNo,
+		"title_needs_check":    app.TitleType == model.InvoiceTitleEnterprise && invoiceTitleLooksIncomplete(app.Title),
 		"reg_address":          app.RegAddress,
 		"reg_phone":            app.RegPhone,
 		"bank_name":            app.BankName,
@@ -306,37 +304,38 @@ func validateCreateInvoiceRequest(req *createInvoiceRequest, cfg operation_setti
 		return "当前仅支持企业抬头开票", false
 	}
 
-	req.Title = strings.TrimSpace(req.Title)
-	req.TaxNo = strings.ToUpper(strings.TrimSpace(req.TaxNo))
+	enterprise := req.TitleType == model.InvoiceTitleEnterprise
+	req.Title = normalizeInvoiceTitle(req.Title, enterprise)
+	req.TaxNo = normalizeInvoiceTaxNo(req.TaxNo)
 	req.RegAddress = strings.TrimSpace(req.RegAddress)
 	req.RegPhone = strings.TrimSpace(req.RegPhone)
 	req.BankName = strings.TrimSpace(req.BankName)
-	req.BankAccount = strings.TrimSpace(req.BankAccount)
+	req.BankAccount = normalizeInvoiceBankAccount(req.BankAccount)
 	req.Category = strings.TrimSpace(req.Category)
 	req.Email = strings.TrimSpace(req.Email)
 
-	if req.Title == "" || len([]rune(req.Title)) > 120 {
-		return "请填写正确的发票抬头", false
+	if msg := checkInvoiceTitle(req.Title, enterprise); msg != "" {
+		return msg, false
 	}
-	if req.TitleType == model.InvoiceTitleEnterprise {
-		if !invoiceTaxNoRegex.MatchString(req.TaxNo) {
-			return "请填写 15～20 位字母或数字的纳税人识别号", false
+	if enterprise {
+		if msg := checkInvoiceTaxNo(req.TaxNo); msg != "" {
+			return msg, false
 		}
 	} else {
 		req.TaxNo = ""
 	}
 	if req.InvoiceType == model.InvoiceTypeSpecial {
-		if req.RegAddress == "" {
-			return "专票请填写注册地址", false
+		if !invoiceHasHanAndMinLen(req.RegAddress, 5) {
+			return "专票请填写完整的注册地址", false
 		}
-		if req.RegPhone == "" {
-			return "专票请填写注册电话", false
+		if !checkInvoiceRegPhone(req.RegPhone) {
+			return "专票请填写正确的注册电话（座机或手机号）", false
 		}
-		if req.BankName == "" {
-			return "专票请填写开户银行", false
+		if !invoiceHasHanAndMinLen(req.BankName, 4) {
+			return "专票请填写开户银行全称（精确到支行）", false
 		}
-		if req.BankAccount == "" {
-			return "专票请填写银行账号", false
+		if !checkInvoiceBankAccount(req.BankAccount) {
+			return "专票银行账号应为 8～32 位数字", false
 		}
 	} else {
 		req.RegAddress = ""

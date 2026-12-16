@@ -31,12 +31,19 @@ import InvoiceDetailModal from './InvoiceDetailModal';
 import {
   calcClientTaxFee,
   calcClientTaxUSDFromFee,
+  checkInvoiceSpecialFields,
+  checkInvoiceTaxNo,
+  checkInvoiceTitle,
   emitInvoiceBadgeRefresh,
   formatCNY,
   formatInvoiceTime,
   formatRemainingPayTime,
   formatUSD,
   getInvoiceStatusMeta,
+  invoiceTitleLooksIncomplete,
+  normalizeInvoiceBankAccount,
+  normalizeInvoiceTaxNo,
+  normalizeInvoiceTitle,
   submitEpayPostForm,
   triggerInvoiceDownload,
 } from './invoiceUtils';
@@ -115,6 +122,8 @@ const InvoiceCenterPage = () => {
   const [titleType, setTitleType] = useState('enterprise');
   const [title, setTitle] = useState('');
   const [taxNo, setTaxNo] = useState('');
+  // 抬头、税号离开输入框后才提示格式问题，避免边输边报错
+  const [headerTouched, setHeaderTouched] = useState({ title: false, taxNo: false });
   const [regAddress, setRegAddress] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [bankName, setBankName] = useState('');
@@ -291,6 +300,8 @@ const InvoiceCenterPage = () => {
     );
     setTitle(lastHeader.title || '');
     setTaxNo(lastHeader.tax_no || '');
+    // 复用的旧抬头也按现行规则立即提示
+    setHeaderTouched({ title: true, taxNo: true });
     setRegAddress(lastHeader.reg_address || '');
     setRegPhone(lastHeader.reg_phone || '');
     setBankName(lastHeader.bank_name || '');
@@ -405,6 +416,23 @@ const InvoiceCenterPage = () => {
     }
   };
 
+  const titleHint = useMemo(() => {
+    if (!headerTouched.title || !title.trim()) return { error: '', warn: '' };
+    const enterprise = titleType === 'enterprise';
+    const v = normalizeInvoiceTitle(title, enterprise);
+    const error = checkInvoiceTitle(v, enterprise);
+    const warn =
+      !error && enterprise && invoiceTitleLooksIncomplete(v)
+        ? '看起来不像完整的单位名称，请核对是否与营业执照上的全称一致'
+        : '';
+    return { error, warn };
+  }, [headerTouched.title, title, titleType]);
+
+  const taxNoHint = useMemo(() => {
+    if (!headerTouched.taxNo || !taxNo.trim() || titleType !== 'enterprise') return '';
+    return checkInvoiceTaxNo(normalizeInvoiceTaxNo(taxNo));
+  }, [headerTouched.taxNo, taxNo, titleType]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (selectedKeys.length === 0) {
@@ -419,19 +447,23 @@ const InvoiceCenterPage = () => {
       );
       return;
     }
-    if (!title.trim()) {
-      showWarning(t('请填写发票抬头'));
+    const enterprise = titleType === 'enterprise';
+    const header = {
+      title: normalizeInvoiceTitle(title, enterprise),
+      taxNo: enterprise ? normalizeInvoiceTaxNo(taxNo) : '',
+      regAddress: regAddress.trim(),
+      regPhone: regPhone.trim(),
+      bankName: bankName.trim(),
+      bankAccount: normalizeInvoiceBankAccount(bankAccount),
+    };
+    const headerError =
+      checkInvoiceTitle(header.title, enterprise) ||
+      (enterprise ? checkInvoiceTaxNo(header.taxNo) : '') ||
+      (invoiceType === 'special' ? checkInvoiceSpecialFields(header) : '');
+    if (headerError) {
+      setHeaderTouched({ title: true, taxNo: true });
+      showWarning(t(headerError));
       return;
-    }
-    if (titleType === 'enterprise' && !taxNo.trim()) {
-      showWarning(t('请填写纳税人识别号'));
-      return;
-    }
-    if (invoiceType === 'special') {
-      if (!regAddress.trim() || !regPhone.trim() || !bankName.trim() || !bankAccount.trim()) {
-        showWarning(t('增值税专用发票请完整填写注册地址、电话及开户行信息'));
-        return;
-      }
     }
     if (!email.trim()) {
       showWarning(t('请填写接收邮箱'));
@@ -450,18 +482,44 @@ const InvoiceCenterPage = () => {
       return;
     }
 
+    // 抬头结尾不像单位全称：不拦截，让用户确认和营业执照一致
+    if (enterprise && invoiceTitleLooksIncomplete(header.title)) {
+      Modal.confirm({
+        title: t('请确认发票抬头是营业执照上的全称'),
+        content: (
+          <div style={{ lineHeight: 1.7 }}>
+            <div>
+              {t('当前抬头')}：<strong>{header.title}</strong>
+            </div>
+            <div style={{ color: 'var(--semi-color-text-2)' }}>
+              {t('看起来不像完整的单位名称（例如缺少「有限公司」）。抬头与税号登记的名称不一致将无法开票，请核对后再提交。')}
+            </div>
+          </div>
+        ),
+        okText: t('确认无误，提交'),
+        cancelText: t('返回修改'),
+        onOk: () => submitApplication(header),
+      });
+      return;
+    }
+    await submitApplication(header);
+  };
+
+  const submitApplication = async (header) => {
+    setTitle(header.title);
+    if (header.taxNo) setTaxNo(header.taxNo);
     setSubmitting(true);
     try {
       const res = await API.post('/api/invoice', {
         order_keys: selectedKeys,
         invoice_type: invoiceType,
         title_type: titleType,
-        title: title.trim(),
-        tax_no: titleType === 'enterprise' ? taxNo.trim().toUpperCase() : '',
-        reg_address: invoiceType === 'special' ? regAddress.trim() : '',
-        reg_phone: invoiceType === 'special' ? regPhone.trim() : '',
-        bank_name: invoiceType === 'special' ? bankName.trim() : '',
-        bank_account: invoiceType === 'special' ? bankAccount.trim() : '',
+        title: header.title,
+        tax_no: header.taxNo,
+        reg_address: invoiceType === 'special' ? header.regAddress : '',
+        reg_phone: invoiceType === 'special' ? header.regPhone : '',
+        bank_name: invoiceType === 'special' ? header.bankName : '',
+        bank_account: invoiceType === 'special' ? header.bankAccount : '',
         category,
         email: email.trim(),
         tax_pay_method: taxFee > 0 ? taxPayMethod : 'free',
@@ -1069,12 +1127,19 @@ const InvoiceCenterPage = () => {
               <Input
                 value={title}
                 onChange={(v) => setTitle(v)}
+                onBlur={() => setHeaderTouched((prev) => ({ ...prev, title: true }))}
+                validateStatus={titleHint.error ? 'error' : titleHint.warn ? 'warning' : 'default'}
                 placeholder={
                   titleType === 'personal'
                     ? t('请输入个人姓名')
                     : t('请输入企业全称')
                 }
               />
+              {(titleHint.error || titleHint.warn) && (
+                <div className={titleHint.error ? 'inv-field-error' : 'inv-field-warn'}>
+                  {t(titleHint.error || titleHint.warn)}
+                </div>
+              )}
             </div>
 
             {/* 纳税人识别号（企业必填） */}
@@ -1087,8 +1152,11 @@ const InvoiceCenterPage = () => {
                 <Input
                   value={taxNo}
                   onChange={(v) => setTaxNo(v)}
-                  placeholder={t('请输入统一社会信用代码 / 税号')}
+                  onBlur={() => setHeaderTouched((prev) => ({ ...prev, taxNo: true }))}
+                  validateStatus={taxNoHint ? 'error' : 'default'}
+                  placeholder={t('请输入 18 位统一社会信用代码')}
                 />
+                {taxNoHint && <div className='inv-field-error'>{t(taxNoHint)}</div>}
               </div>
             )}
 

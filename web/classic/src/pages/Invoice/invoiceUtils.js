@@ -263,3 +263,112 @@ export async function copyInvoiceText(text, label = '', t = (s) => s) {
     showError(t('复制失败，请手动复制'));
   }
 }
+
+// ---- 开票抬头 / 税号基础校验（和后端 controller/invoice_header_check.go 同一套规则）----
+
+// 统一社会信用代码（GB 32100-2015）：18 位，不含 I、O、Z、S、V，最后一位是校验码
+const USCC_CHARSET = '0123456789ABCDEFGHJKLMNPQRTUWXY';
+const USCC_WEIGHTS = [1, 3, 9, 27, 19, 26, 16, 17, 20, 29, 25, 13, 8, 24, 10, 30, 28];
+const TITLE_ALLOWED_PUNCT = '()（）·•&＆-－—_、.．,，\'’';
+const ORG_NAME_SUFFIXES = [
+  '公司', '厂', '店', '行', '社', '所', '院', '校', '园', '局', '会', '部', '站', '馆', '处',
+  '室', '队', '场', '团', '府', '委', '办', '学', '中心', '厅', '房', '铺', '吧', '庄', '庭',
+];
+const HAN_RE = /\p{Script=Han}/u;
+
+function toHalfWidth(s) {
+  return String(s || '').replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) =>
+    String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+  );
+}
+
+export function normalizeInvoiceTaxNo(s) {
+  return toHalfWidth(s).replace(/\s+/g, '').toUpperCase();
+}
+
+export function normalizeInvoiceTitle(s, enterprise) {
+  const v = toHalfWidth(String(s || '').trim());
+  return enterprise ? v.replace(/\(/g, '（').replace(/\)/g, '）') : v;
+}
+
+export function normalizeInvoiceBankAccount(s) {
+  return toHalfWidth(s).replace(/[\s\-－]+/g, '');
+}
+
+// 返回空串表示通过
+export function checkInvoiceTaxNo(taxNo) {
+  if (!taxNo) return '请填写纳税人识别号';
+  const chars = Array.from(taxNo);
+  if (chars.length !== 18) {
+    return `纳税人识别号应为 18 位统一社会信用代码（营业执照上的代码），当前 ${chars.length} 位`;
+  }
+  let sum = 0;
+  for (let i = 0; i < 18; i++) {
+    const idx = USCC_CHARSET.indexOf(chars[i]);
+    if (idx < 0) {
+      return '纳税人识别号含有无效字符（只有数字和大写字母，且不会出现 I、O、Z、S、V），请核对';
+    }
+    if (i < 17) sum += idx * USCC_WEIGHTS[i];
+  }
+  if (USCC_CHARSET[(31 - (sum % 31)) % 31] !== chars[17]) {
+    return '纳税人识别号校验未通过，请核对是否有填错的字符';
+  }
+  return '';
+}
+
+function titleCharsAllowed(s, allowSpace) {
+  return Array.from(s).every(
+    (c) =>
+      /[\p{L}\p{Nd}]/u.test(c) ||
+      (allowSpace && c === ' ') ||
+      TITLE_ALLOWED_PUNCT.includes(c),
+  );
+}
+
+// title 需先经 normalizeInvoiceTitle；返回空串表示通过
+export function checkInvoiceTitle(title, enterprise) {
+  if (!title) return '请填写发票抬头';
+  const n = Array.from(title).length;
+  if (n > 120) return '发票抬头不能超过 120 个字';
+  if (!enterprise) {
+    if (title.includes('公司')) return '抬头含「公司」，请改选企业抬头并填写纳税人识别号';
+    if (n < 2) return '请填写完整的个人姓名';
+    if (!titleCharsAllowed(title, true)) return '发票抬头含有不支持的字符';
+    return '';
+  }
+  if (/\s/.test(title)) return '企业抬头不能包含空格，请按营业执照上的名称填写';
+  if (!HAN_RE.test(title)) return '企业抬头请填写营业执照上的中文全称';
+  if (n < 4) return '企业抬头至少 4 个字，请填写营业执照上的完整名称';
+  if (!titleCharsAllowed(title, false)) {
+    return '发票抬头含有不支持的字符，请按营业执照上的名称填写';
+  }
+  return '';
+}
+
+// 企业抬头结尾不像单位全称（如「腾讯科技」「腾讯科技（深圳）」），只提示核对、不拦截
+export function invoiceTitleLooksIncomplete(title) {
+  const v = String(title || '').trim();
+  if (!v) return false;
+  if (/[）)]$/.test(v)) {
+    const i = Math.max(v.lastIndexOf('（'), v.lastIndexOf('('));
+    if (i >= 0 && v.slice(i).includes('合伙')) return false;
+  }
+  return !ORG_NAME_SUFFIXES.some((suffix) => v.endsWith(suffix));
+}
+
+function hasHanAndMinLen(s, min) {
+  return Array.from(s).length >= min && HAN_RE.test(s);
+}
+
+// 专票附加信息；返回空串表示通过
+export function checkInvoiceSpecialFields({ regAddress, regPhone, bankName, bankAccount }) {
+  if (!hasHanAndMinLen(regAddress, 5)) return '专票请填写完整的注册地址';
+  const phoneOk =
+    /^[0-9\-－ ()（）+转]+$/.test(regPhone) &&
+    (regPhone.match(/[0-9]/g) || []).length >= 7 &&
+    (regPhone.match(/[0-9]/g) || []).length <= 16;
+  if (!phoneOk) return '专票请填写正确的注册电话（座机或手机号）';
+  if (!hasHanAndMinLen(bankName, 4)) return '专票请填写开户银行全称（精确到支行）';
+  if (!/^[0-9]{8,32}$/.test(bankAccount)) return '专票银行账号应为 8～32 位数字';
+  return '';
+}
