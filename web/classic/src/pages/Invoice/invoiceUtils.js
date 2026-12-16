@@ -109,7 +109,13 @@ export function calcClientTaxUSDFromFee(taxFeeCNY, taxQuotaPrice = 1) {
   return Math.max(1, usdCents) / 100;
 }
 
-export function calcClientTaxFee(orderAmountCNY, taxRatePct, taxQuotaPrice = 1) {
+// minTaxFeeCNY 与后端 CalcInvoiceTaxFee 一致：按比例算出的税费不足最低税费时按最低税费收；税率为 0 仍免税费。
+export function calcClientTaxFee(
+  orderAmountCNY,
+  taxRatePct,
+  taxQuotaPrice = 1,
+  minTaxFeeCNY = 0,
+) {
   const amtCents = Math.round(Number(orderAmountCNY || 0) * 100);
   const rateBasis = Math.round(Number(taxRatePct || 0) * 100); // 4% -> 400
   if (
@@ -120,7 +126,11 @@ export function calcClientTaxFee(orderAmountCNY, taxRatePct, taxQuotaPrice = 1) 
   ) {
     return { taxFee: 0, taxUSD: 0 };
   }
-  const taxCents = Math.round((amtCents * rateBasis) / 10000);
+  let taxCents = Math.round((amtCents * rateBasis) / 10000);
+  const minCents = Math.round(Number(minTaxFeeCNY || 0) * 100);
+  if (Number.isFinite(minCents) && minCents > taxCents) {
+    taxCents = minCents;
+  }
   if (taxCents <= 0) {
     return { taxFee: 0, taxUSD: 0 };
   }

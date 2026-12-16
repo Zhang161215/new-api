@@ -196,6 +196,7 @@ func GetInvoiceOverview(c *gin.Context) {
 			"allow_special":        cfg.AllowSpecial,
 			"allow_personal":       cfg.AllowPersonal,
 			"min_amount":           cfg.MinAmount,
+			"min_tax_fee":          cfg.MinTaxFee,
 			"eligible_days":        cfg.EligibleDays,
 			"max_orders_per_apply": cfg.MaxOrdersPerApply,
 			"categories":           cfg.Categories,
@@ -1234,6 +1235,10 @@ func UpdateAdminInvoiceConfig(c *gin.Context) {
 		common.ApiErrorMsg(c, "最低开票金额不能为负数")
 		return
 	}
+	if req.MinTaxFee < 0 || req.MinTaxFee > 10000 {
+		common.ApiErrorMsg(c, "单次最低税费须在 0～10000 元之间")
+		return
+	}
 	if req.EligibleDays < 0 || req.EligibleDays > 3650 {
 		common.ApiErrorMsg(c, "可开票订单天数须在 0～3650 之间")
 		return
@@ -1262,6 +1267,7 @@ func UpdateAdminInvoiceConfig(c *gin.Context) {
 		"invoice_setting.allow_special":         strconv.FormatBool(req.AllowSpecial),
 		"invoice_setting.allow_personal":        strconv.FormatBool(req.AllowPersonal),
 		"invoice_setting.min_amount":            strconv.FormatFloat(req.MinAmount, 'f', -1, 64),
+		"invoice_setting.min_tax_fee":           strconv.FormatFloat(req.MinTaxFee, 'f', -1, 64),
 		"invoice_setting.eligible_days":         strconv.Itoa(req.EligibleDays),
 		"invoice_setting.max_orders_per_apply":  strconv.Itoa(req.MaxOrdersPerApply),
 		"invoice_setting.categories":            string(catsJSON),

@@ -30,6 +30,7 @@ import {
   Hourglass,
   Receipt,
   RefreshCw,
+  Save,
   Search,
   Settings2,
   SlidersHorizontal,
@@ -146,6 +147,7 @@ const AdminInvoicePage = () => {
     allow_special: true,
     allow_personal: true,
     min_amount: 0,
+    min_tax_fee: 0,
     eligible_days: 30,
     max_orders_per_apply: 100,
     categories_text: '技术服务费\n软件开发服务\n信息系统服务费',
@@ -159,6 +161,10 @@ const AdminInvoicePage = () => {
     notify_admin: true,
     notify_user: true,
   });
+  // 最近一次从服务器读到 / 保存成功的配置，用来判断有没有未保存的修改
+  const [cfgSaved, setCfgSaved] = useState(null);
+  const cfgDirty =
+    cfgSaved !== null && JSON.stringify(cfgForm) !== JSON.stringify(cfgSaved);
 
   const loadStats = useCallback(async () => {
     setLoadingStats(true);
@@ -217,13 +223,14 @@ const AdminInvoicePage = () => {
           tax_quota_price: Number(res.data.data.tax_quota_price || 1),
           epay_available: Boolean(res.data.data.epay_available),
         });
-        setCfgForm({
+        const next = {
           enabled: Boolean(c.enabled),
           normal_tax_rate: Number(c.normal_tax_rate ?? 4),
           special_tax_rate: Number(c.special_tax_rate ?? 11),
           allow_special: Boolean(c.allow_special),
           allow_personal: Boolean(c.allow_personal),
           min_amount: Number(c.min_amount ?? 0),
+          min_tax_fee: Number(c.min_tax_fee ?? 0),
           eligible_days: Number(c.eligible_days ?? 30),
           max_orders_per_apply: Number(c.max_orders_per_apply ?? 100),
           categories_text: (c.categories || []).join('\n'),
@@ -235,7 +242,9 @@ const AdminInvoicePage = () => {
           risk_notice_text: (c.risk_notice_items || []).join('\n'),
           notify_admin: Boolean(c.notify_admin),
           notify_user: Boolean(c.notify_user),
-        });
+        };
+        setCfgForm(next);
+        setCfgSaved(next);
       }
     } finally {
       setLoadingConfig(false);
@@ -456,6 +465,7 @@ const AdminInvoicePage = () => {
         allow_special: cfgForm.allow_special,
         allow_personal: cfgForm.allow_personal,
         min_amount: Number(cfgForm.min_amount || 0),
+        min_tax_fee: Number(cfgForm.min_tax_fee || 0),
         eligible_days: Number(cfgForm.eligible_days || 0),
         max_orders_per_apply: Number(cfgForm.max_orders_per_apply || 100),
         categories,
@@ -470,6 +480,7 @@ const AdminInvoicePage = () => {
       });
       if (res.data?.success) {
         showSuccess(t('开票配置已保存'));
+        setCfgSaved(cfgForm);
         if (statusState?.status) {
           const nextStatus = {
             ...statusState.status,
@@ -485,6 +496,132 @@ const AdminInvoicePage = () => {
       setSavingConfig(false);
     }
   };
+
+  const cfgSwitchGroups = [
+    {
+      key: 'scope',
+      title: t('开放范围'),
+      rows: [
+        {
+          field: 'enabled',
+          title: t('启用开票中心'),
+          desc: t('开启后向用户开放「开票中心」入口，关闭则隐藏入口'),
+        },
+        {
+          field: 'allow_special',
+          title: t('开放增值税专用发票'),
+          desc: t('关闭时只能申请电子普通发票；专票仅限企业抬头'),
+        },
+        {
+          field: 'allow_personal',
+          title: t('普票支持个人抬头'),
+          desc: t('个人抬头免填税号'),
+        },
+        {
+          field: 'include_usd_orders',
+          title: t('允许美元订单折算开票'),
+          desc: t('Stripe / Creem 等美元支付的订单按汇率折算成人民币开票'),
+        },
+        {
+          field: 'include_redemptions',
+          title: t('允许非抽奖兑换码开票'),
+          desc: t('默认关闭，避免免费赠送的兑换码被开票'),
+        },
+      ],
+    },
+    {
+      key: 'pay',
+      title: t('税费支付'),
+      rows: [
+        {
+          field: 'allow_balance_tax_pay',
+          title: t('允许充值余额支付税费'),
+          desc: t('只扣真实充值余额（不含赠送），$1 = ¥{{price}}', {
+            price: cfgMeta.tax_quota_price,
+          }),
+        },
+        {
+          field: 'allow_epay_tax_pay',
+          title: t('允许易支付渠道支付税费'),
+          desc: cfgMeta.epay_available
+            ? t('站点已配置易支付')
+            : t('站点尚未配置易支付，开启后需先在支付设置配置'),
+        },
+      ],
+    },
+    {
+      key: 'notify',
+      title: t('通知'),
+      rows: [
+        {
+          field: 'notify_admin',
+          title: t('新申请通知管理员'),
+          desc: t('有申请进入待审核时，按站长个人设置里的通知方式提醒'),
+        },
+        {
+          field: 'notify_user',
+          title: t('开票 / 驳回通知用户'),
+          desc: t('发票开具或申请被驳回后通知用户'),
+        },
+      ],
+    },
+  ];
+
+  const cfgNumberFields = [
+    {
+      field: 'normal_tax_rate',
+      title: t('增值税普通发票税率（%）'),
+      min: 0,
+      max: 50,
+      step: 0.5,
+      hint: t('填 0 表示普票免税费'),
+    },
+    {
+      field: 'special_tax_rate',
+      title: t('增值税专用发票税率（%）'),
+      min: 0,
+      max: 50,
+      step: 0.5,
+      hint: t('填 0 表示专票免税费'),
+    },
+    {
+      field: 'min_tax_fee',
+      title: t('单次最低税费（元）'),
+      min: 0,
+      max: 10000,
+      step: 10,
+      precision: 2,
+      hint: t('按税率算出的税费低于此数时按此数收取；0 表示不设保底，免税费的票种不受影响'),
+    },
+    {
+      field: 'min_amount',
+      title: t('单次最低开票金额（元）'),
+      min: 0,
+      step: 10,
+      hint: t('0 表示不限门槛'),
+    },
+    {
+      field: 'eligible_days',
+      title: t('可开票订单天数（天）'),
+      min: 0,
+      max: 3650,
+      hint: t('只能给最近 N 天内支付的订单开票；0 表示不限天数'),
+    },
+    {
+      field: 'max_orders_per_apply',
+      title: t('单次申请最多合并订单数'),
+      min: 1,
+      max: 500,
+      hint: t('一张发票最多合并多少笔订单'),
+    },
+    {
+      field: 'pay_expire_minutes',
+      title: t('待支付税费自动取消（分钟）'),
+      min: 5,
+      max: 1440,
+      hint: t('在线支付税费超时未付，申请自动取消'),
+    },
+  ];
 
   const columns = [
     {
@@ -1492,281 +1629,120 @@ const AdminInvoicePage = () => {
             }
           >
             <Spin spinning={loadingConfig}>
-              <div className='inv-card' style={{ marginTop: 12, gap: 18 }}>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: isMobile
-                      ? 'minmax(0, 1fr)'
-                      : 'repeat(3, minmax(0, 1fr))',
-                    gap: 16,
-                  }}
-                >
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('启用开票中心')}</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Switch
-                        checked={cfgForm.enabled}
-                        onChange={(v) => setCfgForm((p) => ({ ...p, enabled: v }))}
-                      />
-                      <span className='inv-pay-hint'>
-                        {t('关闭后隐藏用户侧「开票中心」入口')}
-                      </span>
+              <div className='inv-card inv-cfg-card' style={{ marginTop: 12 }}>
+                <div className='inv-cfg-head'>
+                  <div>
+                    <div className='inv-cfg-title'>{t('开票设置')}</div>
+                    <div className={`inv-pay-hint${cfgDirty ? ' is-warn' : ''}`}>
+                      {cfgDirty ? t('有未保存的修改') : t('保存后立即生效')}
                     </div>
                   </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('支持增值税专用发票')}</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Switch
-                        checked={cfgForm.allow_special}
-                        onChange={(v) =>
-                          setCfgForm((p) => ({ ...p, allow_special: v }))
-                        }
-                      />
-                      <span className='inv-pay-hint'>{t('仅企业抬头可申请专票')}</span>
-                    </div>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('普票支持个人抬头')}</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Switch
-                        checked={cfgForm.allow_personal}
-                        onChange={(v) =>
-                          setCfgForm((p) => ({ ...p, allow_personal: v }))
-                        }
-                      />
-                      <span className='inv-pay-hint'>{t('个人抬头免填税号')}</span>
-                    </div>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('增值税普通发票税率（%）')}
-                    </label>
-                    <InputNumber
-                      min={0}
-                      max={50}
-                      step={0.5}
-                      value={cfgForm.normal_tax_rate}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, normal_tax_rate: v }))
-                      }
-                      style={{ width: '100%' }}
-                    />
-                    <span className='inv-pay-hint'>{t('填 0 表示免税费')}</span>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('增值税专用发票税率（%）')}
-                    </label>
-                    <InputNumber
-                      min={0}
-                      max={50}
-                      step={0.5}
-                      value={cfgForm.special_tax_rate}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, special_tax_rate: v }))
-                      }
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('单次最低开票金额（元）')}
-                    </label>
-                    <InputNumber
-                      min={0}
-                      step={10}
-                      value={cfgForm.min_amount}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, min_amount: v }))
-                      }
-                      style={{ width: '100%' }}
-                    />
-                    <span className='inv-pay-hint'>{t('填 0 不限最低金额')}</span>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('可开票订单天数（天）')}
-                    </label>
-                    <InputNumber
-                      min={0}
-                      max={3650}
-                      value={cfgForm.eligible_days}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, eligible_days: v }))
-                      }
-                      style={{ width: '100%' }}
-                    />
-                    <span className='inv-pay-hint'>{t('0 表示历史订单不限天数')}</span>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('单次申请最多合并订单数')}
-                    </label>
-                    <InputNumber
-                      min={1}
-                      max={500}
-                      value={cfgForm.max_orders_per_apply}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, max_orders_per_apply: v }))
-                      }
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('待支付税费自动取消（分钟）')}
-                    </label>
-                    <InputNumber
-                      min={5}
-                      max={1440}
-                      value={cfgForm.pay_expire_minutes}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, pay_expire_minutes: v }))
-                      }
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('允许充值余额支付税费')}
-                    </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Switch
-                        checked={cfgForm.allow_balance_tax_pay}
-                        onChange={(v) =>
-                          setCfgForm((p) => ({ ...p, allow_balance_tax_pay: v }))
-                        }
-                      />
-                      <span className='inv-pay-hint'>
-                        {t('仅允许真实充值余额（不含赠送），$1 = ¥{{price}}', {
-                          price: cfgMeta.tax_quota_price,
-                        })}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('允许易支付渠道支付税费')}</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Switch
-                        checked={cfgForm.allow_epay_tax_pay}
-                        onChange={(v) =>
-                          setCfgForm((p) => ({ ...p, allow_epay_tax_pay: v }))
-                        }
-                      />
-                      <span className='inv-pay-hint'>
-                        {cfgMeta.epay_available
-                          ? t('站点已配置易支付')
-                          : t('站点尚未配置易支付，开启后需先在支付设置配置')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('允许美元订单折算开票')}</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Switch
-                        checked={cfgForm.include_usd_orders}
-                        onChange={(v) =>
-                          setCfgForm((p) => ({ ...p, include_usd_orders: v }))
-                        }
-                      />
-                      <span className='inv-pay-hint'>
-                        {t('Stripe / USDT / 线下美元入账按汇率折算人民币')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('允许非抽奖兑换码开票')}</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Switch
-                        checked={cfgForm.include_redemptions}
-                        onChange={(v) =>
-                          setCfgForm((p) => ({ ...p, include_redemptions: v }))
-                        }
-                      />
-                      <span className='inv-pay-hint'>
-                        {t('默认关闭，避免免费赠送码被开票')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('新申请通知管理员')}</label>
-                    <Switch
-                      checked={cfgForm.notify_admin}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, notify_admin: v }))
-                      }
-                    />
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>{t('开票/驳回通知用户')}</label>
-                    <Switch
-                      checked={cfgForm.notify_user}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, notify_user: v }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: isMobile
-                      ? 'minmax(0, 1fr)'
-                      : 'repeat(2, minmax(0, 1fr))',
-                    gap: 16,
-                  }}
-                >
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('可选开票类目（每行一项）')}
-                    </label>
-                    <TextArea
-                      rows={4}
-                      value={cfgForm.categories_text}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, categories_text: v }))
-                      }
-                    />
-                  </div>
-
-                  <div className='inv-field-group'>
-                    <label className='inv-field-label'>
-                      {t('开票风险须知条款（每行一条勾选框）')}
-                    </label>
-                    <TextArea
-                      rows={4}
-                      value={cfgForm.risk_notice_text}
-                      onChange={(v) =>
-                        setCfgForm((p) => ({ ...p, risk_notice_text: v }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button
                     type='button'
                     className='inv-pill-btn is-primary'
-                    disabled={savingConfig}
+                    disabled={!cfgDirty || savingConfig}
                     onClick={handleSaveConfig}
                   >
-                    {savingConfig ? t('保存中...') : t('保存开票配置')}
+                    <Save size={14} />
+                    {savingConfig ? t('保存中...') : t('保存更改')}
+                  </button>
+                </div>
+
+                {cfgSwitchGroups.map((group) => (
+                  <section className='inv-cfg-group' key={group.key}>
+                    <div className='inv-cfg-group-title'>{group.title}</div>
+                    {group.rows.map((row) => (
+                      <div className='inv-cfg-switch-row' key={row.field}>
+                        <div className='inv-cfg-switch-text'>
+                          <div className='inv-cfg-switch-title'>{row.title}</div>
+                          <div className='inv-cfg-switch-desc'>{row.desc}</div>
+                        </div>
+                        <Switch
+                          aria-label={row.title}
+                          checked={Boolean(cfgForm[row.field])}
+                          onChange={(v) =>
+                            setCfgForm((p) => ({ ...p, [row.field]: v }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </section>
+                ))}
+
+                <section className='inv-cfg-group'>
+                  <div className='inv-cfg-group-title'>{t('税费与限制')}</div>
+                  <div className='inv-cfg-grid'>
+                    {cfgNumberFields.map((f) => (
+                      <div className='inv-field-group' key={f.field}>
+                        <label className='inv-field-label'>{f.title}</label>
+                        <InputNumber
+                          min={f.min}
+                          max={f.max}
+                          step={f.step || 1}
+                          precision={f.precision}
+                          value={cfgForm[f.field]}
+                          onChange={(v) =>
+                            setCfgForm((p) => ({ ...p, [f.field]: v }))
+                          }
+                          style={{ width: '100%' }}
+                        />
+                        {f.hint ? (
+                          <span className='inv-pay-hint'>{f.hint}</span>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className='inv-cfg-group'>
+                  <div className='inv-cfg-group-title'>{t('类目与须知')}</div>
+                  <div className='inv-cfg-grid'>
+                    <div className='inv-field-group'>
+                      <label className='inv-field-label'>{t('开票类目')}</label>
+                      <TextArea
+                        rows={4}
+                        value={cfgForm.categories_text}
+                        onChange={(v) =>
+                          setCfgForm((p) => ({ ...p, categories_text: v }))
+                        }
+                      />
+                      <span className='inv-pay-hint'>
+                        {t('每行一个类目，用户申请时从中选择')}
+                      </span>
+                    </div>
+                    <div className='inv-field-group'>
+                      <label className='inv-field-label'>
+                        {t('开票风险须知')}
+                      </label>
+                      <TextArea
+                        rows={4}
+                        value={cfgForm.risk_notice_text}
+                        onChange={(v) =>
+                          setCfgForm((p) => ({ ...p, risk_notice_text: v }))
+                        }
+                      />
+                      <span className='inv-pay-hint'>
+                        {t('每行一条，用户进入开票中心前需要逐条勾选')}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 页面较长，底部再放一个保存按钮 */}
+                <div className='inv-cfg-foot'>
+                  {cfgDirty ? (
+                    <span className='inv-pay-hint is-warn'>
+                      {t('有未保存的修改')}
+                    </span>
+                  ) : null}
+                  <button
+                    type='button'
+                    className='inv-pill-btn is-primary'
+                    disabled={!cfgDirty || savingConfig}
+                    onClick={handleSaveConfig}
+                  >
+                    <Save size={14} />
+                    {savingConfig ? t('保存中...') : t('保存更改')}
                   </button>
                 </div>
               </div>

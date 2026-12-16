@@ -972,3 +972,91 @@ body[theme-mode='dark'] .inv-pay-hint.is-danger {
     margin: 16px auto !important;
   }
 }
+
+/* 开票配置：开关一行一项（说明在左、开关在右），数字两列，保存按钮在右上角 */
+.inv-cfg-card {
+  gap: 20px;
+}
+
+.inv-cfg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inv-cfg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--inv-border);
+}
+
+.inv-cfg-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--inv-ink);
+}
+
+.inv-pay-hint.is-warn {
+  color: #d97706;
+}
+
+.inv-cfg-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.inv-cfg-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--inv-muted);
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--inv-border);
+}
+
+.inv-cfg-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.inv-cfg-switch-row + .inv-cfg-switch-row {
+  border-top: 1px dashed var(--inv-border);
+}
+
+.inv-cfg-switch-text {
+  min-width: 0;
+}
+
+.inv-cfg-switch-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--inv-ink);
+}
+
+.inv-cfg-switch-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--inv-muted);
+}
+
+.inv-cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  padding-top: 10px;
+}
+
+@media (max-width: 767px) {
+  .inv-cfg-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

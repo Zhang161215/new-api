@@ -20,6 +20,8 @@ type InvoiceSetting struct {
 	AllowPersonal bool `json:"allow_personal"`
 	// MinAmount 单次申请最低开票金额（人民币元，<=0 不限制）。
 	MinAmount float64 `json:"min_amount"`
+	// MinTaxFee 单次最低税费（人民币元，<=0 不设保底）：按税率算出的税费低于它时按它收；税率为 0 的票种仍免税费。
+	MinTaxFee float64 `json:"min_tax_fee"`
 	// EligibleDays 近多少天内已支付的订单可开票（<=0 不限天数）。
 	EligibleDays int `json:"eligible_days"`
 	// MaxOrdersPerApply 单次申请最多可合并的订单数。
@@ -100,6 +102,9 @@ func GetInvoiceSettingSnapshot() InvoiceSetting {
 	}
 	if cp.MinAmount < 0 {
 		cp.MinAmount = 0
+	}
+	if cp.MinTaxFee < 0 {
+		cp.MinTaxFee = 0
 	}
 	if cp.EligibleDays < 0 {
 		cp.EligibleDays = 0

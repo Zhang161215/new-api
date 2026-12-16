@@ -292,13 +292,19 @@ func CalcInvoiceTaxQuotaFromFee(taxFeeCNY float64) (taxPayUSD float64, taxPayQuo
 }
 
 // CalcInvoiceTaxFee 根据订单金额（CNY）与税率（%）计算税费（CNY）和余额抵扣额度。
-func CalcInvoiceTaxFee(orderAmountCNY float64, taxRatePct float64) (taxFeeCNY float64, taxPayUSD float64, taxPayQuota int) {
+// minTaxFeeCNY > 0 时是单次最低税费：按比例算出来不够就按它收；税率为 0 的票种仍然免税费。
+func CalcInvoiceTaxFee(orderAmountCNY float64, taxRatePct float64, minTaxFeeCNY float64) (taxFeeCNY float64, taxPayUSD float64, taxPayQuota int) {
 	if orderAmountCNY <= 0 || taxRatePct <= 0 {
 		return 0, 0, 0
 	}
 	dOrder := decimal.NewFromFloat(orderAmountCNY)
 	dRate := decimal.NewFromFloat(taxRatePct)
 	dTax := dOrder.Mul(dRate).Div(decimal.NewFromInt(100)).Round(2)
+	if minTaxFeeCNY > 0 {
+		if dMin := decimal.NewFromFloat(minTaxFeeCNY).Round(2); dTax.LessThan(dMin) {
+			dTax = dMin
+		}
+	}
 	taxFeeCNY = dTax.InexactFloat64()
 	if taxFeeCNY <= 0 {
 		return 0, 0, 0
@@ -713,7 +719,7 @@ func CreateInvoiceApplication(in InvoiceCreateInput) (*InvoiceApplication, []Inv
 		if in.InvoiceType == InvoiceTypeSpecial {
 			taxRate = cfg.SpecialTaxRate
 		}
-		taxFee, taxPayUSD, taxPayQuota := CalcInvoiceTaxFee(orderAmount, taxRate)
+		taxFee, taxPayUSD, taxPayQuota := CalcInvoiceTaxFee(orderAmount, taxRate, cfg.MinTaxFee)
 
 		now := time.Now()
 		nowUnix := now.Unix()

@@ -87,6 +87,7 @@ const InvoiceCenterPage = () => {
     allow_special: true,
     allow_personal: true,
     min_amount: 0,
+    min_tax_fee: 0,
     eligible_days: 30,
     max_orders_per_apply: 100,
     categories: ['技术服务费', '软件开发服务', '信息系统服务费'],
@@ -361,14 +362,16 @@ const InvoiceCenterPage = () => {
       ? Number(config.special_tax_rate || 0)
       : Number(config.normal_tax_rate || 0);
 
+  const minTaxFee = Number(config.min_tax_fee || 0);
   const { taxFee, taxUSD } = useMemo(
     () =>
       calcClientTaxFee(
         selectedAmount,
         currentTaxRate,
         Number(config.tax_quota_price || 1),
+        minTaxFee,
       ),
-    [selectedAmount, currentTaxRate, config.tax_quota_price],
+    [selectedAmount, currentTaxRate, config.tax_quota_price, minTaxFee],
   );
 
   const payMethods = config.tax_pay_methods || [];
@@ -1251,7 +1254,9 @@ const InvoiceCenterPage = () => {
               <div className='inv-fee-row'>
                 <span>
                   {currentTaxRate > 0
-                    ? `${t('税费')}（${currentTaxRate}%）`
+                    ? minTaxFee > 0
+                      ? `${t('税费')}（${currentTaxRate}%，${t('最低')} ${formatCNY(minTaxFee)}）`
+                      : `${t('税费')}（${currentTaxRate}%）`
                     : t('税费')}
                 </span>
                 <span className='inv-fee-num'>{formatCNY(taxFee)}</span>
