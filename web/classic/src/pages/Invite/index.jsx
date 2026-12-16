@@ -836,36 +836,11 @@ const Invite = () => {
                 {t('本次最多可领取：')}{' '}
                 <strong className='inv-mono'>{renderQuota(claimableQuota)}</strong>
               </div>
-              {claimMinUsed > 0 && !claimThresholdMet && (
-                <div className='inv-claim-gate'>
-                  <div className='inv-claim-gate-row'>
-                    <span>{t('领取门槛：累计消费满 {{min}}', { min: renderQuota(claimMinUsed) })}</span>
-                    <span className='inv-mono'>
-                      {renderQuota(usedQuota)} / {renderQuota(claimMinUsed)}
-                    </span>
-                  </div>
-                  <div className='inv-claim-gate-bar'>
-                    <span
-                      style={{
-                        width: `${Math.min(100, (usedQuota / claimMinUsed) * 100).toFixed(1)}%`,
-                      }}
-                    />
-                  </div>
-                  {lockedQuota > 0 && (
-                    <div className='inv-warn-text'>
-                      {t('{{amount}} 奖励需累计消费满 {{min}} 后才能领取', {
-                        amount: renderQuota(lockedQuota),
-                        min: renderQuota(claimMinUsed),
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
               {!transferEnabled ? (
                 <div className='inv-warn-text'>
                   {t('邀请奖励划转暂未开放，需管理员确认合规声明。')}
                 </div>
-              ) : claimableQuota <= 0 && lockedQuota > 0 ? null : affQuota <= 0 ? (
+              ) : claimableQuota <= 0 ? (
                 <div>{t('当前暂无可领取的已到账返利')}</div>
               ) : (
                 <div>{t('转入后即时计入账户余额，可直接用于模型调用')}</div>
