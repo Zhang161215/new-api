@@ -11,8 +11,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
+  CalendarDays,
   CheckCircle2,
   Clock,
+  Coins,
   EyeOff,
   Play,
   RefreshCw,
@@ -20,6 +22,8 @@ import {
   Save,
   Server,
   ShieldCheck,
+  Sparkles,
+  TrendingUp,
   XCircle,
 } from 'lucide-react';
 import { API, showError, showSuccess } from '../../../helpers';
@@ -37,6 +41,43 @@ function formatMs(ms) {
   if (n < 1000) return `${Math.round(n)}ms`;
   return `${(n / 1000).toFixed(2)}s`;
 }
+
+function formatCostUSD(usd) {
+  const n = Number(usd || 0);
+  if (!Number.isFinite(n) || n <= 0) return '$0.00';
+  if (n < 0.0001) return '<$0.0001';
+  if (n < 0.01) return `$${n.toFixed(4)}`;
+  if (n < 1) return `$${n.toFixed(3)}`;
+  return `$${n.toFixed(2)}`;
+}
+
+function formatCostCNY(usd, rate) {
+  const n = Number(usd || 0) * (Number(rate) > 0 ? Number(rate) : 1);
+  if (!Number.isFinite(n) || n <= 0) return '¥0.00';
+  if (n < 0.001) return '<¥0.001';
+  if (n < 0.1) return `¥${n.toFixed(3)}`;
+  return `¥${n.toFixed(2)}`;
+}
+
+function formatTokensCompact(tokens) {
+  const n = Number(tokens || 0);
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  if (n < 1000) return String(Math.round(n));
+  if (n < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
+  return `${(n / 1_000_000).toFixed(2)}M`;
+}
+
+const EMPTY_COST_BUCKET = {
+  probe_count: 0,
+  cost_probe_count: 0,
+  prompt_tokens: 0,
+  completion_tokens: 0,
+  total_tokens: 0,
+  total_quota: 0,
+  base_quota: 0,
+  cost_usd: 0,
+  base_cost_usd: 0,
+};
 
 function getKindLabel(kind, t) {
   switch (kind) {
@@ -91,6 +132,18 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
 
   const [serverGroups, setServerGroups] = useState([]);
   const [recentProbes, setRecentProbes] = useState([]);
+  const [costSummary, setCostSummary] = useState({
+    usd_to_cny: 1,
+    today: EMPTY_COST_BUCKET,
+    last_24h: EMPTY_COST_BUCKET,
+    last_7d: EMPTY_COST_BUCKET,
+    last_30d: EMPTY_COST_BUCKET,
+    estimated_daily_usd: 0,
+    estimated_monthly_usd: 0,
+    estimated_daily_base_usd: 0,
+    estimated_monthly_base_usd: 0,
+  });
+  const [modelProbeEstimates, setModelProbeEstimates] = useState({});
   const [initialSignature, setInitialSignature] = useState('');
   const [draft, setDraft] = useState({
     probeEnabled: true,
@@ -108,6 +161,42 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
       : [];
     setServerGroups(groups);
     setRecentProbes(recent);
+    if (payload?.cost_summary) {
+      setCostSummary({
+        usd_to_cny: Number(payload.cost_summary.usd_to_cny || 1),
+        today: { ...EMPTY_COST_BUCKET, ...(payload.cost_summary.today || {}) },
+        last_24h: {
+          ...EMPTY_COST_BUCKET,
+          ...(payload.cost_summary.last_24h || {}),
+        },
+        last_7d: {
+          ...EMPTY_COST_BUCKET,
+          ...(payload.cost_summary.last_7d || {}),
+        },
+        last_30d: {
+          ...EMPTY_COST_BUCKET,
+          ...(payload.cost_summary.last_30d || {}),
+        },
+        estimated_daily_usd: Number(
+          payload.cost_summary.estimated_daily_usd || 0,
+        ),
+        estimated_monthly_usd: Number(
+          payload.cost_summary.estimated_monthly_usd || 0,
+        ),
+        estimated_daily_base_usd: Number(
+          payload.cost_summary.estimated_daily_base_usd || 0,
+        ),
+        estimated_monthly_base_usd: Number(
+          payload.cost_summary.estimated_monthly_base_usd || 0,
+        ),
+      });
+    }
+    if (
+      payload?.model_probe_estimates &&
+      typeof payload.model_probe_estimates === 'object'
+    ) {
+      setModelProbeEstimates(payload.model_probe_estimates);
+    }
     if (resetDraft) {
       const nextDraft = buildDraftFromServer(payload);
       setDraft(nextDraft);
@@ -191,6 +280,97 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
       failed,
     };
   }, [serverGroups, draft.groupConfigs]);
+
+  // Live projected daily/monthly cost reflecting any unsaved edits to global interval, per-group mode/model/interval.
+  const liveCostEstimate = useMemo(() => {
+    const byGroup = {};
+    let totalDailyUSD = 0;
+    let totalDailyBaseUSD = 0;
+    let paidGroupCount = 0;
+    const globalInterval = Math.max(
+      5,
+      Math.min(1440, Number(draft.probeIntervalMinutes) || 30),
+    );
+
+    for (const g of serverGroups) {
+      const cfg = draft.groupConfigs[g.group] || {
+        visible: true,
+        mode: 'auto',
+        interval_minutes: 0,
+      };
+      const mode = cfg.mode || 'auto';
+      const isFreeMode =
+        mode === 'passive' || mode === 'connectivity' || g.is_image_group;
+
+      if (isFreeMode || !draft.probeEnabled) {
+        byGroup[g.group] = {
+          isFree: isFreeMode,
+          singleUSD: 0,
+          dailyUSD: 0,
+          monthlyUSD: 0,
+          runsPerDay: 0,
+          measured: false,
+        };
+        continue;
+      }
+
+      const effInterval =
+        Number(cfg.interval_minutes) >= 5
+          ? Math.min(1440, Number(cfg.interval_minutes))
+          : globalInterval;
+      const runsPerDay = 1440 / effInterval;
+      const draftModel = String(draft.probeModels[g.group] || '').trim();
+      const targetModel = draftModel || g.effective_model || '';
+      const sameModelAsMeasured =
+        targetModel === g.effective_model && Number(g.avg_probe_cost_usd) > 0;
+
+      let singleUSD = 0;
+      let singleBaseUSD = 0;
+      let measured = false;
+      if (sameModelAsMeasured) {
+        singleUSD = Number(g.avg_probe_cost_usd || 0);
+        singleBaseUSD =
+          Number(g.avg_probe_base_cost_usd || 0) ||
+          (Number(g.ratio) > 0 ? singleUSD / Number(g.ratio) : singleUSD);
+        measured = true;
+      } else {
+        singleBaseUSD = Number(modelProbeEstimates[targetModel] || 0);
+        const ratio = Number(g.ratio) > 0 ? Number(g.ratio) : 1;
+        singleUSD = singleBaseUSD * ratio;
+      }
+
+      const dailyUSD = singleUSD * runsPerDay;
+      const dailyBaseUSD = singleBaseUSD * runsPerDay;
+      totalDailyUSD += dailyUSD;
+      totalDailyBaseUSD += dailyBaseUSD;
+      paidGroupCount += 1;
+
+      byGroup[g.group] = {
+        isFree: false,
+        singleUSD,
+        dailyUSD,
+        monthlyUSD: dailyUSD * 30,
+        runsPerDay,
+        measured,
+      };
+    }
+
+    return {
+      byGroup,
+      dailyUSD: totalDailyUSD,
+      monthlyUSD: totalDailyUSD * 30,
+      dailyBaseUSD: totalDailyBaseUSD,
+      monthlyBaseUSD: totalDailyBaseUSD * 30,
+      paidGroupCount,
+    };
+  }, [
+    serverGroups,
+    draft.probeEnabled,
+    draft.probeIntervalMinutes,
+    draft.probeModels,
+    draft.groupConfigs,
+    modelProbeEstimates,
+  ]);
 
   const modeOptions = useMemo(
     () => [
@@ -330,10 +510,15 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
         const item = res.data.data?.items?.[0];
         if (item?.success) {
           const lat = item.ttft_ms || item.latency_ms || 0;
+          const costPart =
+            Number(item.cost_usd || 0) > 0
+              ? ` · ${formatCostUSD(item.cost_usd)}`
+              : '';
           showSuccess(
-            t('{{group}} 探测通过（{{lat}}）', {
+            t('{{group}} 探测通过（{{lat}}{{cost}}）', {
               group: groupName,
               lat: formatMs(lat),
+              cost: costPart,
             }),
           );
         } else {
@@ -528,6 +713,189 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
         </div>
       </div>
 
+      {/* Monitoring Consumption Overview Cards */}
+      <div className='ch-mgr-cost-grid'>
+        <Tooltip
+          content={
+            <div className='ch-mgr-cost-tip'>
+              <div>
+                {t('按分组倍率折算')}：{formatCostUSD(costSummary.today.cost_usd)}（
+                {formatCostCNY(costSummary.today.cost_usd, costSummary.usd_to_cny)}）
+              </div>
+              <div>
+                {t('1x 官价基准')}：{formatCostUSD(costSummary.today.base_cost_usd)}
+              </div>
+              <div>
+                {t('输入 / 输出 Token')}：↑
+                {formatTokensCompact(costSummary.today.prompt_tokens)} / ↓
+                {formatTokensCompact(costSummary.today.completion_tokens)}
+              </div>
+            </div>
+          }
+          position='top'
+        >
+          <div className='ch-mgr-cost-card'>
+            <div className='ch-mgr-cost-head'>
+              <span className='ch-mgr-cost-icon is-blue'>
+                <Coins size={14} />
+              </span>
+              <span>{t('今日实测消耗')}</span>
+            </div>
+            <div className='ch-mgr-cost-val'>
+              <span>{formatCostUSD(costSummary.today.cost_usd)}</span>
+              <span className='ch-mgr-cost-cny'>
+                ≈ {formatCostCNY(costSummary.today.cost_usd, costSummary.usd_to_cny)}
+              </span>
+            </div>
+            <div className='ch-mgr-cost-sub'>
+              {t('{{n}} 次探测 · {{tok}} tok', {
+                n: costSummary.today.probe_count,
+                tok: formatTokensCompact(costSummary.today.total_tokens),
+              })}
+            </div>
+          </div>
+        </Tooltip>
+
+        <Tooltip
+          content={
+            <div className='ch-mgr-cost-tip'>
+              <div>
+                {t('近 7 天分组折算')}：{formatCostUSD(costSummary.last_7d.cost_usd)}（
+                {formatCostCNY(costSummary.last_7d.cost_usd, costSummary.usd_to_cny)}）
+              </div>
+              <div>
+                {t('1x 官价基准')}：{formatCostUSD(costSummary.last_7d.base_cost_usd)}
+              </div>
+              <div>
+                {t('输入 / 输出 Token')}：↑
+                {formatTokensCompact(costSummary.last_7d.prompt_tokens)} / ↓
+                {formatTokensCompact(costSummary.last_7d.completion_tokens)}
+              </div>
+            </div>
+          }
+          position='top'
+        >
+          <div className='ch-mgr-cost-card'>
+            <div className='ch-mgr-cost-head'>
+              <span className='ch-mgr-cost-icon is-teal'>
+                <CalendarDays size={14} />
+              </span>
+              <span>{t('近 7 天实测消耗')}</span>
+            </div>
+            <div className='ch-mgr-cost-val'>
+              <span>{formatCostUSD(costSummary.last_7d.cost_usd)}</span>
+              <span className='ch-mgr-cost-cny'>
+                ≈ {formatCostCNY(costSummary.last_7d.cost_usd, costSummary.usd_to_cny)}
+              </span>
+            </div>
+            <div className='ch-mgr-cost-sub'>
+              {t('{{n}} 次探测 · {{tok}} tok', {
+                n: costSummary.last_7d.probe_count,
+                tok: formatTokensCompact(costSummary.last_7d.total_tokens),
+              })}
+            </div>
+          </div>
+        </Tooltip>
+
+        <Tooltip
+          content={
+            <div className='ch-mgr-cost-tip'>
+              <div>
+                {t('近 30 天分组折算')}：{formatCostUSD(costSummary.last_30d.cost_usd)}（
+                {formatCostCNY(costSummary.last_30d.cost_usd, costSummary.usd_to_cny)}）
+              </div>
+              <div>
+                {t('1x 官价基准')}：{formatCostUSD(costSummary.last_30d.base_cost_usd)}
+              </div>
+              <div>
+                {t('输入 / 输出 Token')}：↑
+                {formatTokensCompact(costSummary.last_30d.prompt_tokens)} / ↓
+                {formatTokensCompact(costSummary.last_30d.completion_tokens)}
+              </div>
+            </div>
+          }
+          position='top'
+        >
+          <div className='ch-mgr-cost-card'>
+            <div className='ch-mgr-cost-head'>
+              <span className='ch-mgr-cost-icon is-purple'>
+                <TrendingUp size={14} />
+              </span>
+              <span>{t('近 30 天实测消耗')}</span>
+            </div>
+            <div className='ch-mgr-cost-val'>
+              <span>{formatCostUSD(costSummary.last_30d.cost_usd)}</span>
+              <span className='ch-mgr-cost-cny'>
+                ≈ {formatCostCNY(costSummary.last_30d.cost_usd, costSummary.usd_to_cny)}
+              </span>
+            </div>
+            <div className='ch-mgr-cost-sub'>
+              {t('{{n}} 次探测 · {{tok}} tok', {
+                n: costSummary.last_30d.probe_count,
+                tok: formatTokensCompact(costSummary.last_30d.total_tokens),
+              })}
+            </div>
+          </div>
+        </Tooltip>
+
+        <Tooltip
+          content={
+            <div className='ch-mgr-cost-tip'>
+              <div>
+                {t('按当前页面策略实时估算（有实测均值优先用实测，否则按模型定价估算）')}
+              </div>
+              <div>
+                {t('预计日耗（分组倍率）')}：{formatCostUSD(liveCostEstimate.dailyUSD)}（
+                {formatCostCNY(liveCostEstimate.dailyUSD, costSummary.usd_to_cny)}）
+              </div>
+              <div>
+                {t('预计月耗（分组倍率）')}：{formatCostUSD(liveCostEstimate.monthlyUSD)}（
+                {formatCostCNY(liveCostEstimate.monthlyUSD, costSummary.usd_to_cny)}）
+              </div>
+              <div>
+                {t('1x 官价月耗参考')}：{formatCostUSD(liveCostEstimate.monthlyBaseUSD)}
+              </div>
+            </div>
+          }
+          position='top'
+        >
+          <div className='ch-mgr-cost-card'>
+            <div className='ch-mgr-cost-head'>
+              <span className='ch-mgr-cost-icon is-amber'>
+                <Sparkles size={14} />
+              </span>
+              <span>{t('预计日耗 / 月耗')}</span>
+              {isDirty && (
+                <span className='ch-mgr-draft-pill'>{t('实时预览')}</span>
+              )}
+            </div>
+            <div className='ch-mgr-cost-val'>
+              <span>
+                {formatCostUSD(liveCostEstimate.dailyUSD)}
+                <small className='ch-mgr-cost-unit'>/{t('天')}</small>
+              </span>
+              <span className='ch-mgr-cost-cny'>
+                ≈ {formatCostCNY(liveCostEstimate.dailyUSD, costSummary.usd_to_cny)}
+              </span>
+            </div>
+            <div className='ch-mgr-cost-sub'>
+              {!draft.probeEnabled
+                ? t('定时主动监测已关闭（$0）')
+                : liveCostEstimate.paidGroupCount === 0
+                  ? t('当前全部分组均为免费模式')
+                  : t('月均 ≈ {{usd}}（{{cny}}）· {{n}} 组付费拨测', {
+                      usd: formatCostUSD(liveCostEstimate.monthlyUSD),
+                      cny: formatCostCNY(
+                        liveCostEstimate.monthlyUSD,
+                        costSummary.usd_to_cny,
+                      ),
+                      n: liveCostEstimate.paidGroupCount,
+                    })}
+            </div>
+          </div>
+        </Tooltip>
+      </div>
+
       {/* Per-Group Policy & Live Diagnostics Table */}
       <div className='ch-mgr-card'>
         <div className='ch-mgr-section-head'>
@@ -548,15 +916,22 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
             <table className='ch-mgr-table'>
               <thead>
                 <tr>
-                  <th style={{ minWidth: 170 }}>{t('分组 / 可用渠道')}</th>
-                  <th style={{ width: 64, textAlign: 'center' }}>
+                  <th style={{ minWidth: 132 }}>{t('分组 / 可用渠道')}</th>
+                  <th style={{ width: 56, textAlign: 'center' }}>
                     {t('公开展示')}
                   </th>
-                  <th style={{ width: 152 }}>{t('探测方式')}</th>
-                  <th style={{ minWidth: 180 }}>{t('监控模型')}</th>
-                  <th style={{ width: 88 }}>{t('间隔(分)')}</th>
-                  <th style={{ minWidth: 215 }}>{t('最近探测与诊断')}</th>
-                  <th style={{ width: 82, textAlign: 'right' }}>
+                  <th style={{ width: 122 }}>{t('探测方式')}</th>
+                  <th style={{ minWidth: 146, maxWidth: 176 }}>
+                    {t('监控模型')}
+                  </th>
+                  <th style={{ width: 66, textAlign: 'center' }}>
+                    {t('间隔(分)')}
+                  </th>
+                  <th style={{ minWidth: 172 }}>{t('最近探测与诊断')}</th>
+                  <th style={{ width: 122, textAlign: 'right' }}>
+                    {t('监测消耗')}
+                  </th>
+                  <th style={{ width: 74, textAlign: 'right' }}>
                     {t('操作')}
                   </th>
                 </tr>
@@ -659,7 +1034,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                               mode: val || 'auto',
                             })
                           }
-                          style={{ width: '100%' }}
+                          style={{ width: 120 }}
                         />
                       </td>
 
@@ -680,13 +1055,14 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                           onChange={(val) =>
                             updateGroupModel(g.group, val || '')
                           }
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', maxWidth: 168 }}
                         />
                       </td>
 
                       {/* Per-group Interval Override */}
                       <td>
                         <InputNumber
+                          className='ch-mgr-interval-input'
                           size='small'
                           hideButtons
                           min={5}
@@ -713,7 +1089,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                                   : Number(v) || 0,
                             })
                           }
-                          style={{ width: '100%' }}
+                          style={{ width: 60 }}
                         />
                       </td>
 
@@ -787,8 +1163,97 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                         </div>
                       </td>
 
+                      {/* Per-group Monitoring Cost */}
+                      <td className='is-num'>
+                        {(() => {
+                          const est = liveCostEstimate.byGroup[g.group] || {
+                            isFree: false,
+                            singleUSD: 0,
+                            dailyUSD: 0,
+                            monthlyUSD: 0,
+                            measured: false,
+                          };
+                          const hasMeasured24h = Number(g.day24_cost_usd || 0) > 0;
+                          const hasMeasured30d = Number(g.day30_cost_usd || 0) > 0;
+                          return (
+                            <Tooltip
+                              position='topRight'
+                              content={
+                                <div className='ch-mgr-cost-tip'>
+                                  <div>
+                                    {t('今日实测')}：{formatCostUSD(g.today_cost_usd)}（
+                                    {g.today_probe_count || 0} {t('次')} ·{' '}
+                                    {formatTokensCompact(g.today_tokens)} tok）
+                                  </div>
+                                  <div>
+                                    {t('近 24h 实测')}：{formatCostUSD(g.day24_cost_usd)}（
+                                    {g.day24_probe_count || 0} {t('次')} ·{' '}
+                                    {formatTokensCompact(g.day24_tokens)} tok）
+                                  </div>
+                                  <div>
+                                    {t('近 7 天实测')}：{formatCostUSD(g.day7_cost_usd)}（
+                                    {g.day7_probe_count || 0} {t('次')} ·{' '}
+                                    {formatTokensCompact(g.day7_tokens)} tok）
+                                  </div>
+                                  <div>
+                                    {t('近 30 天实测')}：{formatCostUSD(g.day30_cost_usd)}（
+                                    {g.day30_probe_count || 0} {t('次')}）
+                                  </div>
+                                  {Number(g.last_cost_usd || 0) > 0 && (
+                                    <div>
+                                      {t('最近单次')}：{formatCostUSD(g.last_cost_usd)}（↑
+                                      {g.last_prompt_tokens || 0} / ↓
+                                      {g.last_completion_tokens || 0} tok）
+                                    </div>
+                                  )}
+                                  {!est.isFree && draft.probeEnabled && (
+                                    <div>
+                                      {t('当前策略预计')}：{formatCostUSD(est.dailyUSD)}/
+                                      {t('天')} · {formatCostUSD(est.monthlyUSD)}/{t('月')}
+                                      {est.measured ? ` (${t('实测均值')})` : ` (${t('定价估算')})`}
+                                    </div>
+                                  )}
+                                </div>
+                              }
+                            >
+                              <div className='ch-mgr-cost-cell'>
+                                {est.isFree && !hasMeasured24h ? (
+                                  <>
+                                    <span className='ch-mgr-cost-free'>
+                                      $0 {t('免费')}
+                                    </span>
+                                    <span className='ch-mgr-cost-cell-sub'>
+                                      {hasMeasured30d
+                                        ? `${t('30天')} ${formatCostUSD(g.day30_cost_usd)}`
+                                        : t('无 Token 消耗')}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className='ch-mgr-cost-main'>
+                                      {hasMeasured24h
+                                        ? `${t('24h')} ${formatCostUSD(g.day24_cost_usd)}`
+                                        : draft.probeEnabled
+                                          ? `≈ ${formatCostUSD(est.dailyUSD)}/${t('天')}`
+                                          : '$0.00'}
+                                    </span>
+                                    <span className='ch-mgr-cost-cell-sub'>
+                                      {hasMeasured24h
+                                        ? `${formatTokensCompact(g.day24_tokens)} tok · ≈${formatCostUSD(est.dailyUSD)}/${t('天')}`
+                                        : draft.probeEnabled
+                                          ? `${t('月均')} ${formatCostUSD(est.monthlyUSD)}`
+                                          : t('已关闭定时')}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </Tooltip>
+                          );
+                        })()}
+                      </td>
+
                       {/* Single-group Immediate Probe */}
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <Button
                           size='small'
                           theme='light'
@@ -847,23 +1312,26 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
             <thead>
               <tr>
                 <th style={{ width: 148 }}>{t('最后探测时间')}</th>
-                <th style={{ minWidth: 140 }}>{t('分组')}</th>
-                <th style={{ minWidth: 150 }}>{t('探测模型')}</th>
-                <th style={{ width: 96 }}>{t('方式')}</th>
-                <th style={{ minWidth: 150 }}>{t('命中渠道')}</th>
-                <th style={{ width: 92, textAlign: 'right' }}>
+                <th style={{ minWidth: 112 }}>{t('分组')}</th>
+                <th style={{ minWidth: 142 }}>{t('探测模型')}</th>
+                <th style={{ width: 98 }}>{t('方式')}</th>
+                <th style={{ minWidth: 140 }}>{t('命中渠道')}</th>
+                <th style={{ width: 84, textAlign: 'right' }}>
                   {t('本小时通过')}
                 </th>
-                <th style={{ width: 98, textAlign: 'right' }}>
+                <th style={{ width: 84, textAlign: 'right' }}>
                   {t('最近延迟')}
                 </th>
-                <th style={{ minWidth: 220 }}>{t('状态 / 报错')}</th>
+                <th style={{ width: 112, textAlign: 'right' }}>
+                  {t('本小时消耗')}
+                </th>
+                <th style={{ minWidth: 186 }}>{t('状态 / 报错')}</th>
               </tr>
             </thead>
             <tbody>
               {filteredRecent.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className='ch-detail-empty'>
+                  <td colSpan={9} className='ch-detail-empty'>
                     {logFilter === 'failed'
                       ? t('近期无异常探测记录')
                       : t('暂无探测记录')}
@@ -881,9 +1349,13 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                       <td>
                         <strong>{r.group}</strong>
                       </td>
-                      <td className='ch-mgr-mono'>{r.probe_model || '—'}</td>
-                      <td>{getKindLabel(r.last_kind, t)}</td>
-                      <td>
+                      <td className='ch-mgr-mono ch-td-nowrap'>
+                        {r.probe_model || '—'}
+                      </td>
+                      <td className='ch-td-nowrap'>
+                        {getKindLabel(r.last_kind, t)}
+                      </td>
+                      <td className='ch-td-nowrap'>
                         {r.last_channel_id > 0
                           ? `#${r.last_channel_id}${
                               r.last_channel_name
@@ -907,6 +1379,27 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                         {r.last_ttft_ms > 0
                           ? formatMs(r.last_ttft_ms)
                           : formatMs(r.last_latency_ms)}
+                      </td>
+                      <td className='is-num'>
+                        {Number(r.cost_usd || 0) > 0 ||
+                        Number(r.prompt_tokens || 0) +
+                          Number(r.completion_tokens || 0) >
+                          0 ? (
+                          <div className='ch-mgr-cost-cell'>
+                            <span className='ch-mgr-cost-main'>
+                              {formatCostUSD(r.cost_usd)}
+                            </span>
+                            <span className='ch-mgr-cost-cell-sub'>
+                              ↑{formatTokensCompact(r.prompt_tokens)} / ↓
+                              {formatTokensCompact(r.completion_tokens)}
+                            </span>
+                          </div>
+                        ) : r.last_kind === 'connectivity' ||
+                          r.last_kind === 'image_upstream' ? (
+                          <span className='ch-mgr-cost-free'>$0</span>
+                        ) : (
+                          <span className='ch-mgr-cost-cell-sub'>—</span>
+                        )}
                       </td>
                       <td>
                         {r.last_error ? (

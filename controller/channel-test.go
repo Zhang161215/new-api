@@ -38,12 +38,16 @@ import (
 )
 
 type testResult struct {
-	context     *gin.Context
-	localErr    error
-	newAPIError *types.NewAPIError
-	latencyMs   int64
-	ttftMs      int64
-	hasTtft     bool
+	context          *gin.Context
+	localErr         error
+	newAPIError      *types.NewAPIError
+	latencyMs        int64
+	ttftMs           int64
+	hasTtft          bool
+	promptTokens     int
+	completionTokens int
+	quota            int
+	baseQuota        int
 }
 
 type channelTestOptions struct {
@@ -51,6 +55,7 @@ type channelTestOptions struct {
 	userAgent       string
 	maxTokens       uint
 	reasoningEffort string
+	usingGroup      string
 }
 
 func normalizeChannelTestEndpoint(channel *model.Channel, endpointType string) string {
@@ -225,7 +230,10 @@ func testChannelWithOptions(ctx context.Context, channel *model.Channel, testUse
 	}
 	c.Set("channel", channel.Type)
 	c.Set("base_url", channel.GetBaseURL())
-	group, _ := model.GetUserGroup(testUserID, false)
+	group := strings.TrimSpace(opts.usingGroup)
+	if group == "" {
+		group, _ = model.GetUserGroup(testUserID, false)
+	}
 	c.Set("group", group)
 
 	newAPIError := middleware.SetupContextForSelectedChannel(c, channel, testModel)
@@ -575,13 +583,19 @@ func testChannelWithOptions(ctx context.Context, channel *model.Channel, testUse
 		}
 	}
 	if opts.skipConsumeLog {
+		info.SetEstimatePromptTokens(usage.PromptTokens)
+		groupQuota, baseQuota := settleProbeQuota(info, priceData, usage)
 		return testResult{
-			context:     c,
-			localErr:    nil,
-			newAPIError: nil,
-			latencyMs:   milliseconds,
-			ttftMs:      ttftMs,
-			hasTtft:     hasTtft,
+			context:          c,
+			localErr:         nil,
+			newAPIError:      nil,
+			latencyMs:        milliseconds,
+			ttftMs:           ttftMs,
+			hasTtft:          hasTtft,
+			promptTokens:     usage.PromptTokens,
+			completionTokens: usage.CompletionTokens,
+			quota:            groupQuota,
+			baseQuota:        baseQuota,
 		}
 	}
 
@@ -648,6 +662,65 @@ func settleTestQuota(info *relaycommon.RelayInfo, priceData hosttypes.PriceData,
 	}
 
 	return common.QuotaFromFloat(priceData.ModelPrice * common.QuotaPerUnit), nil
+}
+
+// settleProbeQuota computes both the group-adjusted probe billing quota and the
+// 1x official/base quota for active health monitoring cost accounting.
+func settleProbeQuota(info *relaycommon.RelayInfo, priceData hosttypes.PriceData, usage *dto.Usage) (groupQuota int, baseQuota int) {
+	if usage == nil {
+		return 0, 0
+	}
+	groupRatio := priceData.GroupRatioInfo.GroupRatio
+	if groupRatio <= 0 {
+		groupRatio = 1
+	}
+	if info != nil && info.TieredBillingSnapshot != nil {
+		isClaudeUsageSemantic := usage.UsageSemantic == "anthropic" || info.GetFinalRequestRelayFormat() == types.RelayFormatClaude
+		usedVars := billingexpr.UsedVars(info.TieredBillingSnapshot.ExprString)
+		if ok, q, res := service.TryTieredSettle(info, service.BuildTieredTokenParams(usage, isClaudeUsageSemantic, usedVars)); ok {
+			groupQuota = max(q, 0)
+			if res != nil && res.ActualQuotaBeforeGroup > 0 {
+				baseQuota = common.QuotaRound(res.ActualQuotaBeforeGroup)
+			} else if groupQuota > 0 && groupRatio > 0 {
+				baseQuota = common.QuotaRound(float64(groupQuota) / groupRatio)
+			}
+			return groupQuota, max(baseQuota, 0)
+		}
+	}
+
+	if priceData.UsePrice {
+		base := priceData.ModelPrice * common.QuotaPerUnit
+		baseQuota = max(common.QuotaRound(base), 0)
+		groupQuota = max(common.QuotaRound(base*groupRatio), 0)
+		return groupQuota, baseQuota
+	}
+
+	cached := usage.PromptTokensDetails.CachedTokens
+	if cached < 0 {
+		cached = 0
+	}
+	if cached > usage.PromptTokens {
+		cached = usage.PromptTokens
+	}
+	nonCachedPrompt := usage.PromptTokens - cached
+	cacheRatio := priceData.CacheRatio
+	if cacheRatio <= 0 {
+		cacheRatio = 1
+	}
+	promptUnits := float64(nonCachedPrompt) + float64(cached)*cacheRatio
+	completionUnits := float64(max(usage.CompletionTokens, 0)) * priceData.CompletionRatio
+	baseRaw := (promptUnits + completionUnits) * priceData.ModelRatio
+	baseQuota = max(common.QuotaRound(baseRaw), 0)
+	groupQuota = max(common.QuotaRound(baseRaw*groupRatio), 0)
+	if priceData.ModelRatio > 0 && (usage.PromptTokens > 0 || usage.CompletionTokens > 0) {
+		if baseQuota <= 0 {
+			baseQuota = 1
+		}
+		if groupQuota <= 0 {
+			groupQuota = 1
+		}
+	}
+	return groupQuota, baseQuota
 }
 
 func buildTestLogOther(c *gin.Context, info *relaycommon.RelayInfo, priceData hosttypes.PriceData, usage *dto.Usage, tieredResult *billingexpr.TieredResult) *model.LogOther {

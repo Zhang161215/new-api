@@ -1244,6 +1244,173 @@ html.dark .ch-hb-float-tip {
   margin-left: auto;
 }
 
+/* Monitoring Consumption Overview Cards & Table Cell */
+.ch-mgr-cost-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ch-mgr-cost-card {
+  background: var(--ch-card-bg);
+  border: 1px solid var(--ch-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.15s ease;
+}
+
+.ch-mgr-cost-card:hover {
+  border-color: var(--ch-sort-active-border, rgba(59, 130, 246, 0.4));
+}
+
+.ch-mgr-cost-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mgr-cost-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ch-mgr-cost-icon.is-blue {
+  background: rgba(59, 130, 246, 0.12);
+  color: #2563eb;
+}
+
+.ch-mgr-cost-icon.is-teal {
+  background: rgba(6, 182, 212, 0.12);
+  color: #0891b2;
+}
+
+.ch-mgr-cost-icon.is-purple {
+  background: rgba(139, 92, 246, 0.12);
+  color: #7c3aed;
+}
+
+.ch-mgr-cost-icon.is-amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+body[theme-mode='dark'] .ch-mgr-cost-icon.is-blue {
+  color: #60a5fa;
+}
+body[theme-mode='dark'] .ch-mgr-cost-icon.is-teal {
+  color: #22d3ee;
+}
+body[theme-mode='dark'] .ch-mgr-cost-icon.is-purple {
+  color: #a78bfa;
+}
+body[theme-mode='dark'] .ch-mgr-cost-icon.is-amber {
+  color: #fbbf24;
+}
+
+.ch-mgr-draft-pill {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(59, 130, 246, 0.12);
+  color: #2563eb;
+}
+
+body[theme-mode='dark'] .ch-mgr-draft-pill {
+  color: #60a5fa;
+}
+
+.ch-mgr-cost-val {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ch-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-mgr-cost-unit {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ch-text-secondary);
+  margin-left: 1px;
+}
+
+.ch-mgr-cost-cny {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mgr-cost-sub {
+  font-size: 11.5px;
+  color: var(--ch-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-mgr-cost-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  line-height: 1.3;
+}
+
+.ch-mgr-cost-main {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ch-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-mgr-cost-free {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ch-success);
+}
+
+.ch-mgr-cost-cell-sub {
+  font-size: 11px;
+  color: var(--ch-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-mgr-cost-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1100px) {
+  .ch-mgr-cost-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ch-mgr-cost-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .ch-mgr-section-head {
   display: flex;
   align-items: flex-start;
@@ -1293,16 +1460,31 @@ html.dark .ch-hb-float-tip {
   font-size: 12px;
   font-weight: 600;
   text-align: left;
-  padding: 10px 9px;
+  padding: 9px 7px;
   border-bottom: 1px solid var(--ch-border);
   white-space: nowrap;
 }
 
 .ch-mgr-table td {
-  padding: 10px 9px;
+  padding: 9px 7px;
   border-bottom: 1px solid var(--ch-divider);
   color: var(--ch-text);
   vertical-align: middle;
+}
+
+.ch-mgr-table td.ch-td-nowrap {
+  white-space: nowrap;
+}
+
+.ch-mgr-interval-input .semi-input-wrapper {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.ch-mgr-interval-input input {
+  text-align: center;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .ch-mgr-table tbody tr:last-child td {
@@ -1486,7 +1668,7 @@ html.dark .ch-hb-float-tip {
   border: 1px solid rgba(239, 68, 68, 0.2);
   border-radius: 6px;
   padding: 3px 7px;
-  max-width: 220px;
+  max-width: 185px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

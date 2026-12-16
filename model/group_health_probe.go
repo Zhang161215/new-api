@@ -23,9 +23,29 @@ type GroupHealthProbe struct {
 	LastError       string `json:"last_error" gorm:"size:255;default:''"`
 	LastChannelId   int    `json:"last_channel_id" gorm:"default:0"`
 	LastChannelName string `json:"last_channel_name" gorm:"size:128;default:''"`
-	LastKind        string `json:"last_kind" gorm:"size:32;default:''"`
-	LastLatencyMs   int64  `json:"last_latency_ms" gorm:"default:0"`
-	LastTtftMs      int64  `json:"last_ttft_ms" gorm:"default:0"`
+	LastKind             string `json:"last_kind" gorm:"size:32;default:''"`
+	LastLatencyMs        int64  `json:"last_latency_ms" gorm:"default:0"`
+	LastTtftMs           int64  `json:"last_ttft_ms" gorm:"default:0"`
+	PromptTokens         int64  `json:"prompt_tokens" gorm:"default:0"`
+	CompletionTokens     int64  `json:"completion_tokens" gorm:"default:0"`
+	TotalQuota           int64  `json:"total_quota" gorm:"default:0"`
+	BaseQuota            int64  `json:"base_quota" gorm:"default:0"`
+	CostProbeCount       int64  `json:"cost_probe_count" gorm:"default:0"`
+	LastPromptTokens     int64  `json:"last_prompt_tokens" gorm:"default:0"`
+	LastCompletionTokens int64  `json:"last_completion_tokens" gorm:"default:0"`
+	LastQuota            int64  `json:"last_quota" gorm:"default:0"`
+	LastBaseQuota        int64  `json:"last_base_quota" gorm:"default:0"`
+}
+
+type GroupHealthProbeCostAgg struct {
+	Group            string `gorm:"column:group_name"`
+	ProbeCount       int64  `gorm:"column:probe_count"`
+	SuccessCount     int64  `gorm:"column:success_count"`
+	CostProbeCount   int64  `gorm:"column:cost_probe_count"`
+	PromptTokens     int64  `gorm:"column:prompt_tokens"`
+	CompletionTokens int64  `gorm:"column:completion_tokens"`
+	TotalQuota       int64  `gorm:"column:total_quota"`
+	BaseQuota        int64  `gorm:"column:base_quota"`
 }
 
 func (GroupHealthProbe) TableName() string {
@@ -53,9 +73,18 @@ func UpsertGroupHealthProbe(row *GroupHealthProbe) error {
 			"last_error":        row.LastError,
 			"last_channel_id":   row.LastChannelId,
 			"last_channel_name": row.LastChannelName,
-			"last_kind":         row.LastKind,
-			"last_latency_ms":   row.LastLatencyMs,
-			"last_ttft_ms":      row.LastTtftMs,
+			"last_kind":              row.LastKind,
+			"last_latency_ms":        row.LastLatencyMs,
+			"last_ttft_ms":           row.LastTtftMs,
+			"prompt_tokens":          gorm.Expr("group_health_probes.prompt_tokens + ?", row.PromptTokens),
+			"completion_tokens":      gorm.Expr("group_health_probes.completion_tokens + ?", row.CompletionTokens),
+			"total_quota":            gorm.Expr("group_health_probes.total_quota + ?", row.TotalQuota),
+			"base_quota":             gorm.Expr("group_health_probes.base_quota + ?", row.BaseQuota),
+			"cost_probe_count":       gorm.Expr("group_health_probes.cost_probe_count + ?", row.CostProbeCount),
+			"last_prompt_tokens":     row.LastPromptTokens,
+			"last_completion_tokens": row.LastCompletionTokens,
+			"last_quota":             row.LastQuota,
+			"last_base_quota":        row.LastBaseQuota,
 		}),
 	}).Create(row).Error
 }
@@ -124,6 +153,41 @@ func GetRecentGroupHealthProbes(limit int) ([]GroupHealthProbe, error) {
 		Limit(limit).
 		Find(&rows).Error
 	return rows, err
+}
+
+// GetGroupHealthProbeCostStats aggregates active probe counts, tokens, and quota
+// by group within [startTs, endTs] (using bucket_ts).
+func GetGroupHealthProbeCostStats(startTs int64, endTs int64, groups []string) (map[string]GroupHealthProbeCostAgg, error) {
+	result := make(map[string]GroupHealthProbeCostAgg)
+	if DB == nil || !DB.Migrator().HasTable(&GroupHealthProbe{}) {
+		return result, nil
+	}
+	query := DB.Model(&GroupHealthProbe{}).
+		Select(
+			commonGroupCol + " AS group_name, " +
+				"COALESCE(SUM(probe_count), 0) AS probe_count, " +
+				"COALESCE(SUM(success_count), 0) AS success_count, " +
+				"COALESCE(SUM(cost_probe_count), 0) AS cost_probe_count, " +
+				"COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens, " +
+				"COALESCE(SUM(completion_tokens), 0) AS completion_tokens, " +
+				"COALESCE(SUM(total_quota), 0) AS total_quota, " +
+				"COALESCE(SUM(base_quota), 0) AS base_quota",
+		).
+		Where("bucket_ts >= ? AND bucket_ts <= ?", startTs, endTs)
+	if groups != nil {
+		if len(groups) == 0 {
+			return result, nil
+		}
+		query = query.Where(commonGroupCol+" IN ?", groups)
+	}
+	var rows []GroupHealthProbeCostAgg
+	if err := query.Group(commonGroupCol).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		result[r.Group] = r
+	}
+	return result, nil
 }
 
 func DeleteGroupHealthProbesBefore(cutoffTs int64) error {

@@ -2,17 +2,129 @@ package controller
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 )
+
+const (
+	probeEstimatePromptTokens     = 18
+	probeEstimateCompletionTokens = 8
+)
+
+var groupHealthCostLocation = time.FixedZone("CST", 8*3600)
+
+type groupHealthCostBucket struct {
+	ProbeCount       int64   `json:"probe_count"`
+	CostProbeCount   int64   `json:"cost_probe_count"`
+	PromptTokens     int64   `json:"prompt_tokens"`
+	CompletionTokens int64   `json:"completion_tokens"`
+	TotalTokens      int64   `json:"total_tokens"`
+	TotalQuota       int64   `json:"total_quota"`
+	BaseQuota        int64   `json:"base_quota"`
+	CostUSD          float64 `json:"cost_usd"`
+	BaseCostUSD      float64 `json:"base_cost_usd"`
+}
+
+type groupHealthAdminCostSummary struct {
+	UsdToCny               float64               `json:"usd_to_cny"`
+	Today                  groupHealthCostBucket `json:"today"`
+	Last24h                groupHealthCostBucket `json:"last_24h"`
+	Last7d                 groupHealthCostBucket `json:"last_7d"`
+	Last30d                groupHealthCostBucket `json:"last_30d"`
+	EstimatedDailyUSD      float64               `json:"estimated_daily_usd"`
+	EstimatedMonthlyUSD    float64               `json:"estimated_monthly_usd"`
+	EstimatedDailyBaseUSD  float64               `json:"estimated_daily_base_usd"`
+	EstimatedMonthlyBaseUSD float64              `json:"estimated_monthly_base_usd"`
+}
+
+func quotaToUSD(q int64) float64 {
+	if q <= 0 {
+		return 0
+	}
+	unit := common.QuotaPerUnit
+	if unit <= 0 {
+		unit = 500000
+	}
+	return float64(q) / unit
+}
+
+func buildCostBucket(agg map[string]model.GroupHealthProbeCostAgg) groupHealthCostBucket {
+	var b groupHealthCostBucket
+	for _, r := range agg {
+		b.ProbeCount += r.ProbeCount
+		b.CostProbeCount += r.CostProbeCount
+		b.PromptTokens += r.PromptTokens
+		b.CompletionTokens += r.CompletionTokens
+		b.TotalQuota += r.TotalQuota
+		b.BaseQuota += r.BaseQuota
+	}
+	b.TotalTokens = b.PromptTokens + b.CompletionTokens
+	b.CostUSD = quotaToUSD(b.TotalQuota)
+	b.BaseCostUSD = quotaToUSD(b.BaseQuota)
+	return b
+}
+
+// estimateModelSingleProbeBaseUSD estimates the 1x official USD cost of a single minimal
+// active chat probe (approx 18 prompt + 8 completion tokens) for the given model.
+func estimateModelSingleProbeBaseUSD(modelName string) float64 {
+	modelName = strings.TrimSpace(modelName)
+	if modelName == "" || imageModelPattern.MatchString(modelName) {
+		return 0
+	}
+	unit := common.QuotaPerUnit
+	if unit <= 0 {
+		unit = 500000
+	}
+	if billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr {
+		if expr, ok := billing_setting.GetBillingExpr(modelName); ok && strings.TrimSpace(expr) != "" {
+			snap := &billingexpr.BillingSnapshot{
+				ExprString:   expr,
+				ExprHash:     billingexpr.ExprHashString(expr),
+				GroupRatio:   1,
+				QuotaPerUnit: unit,
+			}
+			res, err := billingexpr.ComputeTieredQuota(snap, billingexpr.TokenParams{
+				P:   probeEstimatePromptTokens,
+				C:   probeEstimateCompletionTokens,
+				Len: probeEstimatePromptTokens,
+			})
+			if err == nil && res.ActualQuotaBeforeGroup > 0 {
+				v := res.ActualQuotaBeforeGroup / unit
+				if !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0 {
+					return v
+				}
+			}
+		}
+	}
+	if price, ok := ratio_setting.GetModelPrice(modelName, false); ok && price > 0 {
+		return price
+	}
+	modelRatio, hasRatio, _ := ratio_setting.GetModelRatio(modelName)
+	if !hasRatio || modelRatio <= 0 {
+		return 0
+	}
+	completionRatio := ratio_setting.GetCompletionRatio(modelName)
+	if completionRatio <= 0 {
+		completionRatio = 1
+	}
+	baseQuota := (float64(probeEstimatePromptTokens) + float64(probeEstimateCompletionTokens)*completionRatio) * modelRatio
+	if baseQuota <= 0 {
+		return 0
+	}
+	return baseQuota / unit
+}
 
 type groupHealthAdminGroupItem struct {
 	Group                    string   `json:"group"`
@@ -38,27 +150,60 @@ type groupHealthAdminGroupItem struct {
 	LastChannelId            int      `json:"last_channel_id"`
 	LastChannelName          string   `json:"last_channel_name"`
 	LastError                string   `json:"last_error"`
-	HourProbeCount           int64    `json:"hour_probe_count"`
-	HourSuccessCount         int64    `json:"hour_success_count"`
+	HourProbeCount           int64   `json:"hour_probe_count"`
+	HourSuccessCount         int64   `json:"hour_success_count"`
+	LastPromptTokens         int64   `json:"last_prompt_tokens"`
+	LastCompletionTokens     int64   `json:"last_completion_tokens"`
+	LastCostUSD              float64 `json:"last_cost_usd"`
+	LastBaseCostUSD          float64 `json:"last_base_cost_usd"`
+	TodayCostUSD             float64 `json:"today_cost_usd"`
+	TodayBaseCostUSD         float64 `json:"today_base_cost_usd"`
+	TodayTokens              int64   `json:"today_tokens"`
+	TodayProbeCount          int64   `json:"today_probe_count"`
+	Day24CostUSD             float64 `json:"day24_cost_usd"`
+	Day24BaseCostUSD         float64 `json:"day24_base_cost_usd"`
+	Day24Tokens              int64   `json:"day24_tokens"`
+	Day24ProbeCount          int64   `json:"day24_probe_count"`
+	Day24CostProbeCount      int64   `json:"day24_cost_probe_count"`
+	Day7CostUSD              float64 `json:"day7_cost_usd"`
+	Day7BaseCostUSD          float64 `json:"day7_base_cost_usd"`
+	Day7Tokens               int64   `json:"day7_tokens"`
+	Day7ProbeCount           int64   `json:"day7_probe_count"`
+	Day30CostUSD             float64 `json:"day30_cost_usd"`
+	Day30BaseCostUSD         float64 `json:"day30_base_cost_usd"`
+	Day30Tokens              int64   `json:"day30_tokens"`
+	Day30ProbeCount          int64   `json:"day30_probe_count"`
+	AvgProbeCostUSD          float64 `json:"avg_probe_cost_usd"`
+	AvgProbeBaseCostUSD      float64 `json:"avg_probe_base_cost_usd"`
+	EstimatedSingleProbeUSD  float64 `json:"estimated_single_probe_usd"`
+	EstimatedDailyUSD        float64 `json:"estimated_daily_usd"`
 }
 
 type groupHealthAdminRecentProbe struct {
-	Group           string  `json:"group"`
-	BucketTs        int64   `json:"bucket_ts"`
-	ProbeModel      string  `json:"probe_model"`
-	ProbeCount      int64   `json:"probe_count"`
-	SuccessCount    int64   `json:"success_count"`
-	SuccessRate     float64 `json:"success_rate"`
-	AvgLatencyMs    int64   `json:"avg_latency_ms"`
-	AvgTtftMs       int64   `json:"avg_ttft_ms"`
-	LastProbeAt     int64   `json:"last_probe_at"`
-	LastSuccess     bool    `json:"last_success"`
-	LastError       string  `json:"last_error"`
-	LastChannelId   int     `json:"last_channel_id"`
-	LastChannelName string  `json:"last_channel_name"`
-	LastKind        string  `json:"last_kind"`
-	LastLatencyMs   int64   `json:"last_latency_ms"`
-	LastTtftMs      int64   `json:"last_ttft_ms"`
+	Group                string  `json:"group"`
+	BucketTs             int64   `json:"bucket_ts"`
+	ProbeModel           string  `json:"probe_model"`
+	ProbeCount           int64   `json:"probe_count"`
+	SuccessCount         int64   `json:"success_count"`
+	SuccessRate          float64 `json:"success_rate"`
+	AvgLatencyMs         int64   `json:"avg_latency_ms"`
+	AvgTtftMs            int64   `json:"avg_ttft_ms"`
+	LastProbeAt          int64   `json:"last_probe_at"`
+	LastSuccess          bool    `json:"last_success"`
+	LastError            string  `json:"last_error"`
+	LastChannelId        int     `json:"last_channel_id"`
+	LastChannelName      string  `json:"last_channel_name"`
+	LastKind             string  `json:"last_kind"`
+	LastLatencyMs        int64   `json:"last_latency_ms"`
+	LastTtftMs           int64   `json:"last_ttft_ms"`
+	PromptTokens         int64   `json:"prompt_tokens"`
+	CompletionTokens     int64   `json:"completion_tokens"`
+	TotalQuota           int64   `json:"total_quota"`
+	CostUSD              float64 `json:"cost_usd"`
+	BaseCostUSD          float64 `json:"base_cost_usd"`
+	LastPromptTokens     int64   `json:"last_prompt_tokens"`
+	LastCompletionTokens int64   `json:"last_completion_tokens"`
+	LastCostUSD          float64 `json:"last_cost_usd"`
 }
 
 // GetGroupHealthAdminConfig returns full per-group monitoring configuration,
@@ -101,13 +246,45 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 	latestProbes, _ := model.GetLatestGroupHealthProbePerGroup(targetGroups)
 	recentRows, _ := model.GetRecentGroupHealthProbes(40)
 
-	nowBucketTs := time.Now().Unix() - (time.Now().Unix() % 3600)
+	now := time.Now()
+	nowTs := now.Unix()
+	nowBucketTs := nowTs - (nowTs % 3600)
+	nowCST := now.In(groupHealthCostLocation)
+	todayStartTs := time.Date(nowCST.Year(), nowCST.Month(), nowCST.Day(), 0, 0, 0, 0, groupHealthCostLocation).Unix()
+	day24StartTs := nowBucketTs - 23*3600
+	day7StartTs := nowBucketTs - 7*24*3600
+	day30StartTs := nowBucketTs - 30*24*3600
+
+	todayCostMap, _ := model.GetGroupHealthProbeCostStats(todayStartTs, nowBucketTs, targetGroups)
+	day24CostMap, _ := model.GetGroupHealthProbeCostStats(day24StartTs, nowBucketTs, targetGroups)
+	day7CostMap, _ := model.GetGroupHealthProbeCostStats(day7StartTs, nowBucketTs, targetGroups)
+	day30CostMap, _ := model.GetGroupHealthProbeCostStats(day30StartTs, nowBucketTs, targetGroups)
+
+	probeEnabled := operation_setting.GetGroupHealthSetting().ProbeEnabled
+	modelProbeEstimates := make(map[string]float64)
+	getModelBaseEstimate := func(m string) float64 {
+		m = strings.TrimSpace(m)
+		if m == "" {
+			return 0
+		}
+		if v, ok := modelProbeEstimates[m]; ok {
+			return v
+		}
+		v := estimateModelSingleProbeBaseUSD(m)
+		modelProbeEstimates[m] = v
+		return v
+	}
+
+	var estDailyTotalUSD, estDailyBaseTotalUSD float64
 
 	items := make([]groupHealthAdminGroupItem, 0, len(targetGroups))
 	for _, g := range targetGroups {
 		models := modelsByGroup[g]
 		if models == nil {
 			models = []string{}
+		}
+		for _, m := range models {
+			getModelBaseEstimate(m)
 		}
 		cfg := groupConfigs[g]
 		visible := true
@@ -121,11 +298,45 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 		if cfg.IntervalMinutes >= 5 {
 			effectiveInterval = cfg.IntervalMinutes
 		}
+		if effectiveModel != "" {
+			getModelBaseEstimate(effectiveModel)
+		}
 
 		plat := classifyGroupPlatform(g, usableGroups[g], effectiveModel, models, modelVendorByName)
 		ratio, hasRatio := groupRatios[g]
 		if !hasRatio {
 			ratio = 1
+		}
+
+		tAgg := todayCostMap[g]
+		d24Agg := day24CostMap[g]
+		d7Agg := day7CostMap[g]
+		d30Agg := day30CostMap[g]
+
+		var avgProbeUSD, avgProbeBaseUSD float64
+		if d7Agg.CostProbeCount > 0 {
+			avgProbeUSD = quotaToUSD(d7Agg.TotalQuota) / float64(d7Agg.CostProbeCount)
+			avgProbeBaseUSD = quotaToUSD(d7Agg.BaseQuota) / float64(d7Agg.CostProbeCount)
+		} else if d30Agg.CostProbeCount > 0 {
+			avgProbeUSD = quotaToUSD(d30Agg.TotalQuota) / float64(d30Agg.CostProbeCount)
+			avgProbeBaseUSD = quotaToUSD(d30Agg.BaseQuota) / float64(d30Agg.CostProbeCount)
+		}
+
+		var estSingleUSD, estSingleBaseUSD, estDailyUSD float64
+		if effectiveMode == operation_setting.GroupHealthModeChat {
+			if avgProbeUSD > 0 {
+				estSingleUSD = avgProbeUSD
+				estSingleBaseUSD = avgProbeBaseUSD
+			} else {
+				estSingleBaseUSD = getModelBaseEstimate(effectiveModel)
+				estSingleUSD = estSingleBaseUSD * ratio
+			}
+			if probeEnabled && effectiveInterval > 0 {
+				runsPerDay := 1440.0 / float64(effectiveInterval)
+				estDailyUSD = estSingleUSD * runsPerDay
+				estDailyTotalUSD += estDailyUSD
+				estDailyBaseTotalUSD += estSingleBaseUSD * runsPerDay
+			}
 		}
 
 		item := groupHealthAdminGroupItem{
@@ -144,6 +355,27 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 			EffectiveModel:           effectiveModel,
 			IntervalMinutes:          cfg.IntervalMinutes,
 			EffectiveIntervalMinutes: effectiveInterval,
+			TodayCostUSD:             quotaToUSD(tAgg.TotalQuota),
+			TodayBaseCostUSD:         quotaToUSD(tAgg.BaseQuota),
+			TodayTokens:              tAgg.PromptTokens + tAgg.CompletionTokens,
+			TodayProbeCount:          tAgg.ProbeCount,
+			Day24CostUSD:             quotaToUSD(d24Agg.TotalQuota),
+			Day24BaseCostUSD:         quotaToUSD(d24Agg.BaseQuota),
+			Day24Tokens:              d24Agg.PromptTokens + d24Agg.CompletionTokens,
+			Day24ProbeCount:          d24Agg.ProbeCount,
+			Day24CostProbeCount:      d24Agg.CostProbeCount,
+			Day7CostUSD:              quotaToUSD(d7Agg.TotalQuota),
+			Day7BaseCostUSD:          quotaToUSD(d7Agg.BaseQuota),
+			Day7Tokens:               d7Agg.PromptTokens + d7Agg.CompletionTokens,
+			Day7ProbeCount:           d7Agg.ProbeCount,
+			Day30CostUSD:             quotaToUSD(d30Agg.TotalQuota),
+			Day30BaseCostUSD:         quotaToUSD(d30Agg.BaseQuota),
+			Day30Tokens:              d30Agg.PromptTokens + d30Agg.CompletionTokens,
+			Day30ProbeCount:          d30Agg.ProbeCount,
+			AvgProbeCostUSD:          avgProbeUSD,
+			AvgProbeBaseCostUSD:      avgProbeBaseUSD,
+			EstimatedSingleProbeUSD:  estSingleUSD,
+			EstimatedDailyUSD:        estDailyUSD,
 		}
 
 		if lp, ok := latestProbes[g]; ok && lp.LastProbeAt > 0 {
@@ -154,6 +386,10 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 			item.LastChannelId = lp.LastChannelId
 			item.LastChannelName = lp.LastChannelName
 			item.LastError = lp.LastError
+			item.LastPromptTokens = lp.LastPromptTokens
+			item.LastCompletionTokens = lp.LastCompletionTokens
+			item.LastCostUSD = quotaToUSD(lp.LastQuota)
+			item.LastBaseCostUSD = quotaToUSD(lp.LastBaseQuota)
 			if lp.LastLatencyMs > 0 {
 				item.LastLatencyMs = lp.LastLatencyMs
 			} else if lp.ProbeCount > 0 {
@@ -200,32 +436,54 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 			}
 		}
 		recent = append(recent, groupHealthAdminRecentProbe{
-			Group:           r.Group,
-			BucketTs:        r.BucketTs,
-			ProbeModel:      r.ProbeModel,
-			ProbeCount:      r.ProbeCount,
-			SuccessCount:    r.SuccessCount,
-			SuccessRate:     rate,
-			AvgLatencyMs:    avgLat,
-			AvgTtftMs:       avgTtft,
-			LastProbeAt:     r.LastProbeAt,
-			LastSuccess:     r.LastSuccess,
-			LastError:       r.LastError,
-			LastChannelId:   r.LastChannelId,
-			LastChannelName: r.LastChannelName,
-			LastKind:        r.LastKind,
-			LastLatencyMs:   lastLat,
-			LastTtftMs:      lastTtft,
+			Group:                r.Group,
+			BucketTs:             r.BucketTs,
+			ProbeModel:           r.ProbeModel,
+			ProbeCount:           r.ProbeCount,
+			SuccessCount:         r.SuccessCount,
+			SuccessRate:          rate,
+			AvgLatencyMs:         avgLat,
+			AvgTtftMs:            avgTtft,
+			LastProbeAt:          r.LastProbeAt,
+			LastSuccess:          r.LastSuccess,
+			LastError:            r.LastError,
+			LastChannelId:        r.LastChannelId,
+			LastChannelName:      r.LastChannelName,
+			LastKind:             r.LastKind,
+			LastLatencyMs:        lastLat,
+			LastTtftMs:           lastTtft,
+			PromptTokens:         r.PromptTokens,
+			CompletionTokens:     r.CompletionTokens,
+			TotalQuota:           r.TotalQuota,
+			CostUSD:              quotaToUSD(r.TotalQuota),
+			BaseCostUSD:          quotaToUSD(r.BaseQuota),
+			LastPromptTokens:     r.LastPromptTokens,
+			LastCompletionTokens: r.LastCompletionTokens,
+			LastCostUSD:          quotaToUSD(r.LastQuota),
 		})
+	}
+
+	costSummary := groupHealthAdminCostSummary{
+		UsdToCny:                operation_setting.EffectiveInvoiceTaxQuotaPrice(),
+		Today:                   buildCostBucket(todayCostMap),
+		Last24h:                 buildCostBucket(day24CostMap),
+		Last7d:                  buildCostBucket(day7CostMap),
+		Last30d:                 buildCostBucket(day30CostMap),
+		EstimatedDailyUSD:       estDailyTotalUSD,
+		EstimatedMonthlyUSD:     estDailyTotalUSD * 30,
+		EstimatedDailyBaseUSD:   estDailyBaseTotalUSD,
+		EstimatedMonthlyBaseUSD: estDailyBaseTotalUSD * 30,
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
-			"probe_enabled":          operation_setting.GetGroupHealthSetting().ProbeEnabled,
+			"probe_enabled":          probeEnabled,
 			"probe_interval_minutes": globalInterval,
 			"groups":                 items,
 			"recent_probes":          recent,
+			"cost_summary":           costSummary,
+			"model_probe_estimates":  modelProbeEstimates,
 		},
 	})
 }

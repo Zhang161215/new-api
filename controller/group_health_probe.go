@@ -41,17 +41,22 @@ var (
 )
 
 type GroupProbeRunItem struct {
-	Group       string `json:"group"`
-	Model       string `json:"model"`
-	Kind        string `json:"kind"` // chat | connectivity | image_upstream | skipped
-	Success     bool   `json:"success"`
-	Skipped     bool   `json:"skipped,omitempty"`
-	LatencyMs   int64  `json:"latency_ms"`
-	TtftMs      int64  `json:"ttft_ms"`
-	ChannelId   int    `json:"channel_id,omitempty"`
-	ChannelName string `json:"channel_name,omitempty"`
-	Error       string `json:"error,omitempty"`
-	ProbedAt    int64  `json:"probed_at,omitempty"`
+	Group            string  `json:"group"`
+	Model            string  `json:"model"`
+	Kind             string  `json:"kind"` // chat | connectivity | image_upstream | skipped
+	Success          bool    `json:"success"`
+	Skipped          bool    `json:"skipped,omitempty"`
+	LatencyMs        int64   `json:"latency_ms"`
+	TtftMs           int64   `json:"ttft_ms"`
+	PromptTokens     int64   `json:"prompt_tokens,omitempty"`
+	CompletionTokens int64   `json:"completion_tokens,omitempty"`
+	Quota            int64   `json:"quota,omitempty"`
+	BaseQuota        int64   `json:"base_quota,omitempty"`
+	CostUSD          float64 `json:"cost_usd,omitempty"`
+	ChannelId        int     `json:"channel_id,omitempty"`
+	ChannelName      string  `json:"channel_name,omitempty"`
+	Error            string  `json:"error,omitempty"`
+	ProbedAt         int64   `json:"probed_at,omitempty"`
 }
 
 // StartGroupHealthProbeTask launches the background periodic active probe loop
@@ -453,6 +458,7 @@ func probeGroupChatOnce(parentCtx context.Context, testUserID int, groupName str
 	opts := channelTestOptions{
 		skipConsumeLog: true,
 		maxTokens:      8,
+		usingGroup:     groupName,
 	}
 	if isClaude && isSub2 {
 		opts.maxTokens = 1
@@ -493,15 +499,24 @@ func probeGroupChatOnce(parentCtx context.Context, testUserID int, groupName str
 	if latMs <= 0 {
 		latMs = elapsedMs
 	}
+	quotaPerUnit := common.QuotaPerUnit
+	if quotaPerUnit <= 0 {
+		quotaPerUnit = 500000
+	}
 	return GroupProbeRunItem{
-		Group:       groupName,
-		Model:       probeModel,
-		Kind:        "chat",
-		Success:     true,
-		LatencyMs:   latMs,
-		TtftMs:      res.ttftMs,
-		ChannelId:   channel.Id,
-		ChannelName: channel.Name,
+		Group:            groupName,
+		Model:            probeModel,
+		Kind:             "chat",
+		Success:          true,
+		LatencyMs:        latMs,
+		TtftMs:           res.ttftMs,
+		PromptTokens:     int64(max(res.promptTokens, 0)),
+		CompletionTokens: int64(max(res.completionTokens, 0)),
+		Quota:            int64(max(res.quota, 0)),
+		BaseQuota:        int64(max(res.baseQuota, 0)),
+		CostUSD:          float64(max(res.quota, 0)) / quotaPerUnit,
+		ChannelId:        channel.Id,
+		ChannelName:      channel.Name,
 	}
 }
 
@@ -644,23 +659,36 @@ func recordGroupProbeRow(groupName string, bucketTs int64, probeModel string, it
 	if len(chName) > 120 {
 		chName = chName[:120]
 	}
+	var costProbeCount int64
+	if item.Success && item.Kind == "chat" {
+		costProbeCount = 1
+	}
 	err := model.UpsertGroupHealthProbe(&model.GroupHealthProbe{
-		Group:           groupName,
-		BucketTs:        bucketTs,
-		ProbeModel:      probeModel,
-		ProbeCount:      1,
-		SuccessCount:    successCount,
-		TotalLatencyMs:  max(item.LatencyMs, 0),
-		TtftSumMs:       ttftSum,
-		TtftCount:       ttftCount,
-		LastProbeAt:     nowTs,
-		LastSuccess:     item.Success,
-		LastError:       item.Error,
-		LastChannelId:   item.ChannelId,
-		LastChannelName: chName,
-		LastKind:        item.Kind,
-		LastLatencyMs:   max(item.LatencyMs, 0),
-		LastTtftMs:      max(item.TtftMs, 0),
+		Group:                groupName,
+		BucketTs:             bucketTs,
+		ProbeModel:           probeModel,
+		ProbeCount:           1,
+		SuccessCount:         successCount,
+		TotalLatencyMs:       max(item.LatencyMs, 0),
+		TtftSumMs:            ttftSum,
+		TtftCount:            ttftCount,
+		LastProbeAt:          nowTs,
+		LastSuccess:          item.Success,
+		LastError:            item.Error,
+		LastChannelId:        item.ChannelId,
+		LastChannelName:      chName,
+		LastKind:             item.Kind,
+		LastLatencyMs:        max(item.LatencyMs, 0),
+		LastTtftMs:           max(item.TtftMs, 0),
+		PromptTokens:         max(item.PromptTokens, 0),
+		CompletionTokens:     max(item.CompletionTokens, 0),
+		TotalQuota:           max(item.Quota, 0),
+		BaseQuota:            max(item.BaseQuota, 0),
+		CostProbeCount:       costProbeCount,
+		LastPromptTokens:     max(item.PromptTokens, 0),
+		LastCompletionTokens: max(item.CompletionTokens, 0),
+		LastQuota:            max(item.Quota, 0),
+		LastBaseQuota:        max(item.BaseQuota, 0),
 	})
 	if err != nil {
 		common.SysError(fmt.Sprintf("failed to save group health probe group=%s: %v", groupName, err))
