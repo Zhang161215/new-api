@@ -55,8 +55,9 @@ var defaultInvoiceRiskNoticeItems = []string{
 	"我知悉开票信息有误可能导致延迟或无法开票。",
 }
 
+// 默认关闭：发版后不会直接对所有用户开放，由管理员在「开票管理」里配好税率、类目后再打开。
 var invoiceSetting = InvoiceSetting{
-	Enabled:            true,
+	Enabled:            false,
 	NormalTaxRate:      4,
 	SpecialTaxRate:     11,
 	AllowSpecial:       true,

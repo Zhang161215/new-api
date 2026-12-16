@@ -60,7 +60,9 @@ const (
 	InvoiceTaxAttemptPaid       = "paid"
 	InvoiceTaxAttemptSuperseded = "superseded"
 	InvoiceTaxAttemptExpired    = "expired"
-	InvoiceTaxAttemptLatePaid   = "late_paid"
+	// 回调实付金额和应付不一致：不推进申请，待人工退款
+	InvoiceTaxAttemptAmountMismatch = "amount_mismatch"
+	InvoiceTaxAttemptLatePaid       = "late_paid"
 )
 
 const maxPendingPaymentInvoicesPerUser = 3
@@ -107,10 +109,10 @@ type InvoiceApplication struct {
 	TaxPayQuota   int     `json:"tax_pay_quota"`
 	TaxPaidAt     int64   `json:"tax_paid_at"`
 	TaxPayExpires int64   `json:"tax_pay_expires_at" gorm:"column:tax_pay_expires_at;index"`
-	TaxRefunded   bool   `json:"tax_refunded"`
-	TaxRefundedAt int64  `json:"tax_refunded_at"`
-	TaxRefundedBy int    `json:"tax_refunded_by"`
-	TaxRefundNote string `json:"tax_refund_note" gorm:"type:varchar(255);default:''"`
+	TaxRefunded   bool    `json:"tax_refunded"`
+	TaxRefundedAt int64   `json:"tax_refunded_at"`
+	TaxRefundedBy int     `json:"tax_refunded_by"`
+	TaxRefundNote string  `json:"tax_refund_note" gorm:"type:varchar(255);default:''"`
 
 	Status string `json:"status" gorm:"type:varchar(32);index"`
 
@@ -202,7 +204,7 @@ type InvoiceAdminStats struct {
 
 type InvoiceApplicationListItem struct {
 	InvoiceApplication
-	Username string `json:"username,omitempty"`
+	Username  string `json:"username,omitempty"`
 	UserEmail string `json:"user_email,omitempty"`
 }
 
@@ -343,142 +345,6 @@ func GetUserAvailableRechargedQuota(userId int) (totalQuota int, rechargedQuota 
 	return totalQuota, rechargedQuota, user.Email, nil
 }
 
-const invoiceRechargedQuotaBackfillKey = "invoice_recharged_quota_backfilled_v1"
-
-// BackfillUserRechargedQuotaOnce 启动时一次性为历史存量用户回填 users.recharged_quota（幂等）。
-// 回填遵循 A2 口径：历史常规消费优先扣赠送额度，赠送扣完后再扣真实付费充值基础额度（不含满赠 bonus）。
-func BackfillUserRechargedQuotaOnce() error {
-	var marker Option
-	if err := DB.Where(&Option{Key: invoiceRechargedQuotaBackfillKey}).First(&marker).Error; err == nil && marker.Value == "true" {
-		return nil
-	}
-
-	var users []struct {
-		Id             int
-		Quota          int
-		UsedQuota      int
-		RechargedQuota int
-	}
-	if err := DB.Model(&User{}).
-		Select("id, quota, used_quota, recharged_quota").
-		Where("quota > 0").
-		Find(&users).Error; err != nil {
-		return err
-	}
-
-	quotaPerUnit := common.QuotaPerUnit
-	if quotaPerUnit <= 0 {
-		quotaPerUnit = 500000
-	}
-	dQPU := decimal.NewFromFloat(quotaPerUnit)
-
-	for _, u := range users {
-		if u.RechargedQuota > 0 {
-			continue
-		}
-		var topups []TopUp
-		if err := DB.Where("user_id = ? AND status = ?", u.Id, common.TopUpStatusSuccess).Find(&topups).Error; err != nil {
-			return err
-		}
-		var paidBase int64
-		for _, t := range topups {
-			if strings.EqualFold(t.PaymentMethod, PaymentMethodBalance) {
-				continue
-			}
-			if t.Amount == 0 && strings.HasPrefix(strings.ToUpper(t.TradeNo), "SUB") {
-				continue
-			}
-			pm := strings.ToLower(strings.TrimSpace(t.PaymentMethod))
-			pp := strings.ToLower(strings.TrimSpace(t.PaymentProvider))
-			var base int64
-			switch {
-			case pp == PaymentProviderStripe || pm == PaymentMethodStripe:
-				base = decimal.NewFromFloat(t.Money).Mul(dQPU).IntPart()
-			case pp == PaymentProviderCreem || pm == PaymentMethodCreem:
-				base = t.Amount
-			case pm == "offline":
-				// 管理员补记线下单若未加额度（creditQuota=false），日志中会包含“未加额度”，不计入充值余额
-				var uncredited int64
-				if t.TradeNo != "" {
-					_ = DB.Model(&Log{}).
-						Where("user_id = ? AND type = ? AND content LIKE ? AND content LIKE ?", u.Id, LogTypeTopup, "%未加额度%", "%"+t.TradeNo+"%").
-						Count(&uncredited).Error
-				}
-				if uncredited > 0 {
-					continue
-				}
-				base = decimal.NewFromFloat(t.Money).Mul(dQPU).IntPart()
-			default:
-				// Epay / Waffo / WaffoPancake / 手动补单：真实付费基础额度为 Amount * QuotaPerUnit，不含 BonusQuota
-				base = decimal.NewFromInt(t.Amount).Mul(dQPU).IntPart()
-			}
-			if base > 0 {
-				paidBase += base
-			}
-		}
-		if paidBase <= 0 {
-			continue
-		}
-
-		// 扣除余额购买订阅消耗的额度
-		var subOrders []SubscriptionOrder
-		var balSubQuota int64
-		if err := DB.Select("money").
-			Where("user_id = ? AND status = ? AND payment_method = ?", u.Id, common.TopUpStatusSuccess, PaymentMethodBalance).
-			Find(&subOrders).Error; err == nil {
-			for _, s := range subOrders {
-				if s.Money > 0 {
-					balSubQuota += decimal.NewFromFloat(s.Money).Mul(dQPU).Ceil().IntPart()
-				}
-			}
-		}
-
-		// 扣除已生效且未退款的余额付税费额度
-		var activeBalTaxQuota int64
-		_ = DB.Model(&InvoiceApplication{}).
-			Where("user_id = ? AND tax_pay_method = ? AND tax_refunded = ? AND status IN ?",
-				u.Id, InvoiceTaxPayBalance, false, []string{InvoiceStatusPendingReview, InvoiceStatusIssued}).
-			Select("COALESCE(SUM(tax_pay_quota), 0)").
-			Scan(&activeBalTaxQuota).Error
-
-		normalConsume := int64(u.UsedQuota) + balSubQuota
-		totalInflow := int64(u.Quota) + normalConsume + activeBalTaxQuota
-		giftedInflow := totalInflow - paidBase
-		if giftedInflow < 0 {
-			giftedInflow = 0
-		}
-		remainingGifted := giftedInflow - normalConsume
-		if remainingGifted < 0 {
-			remainingGifted = 0
-		}
-		recharged := int64(u.Quota) - remainingGifted
-		maxPaidRemain := paidBase - activeBalTaxQuota
-		if maxPaidRemain < 0 {
-			maxPaidRemain = 0
-		}
-		if recharged > maxPaidRemain {
-			recharged = maxPaidRemain
-		}
-		if recharged > int64(u.Quota) {
-			recharged = int64(u.Quota)
-		}
-		if recharged <= 0 {
-			continue
-		}
-		if err := DB.Model(&User{}).
-			Where("id = ? AND recharged_quota = 0", u.Id).
-			Update("recharged_quota", int(recharged)).Error; err != nil {
-			return err
-		}
-	}
-
-	opt := Option{Key: invoiceRechargedQuotaBackfillKey, Value: "true"}
-	if err := DB.Assign(Option{Value: "true"}).FirstOrCreate(&opt, Option{Key: invoiceRechargedQuotaBackfillKey}).Error; err != nil {
-		return err
-	}
-	return nil
-}
-
 func invoiceTopUpCurrencyAndLabel(paymentMethod string) (currency string, label string) {
 	pm := strings.ToLower(strings.TrimSpace(paymentMethod))
 	switch pm {
@@ -493,9 +359,10 @@ func invoiceTopUpCurrencyAndLabel(paymentMethod string) (currency string, label 
 	case "creem":
 		return "USD", "Creem 充值"
 	case "usdt":
-		return "USD", "USDT 充值"
+		// 管理员线下补单（含 USDT）录入的是实收人民币（补单弹窗「实收金额（元）」），不能再按美元换算
+		return "CNY", "USDT 充值"
 	case "offline":
-		return "USD", "线下转账"
+		return "CNY", "线下转账"
 	case "waffo", "waffo_pancake":
 		curr := strings.ToUpper(strings.TrimSpace(setting.WaffoCurrency))
 		if curr == "" || curr == "CNY" {
@@ -933,16 +800,24 @@ func CreateInvoiceApplication(in InvoiceCreateInput) (*InvoiceApplication, []Inv
 			CreatedAt:     nowUnix,
 			UpdatedAt:     nowUnix,
 		}
-		// 申请单号极小概率随机冲突时自动重试
+		// 申请单号极小概率随机冲突时自动重试。每次用 savepoint 包住：
+		// PostgreSQL 事务里插入失败后整个事务作废，不回滚到 savepoint 的话重试必然失败。
 		var createErr error
 		for attempt := 0; attempt < 3; attempt++ {
 			if attempt > 0 {
 				app.Id = 0
 				app.ApplicationNo = generateInvoiceApplicationNo(now)
 			}
+			sp := fmt.Sprintf("invoice_app_no_%d", attempt)
+			if err := tx.SavePoint(sp).Error; err != nil {
+				return err
+			}
 			createErr = tx.Create(app).Error
 			if createErr == nil {
 				break
+			}
+			if err := tx.RollbackTo(sp).Error; err != nil {
+				return err
 			}
 		}
 		if createErr != nil {
@@ -1000,7 +875,7 @@ func CreateInvoiceApplication(in InvoiceCreateInput) (*InvoiceApplication, []Inv
 		if err := cacheDecrUserQuota(in.UserId, int64(deductedQuota)); err != nil {
 			common.SysLog(common.LogText("failed to decrease user quota cache after invoice tax payment: %s", err.Error()))
 		}
-		RecordLog(in.UserId, LogTypeTopup, common.NewMessage("Paid invoice tax fee with balance for application {{app_no}}: ¥{{tax}} (quota deducted: {{quota}})", map[string]any{
+		RecordLog(in.UserId, LogTypeSystem, common.NewMessage("Paid invoice tax fee with balance for application {{app_no}}: ¥{{tax}} (quota deducted: {{quota}})", map[string]any{
 			"app_no": createdApp.ApplicationNo,
 			"tax":    fmt.Sprintf("%.2f", createdApp.TaxFee),
 			"quota":  logger.FormatQuota(deductedQuota),
@@ -1058,6 +933,7 @@ func PayPendingInvoiceWithBalance(appId int, userId int) (*InvoiceApplication, e
 			}
 		}
 		app.TaxPayMethod = InvoiceTaxPayBalance
+		app.TaxTradeNo = "" // 改用余额付了，之前发起的在线支付单号不再代表这笔税费（旧收银台付款按重复支付告警）
 		app.TaxPayUSD = taxPayUSD
 		app.TaxPayQuota = taxPayQuota
 		app.TaxPaidAt = now
@@ -1081,7 +957,7 @@ func PayPendingInvoiceWithBalance(appId int, userId int) (*InvoiceApplication, e
 		if err := cacheDecrUserQuota(userId, int64(deductedQuota)); err != nil {
 			common.SysLog(common.LogText("failed to decrease user quota cache after invoice balance pay: %s", err.Error()))
 		}
-		RecordLog(userId, LogTypeTopup, common.NewMessage("Paid invoice tax fee with balance for application {{app_no}}: ¥{{tax}} (quota deducted: {{quota}})", map[string]any{
+		RecordLog(userId, LogTypeSystem, common.NewMessage("Paid invoice tax fee with balance for application {{app_no}}: ¥{{tax}} (quota deducted: {{quota}})", map[string]any{
 			"app_no": updated.ApplicationNo,
 			"tax":    fmt.Sprintf("%.2f", updated.TaxFee),
 			"quota":  logger.FormatQuota(deductedQuota),
@@ -1142,6 +1018,7 @@ type InvoiceEpayCompleteResult struct {
 	App              *InvoiceApplication
 	AlreadyDone      bool
 	LateRecovered    bool
+	AmountMismatch   bool
 	NeedsManualAlert bool
 	AlertMessage     string
 }
@@ -1171,13 +1048,41 @@ func relockInvoiceOrderItemsTx(tx *gorm.DB, appId int) error {
 	if err := tx.Where("application_id = ?", appId).Find(&items).Error; err != nil {
 		return err
 	}
+	pending := make(map[int]string, len(items))
+	keys := make([]string, 0, len(items))
 	for _, item := range items {
 		active := invoiceOrderActiveKey(item.OrderType, item.OrderRefId)
 		if item.ActiveKey == active {
 			continue
 		}
-		if err := tx.Model(&InvoiceOrderItem{}).Where("id = ?", item.Id).
+		pending[item.Id] = active
+		keys = append(keys, active)
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	// 先查是否已被其他申请占用。不能靠撞唯一约束判断：PostgreSQL 事务里一旦报错，
+	// 整个事务作废，后面写告警、标记待退款都会失败，回调永远返回 fail。
+	var taken int64
+	if err := tx.Model(&InvoiceOrderItem{}).
+		Where("active_key IN ? AND application_id <> ?", keys, appId).
+		Count(&taken).Error; err != nil {
+		return err
+	}
+	if taken > 0 {
+		return ErrInvoiceOrderUnavailable
+	}
+	// 并发兜底：用 savepoint 包住，撞约束时只回滚这一段，外层事务还能继续写告警
+	const sp = "invoice_relock"
+	if err := tx.SavePoint(sp).Error; err != nil {
+		return err
+	}
+	for id, active := range pending {
+		if err := tx.Model(&InvoiceOrderItem{}).Where("id = ?", id).
 			Update("active_key", active).Error; err != nil {
+			if rbErr := tx.RollbackTo(sp).Error; rbErr != nil {
+				return rbErr
+			}
 			return ErrInvoiceOrderUnavailable
 		}
 	}
@@ -1217,28 +1122,59 @@ func CompleteInvoiceEpayTax(tradeNo string, actualPayMethod string, paidMoneyStr
 			}
 		}
 
-		// 强制核对易支付回调金额与申请锁定税费是否一致（防篡改/通道异常）
-		if strings.TrimSpace(paidMoneyStr) != "" {
-			dPaid, parseErr := decimal.NewFromString(strings.TrimSpace(paidMoneyStr))
-			if parseErr != nil {
-				return ErrInvoiceTaxAmountMismatch
-			}
-			dExpected := decimal.NewFromFloat(record.TaxFee).Round(2)
-			if dPaid.Sub(dExpected).Abs().GreaterThan(decimal.NewFromFloat(0.01)) {
-				return ErrInvoiceTaxAmountMismatch
-			}
-		}
-
 		now := common.GetTimestamp()
 		payMethod := record.TaxPayMethod
 		if actualPayMethod != "" {
 			payMethod = "epay:" + actualPayMethod
 		}
+		// 这笔流水是不是申请当初实际用来付税费的那笔（重发回调要幂等）。
+		// 不能只比对 tax_trade_no：用户发起在线支付后改用余额付，申请上还留着这个单号，
+		// 之后在旧收银台付的钱会被当成重发，多付的钱没人知道。
+		paidByThisTrade := func() bool {
+			if hasAttempt {
+				return attempt.Status == InvoiceTaxAttemptPaid
+			}
+			return record.TaxTradeNo == tradeNo && record.TaxPaidAt > 0 && record.TaxPayMethod != InvoiceTaxPayBalance
+		}
+
+		// 强制核对易支付回调金额与申请锁定税费是否一致（防篡改/通道异常）。
+		// 验签通过说明钱确实收到了：不推进申请状态，但要记告警并应答 success，
+		// 否则易支付会一直重试、管理员也收不到通知。
+		if strings.TrimSpace(paidMoneyStr) != "" {
+			dPaid, parseErr := decimal.NewFromString(strings.TrimSpace(paidMoneyStr))
+			dExpected := decimal.NewFromFloat(record.TaxFee).Round(2)
+			if parseErr != nil || dPaid.Sub(dExpected).Abs().GreaterThan(decimal.NewFromFloat(0.01)) {
+				if hasAttempt && attempt.Status == InvoiceTaxAttemptAmountMismatch {
+					res.AlreadyDone = true
+					res.App = &record
+					return nil
+				}
+				alert := fmt.Sprintf("[告警] 税费流水 %s 实付金额 %s 与应付 ¥%.2f 不一致，申请未推进，请核对并人工退款", tradeNo, strings.TrimSpace(paidMoneyStr), record.TaxFee)
+				if hasAttempt {
+					attempt.Status = InvoiceTaxAttemptAmountMismatch
+					attempt.PaidAt = now
+					if err := tx.Save(&attempt).Error; err != nil {
+						return err
+					}
+				}
+				record.AdminNote = appendInvoiceAdminNote(record.AdminNote, alert)
+				record.UpdatedAt = now
+				if err := tx.Save(&record).Error; err != nil {
+					return err
+				}
+				res.AlreadyDone = true
+				res.AmountMismatch = true
+				res.NeedsManualAlert = true
+				res.AlertMessage = alert
+				res.App = &record
+				return nil
+			}
+		}
 
 		// 幂等处理：已支付（审核中/已开票）
 		if record.Status == InvoiceStatusPendingReview || record.Status == InvoiceStatusIssued {
 			// 若同一单号重复回调 -> 纯幂等
-			if record.TaxTradeNo == tradeNo || (hasAttempt && attempt.Status == InvoiceTaxAttemptPaid) {
+			if paidByThisTrade() || (hasAttempt && attempt.Status == InvoiceTaxAttemptLatePaid) {
 				res.AlreadyDone = true
 				res.App = &record
 				return nil
@@ -1326,6 +1262,42 @@ func CompleteInvoiceEpayTax(tradeNo string, actualPayMethod string, paidMoneyStr
 				attempt.PaidAt = now
 				_ = tx.Save(&attempt).Error
 			}
+			res.NeedsManualAlert = true
+			res.AlertMessage = alert
+			res.App = &record
+			return nil
+		}
+
+		// 已驳回等终态后又收到付款（例如驳回后用户在旧收银台付了款）：记告警待人工退款，应答 success 停止重试
+		if record.Status == InvoiceStatusRejected {
+			if paidByThisTrade() || (hasAttempt && attempt.Status == InvoiceTaxAttemptLatePaid) {
+				res.AlreadyDone = true
+				res.App = &record
+				return nil
+			}
+			alert := fmt.Sprintf("[告警] 申请已驳回后收到税费支付（流水 %s，¥%.2f），请人工原路退款", tradeNo, record.TaxFee)
+			// 之前的税费已退（余额自动退回或已标记退款）：把这笔重新挂到「待人工退款」，管理员退完可再标记
+			if record.TaxRefunded {
+				record.TaxRefunded = false
+				record.TaxRefundedAt = 0
+				record.TaxRefundedBy = 0
+				record.TaxPayMethod = payMethod
+				record.TaxTradeNo = tradeNo
+				record.TaxPaidAt = now
+			}
+			if hasAttempt {
+				attempt.Status = InvoiceTaxAttemptLatePaid
+				attempt.PaidAt = now
+				if err := tx.Save(&attempt).Error; err != nil {
+					return err
+				}
+			}
+			record.AdminNote = appendInvoiceAdminNote(record.AdminNote, alert)
+			record.UpdatedAt = now
+			if err := tx.Save(&record).Error; err != nil {
+				return err
+			}
+			res.AlreadyDone = true
 			res.NeedsManualAlert = true
 			res.AlertMessage = alert
 			res.App = &record
@@ -1502,8 +1474,16 @@ func RejectInvoiceApplication(appId int, adminId int, reason string, adminNote s
 		now := common.GetTimestamp()
 		if app.TaxPayMethod == InvoiceTaxPayBalance && app.TaxPayQuota > 0 && !app.TaxRefunded {
 			// 余额付税费扣除的是真实充值余额，驳回退还时同步恢复 quota 与 recharged_quota
-			if err := creditTopUpQuotaWithRecharged(tx, app.UserId, app.TaxPayQuota, app.TaxPayQuota, nil); err != nil {
-				return err
+			// 退的是用户自己的钱，不受钱包上限约束（上限会让驳回直接失败）
+			refund := tx.Model(&User{}).Where("id = ?", app.UserId).Updates(map[string]any{
+				"quota":           gorm.Expr("quota + ?", app.TaxPayQuota),
+				"recharged_quota": gorm.Expr("recharged_quota + ?", app.TaxPayQuota),
+			})
+			if refund.Error != nil {
+				return refund.Error
+			}
+			if refund.RowsAffected != 1 {
+				return gorm.ErrRecordNotFound
 			}
 			app.TaxRefunded = true
 			app.TaxRefundedAt = now
@@ -1531,7 +1511,7 @@ func RejectInvoiceApplication(appId int, adminId int, reason string, adminNote s
 
 	if refundQuota > 0 {
 		syncCreditUserQuotaCache(refundUserId, refundQuota, common.LogText("invoice reject tax refund"))
-		RecordLog(refundUserId, LogTypeTopup, common.NewMessage("Refunded invoice tax fee for rejected application {{app_no}}: ¥{{tax}} (quota refunded: {{quota}})", map[string]any{
+		RecordLog(refundUserId, LogTypeRefund, common.NewMessage("Refunded invoice tax fee for rejected application {{app_no}}: ¥{{tax}} (quota refunded: {{quota}})", map[string]any{
 			"app_no": updated.ApplicationNo,
 			"tax":    fmt.Sprintf("%.2f", updated.TaxFee),
 			"quota":  logger.FormatQuota(refundQuota),

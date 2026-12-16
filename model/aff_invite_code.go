@@ -383,6 +383,10 @@ func TransferAllAffQuotaToQuota(userId int) (int, error) {
 		if u.AffQuota <= 0 {
 			return ErrNoAffQuotaToTransfer
 		}
+		// 返利转入是赠送额度：先把 recharged_quota 压到转入前的余额
+		if err := clampRechargedQuotaBeforeGiftTx(tx, userId); err != nil {
+			return err
+		}
 		res := tx.Model(&User{}).Where("id = ? AND aff_quota = ?", userId, u.AffQuota).Updates(map[string]any{
 			"aff_quota": gorm.Expr("aff_quota - ?", u.AffQuota),
 			"quota":     gorm.Expr("quota + ?", u.AffQuota),

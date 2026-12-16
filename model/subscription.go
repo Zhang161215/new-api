@@ -914,10 +914,9 @@ func PurchaseSubscriptionWithBalance(userId int, planId int) error {
 			return common.NewMessage("Insufficient balance")
 		}
 		if requiredQuota > 0 {
-			res := tx.Exec(
-				"UPDATE users SET recharged_quota = CASE WHEN quota - ? <= 0 THEN 0 WHEN recharged_quota > quota - ? THEN quota - ? ELSE recharged_quota END, quota = quota - ? WHERE id = ? AND quota >= ?",
-				requiredQuota, requiredQuota, requiredQuota, requiredQuota, userId, requiredQuota,
-			)
+			// 条件更新防并发超扣；recharged_quota 不动（可用充值余额按 min(recharged_quota, quota) 算）
+			res := tx.Model(&User{}).Where("id = ? AND quota >= ?", userId, requiredQuota).
+				Update("quota", gorm.Expr("quota - ?", requiredQuota))
 			if res.Error != nil {
 				return res.Error
 			}

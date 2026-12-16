@@ -759,6 +759,9 @@ func InvoiceEpayReturn(c *gin.Context) {
 		if res != nil && res.App != nil {
 			if res.NeedsManualAlert {
 				service.NotifyInvoiceAdminAlert(res.App, res.AlertMessage)
+				// 钱收到了但申请没推进（重复支付、金额不符、申请已关闭）：告诉用户等人工核对，别显示「支付成功」
+				c.Redirect(http.StatusFound, "/console/invoice?pay=abnormal")
+				return
 			} else if !res.AlreadyDone {
 				service.NotifyInvoiceAdmin(res.App)
 			}

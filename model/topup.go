@@ -155,12 +155,14 @@ func ValidateTopUpQuotaCapacity(userId int, creditedQuota int) error {
 // Keeping the predicate and increment in one UPDATE prevents two
 // concurrent callbacks from both passing a separate read/check.
 func creditTopUpQuota(tx *gorm.DB, userId int, creditedQuota int, updates map[string]any) error {
-	return creditTopUpQuotaWithRecharged(tx, userId, creditedQuota, 0, updates)
+	return creditTopUpQuotaWithRecharged(tx, userId, creditedQuota, 0, 0, updates)
 }
 
 // creditTopUpQuotaWithRecharged 在给用户加余额的同时，把其中属于真实付费充值的部分累加到 recharged_quota。
-// 赠送额度（满赠 bonus、兑换码、抽奖、签到、返利等）传入 rechargedQuota=0，不计入可支付税费的充值余额。
-func creditTopUpQuotaWithRecharged(tx *gorm.DB, userId int, creditedQuota int, rechargedQuota int, updates map[string]any) error {
+// 赠送额度（满赠 bonus、兑换码、抽奖、签到、返利等）不计入可支付税费的充值余额：
+// 只要本次有赠送部分（creditedQuota > rechargedQuota），先把 recharged_quota 压到加钱之前的余额。
+// topUpId > 0 时在同一事务里写入 top_up_recharged_credits，表示这笔充值单已计入，补记任务不会再算一次。
+func creditTopUpQuotaWithRecharged(tx *gorm.DB, userId int, creditedQuota int, rechargedQuota int, topUpId int, updates map[string]any) error {
 	maxCurrentQuota, err := topUpQuotaMaxCurrent(creditedQuota)
 	if err != nil {
 		return err
@@ -170,6 +172,22 @@ func creditTopUpQuotaWithRecharged(tx *gorm.DB, userId int, creditedQuota int, r
 	}
 	if rechargedQuota > creditedQuota {
 		rechargedQuota = creditedQuota
+	}
+	touchRecharged := true
+	if topUpId > 0 {
+		inserted, err := markTopUpRechargedCreditTx(tx, topUpId, userId, int64(rechargedQuota), topUpRechargedCreditSourceLive)
+		if err != nil {
+			return err
+		}
+		// 已被补记任务计入过（正常流程不会发生）：这次只加余额，recharged_quota 不再动
+		touchRecharged = inserted
+	}
+	if !touchRecharged {
+		rechargedQuota = 0
+	} else if creditedQuota > rechargedQuota {
+		if err := clampRechargedQuotaBeforeGiftTx(tx, userId); err != nil {
+			return err
+		}
 	}
 
 	updateFields := make(map[string]any, len(updates)+2)
@@ -304,7 +322,7 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 			return err
 		}
 		// 仅真实付费部分（baseQuota，不含满赠 bonus）计入 recharged_quota
-		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, baseQuota, nil)
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, baseQuota, topUp.Id, nil)
 	})
 	if err != nil {
 		if !errors.Is(err, ErrTopUpNotFound) && !errors.Is(err, ErrPaymentMethodMismatch) && !errors.Is(err, ErrTopUpStatusInvalid) {
@@ -364,7 +382,7 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 		if err != nil || quota <= 0 {
 			return ErrInvalidTopUpQuota
 		}
-		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quota, quota, map[string]any{
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quota, quota, topUp.Id, map[string]any{
 			"stripe_customer": customerId,
 		})
 	})
@@ -613,7 +631,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 		}
 
 		// 增加用户额度（立即写库，保持一致性）；仅真实付费部分计入 recharged_quota
-		if err := creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, baseQuota, nil); err != nil {
+		if err := creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, baseQuota, topUp.Id, nil); err != nil {
 			return err
 		}
 
@@ -692,11 +710,11 @@ func CreateOfflineTopUp(userId int, money float64, paymentMethod string, creditQ
 			return err
 		}
 		if quotaToAdd > 0 {
-			if err := creditTopUpQuotaWithRecharged(tx, userId, quotaToAdd, quotaToAdd, nil); err != nil {
-				return err
-			}
+			return creditTopUpQuotaWithRecharged(tx, userId, quotaToAdd, quotaToAdd, topUp.Id, nil)
 		}
-		return nil
+		// 只补订单、没加额度：也登记为已处理（计入 0），补记任务不会把它当成真实充值
+		_, err := markTopUpRechargedCreditTx(tx, topUp.Id, userId, 0, topUpRechargedCreditSourceLive)
+		return err
 	})
 	if err != nil {
 		return nil, 0, err
@@ -777,7 +795,7 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 			}
 		}
 
-		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quota, quota, updateFields)
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quota, quota, topUp.Id, updateFields)
 	})
 
 	if err != nil {
@@ -837,7 +855,7 @@ func RechargeWaffo(tradeNo string, callerIp string) (err error) {
 			return err
 		}
 
-		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, quotaToAdd, nil)
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, quotaToAdd, topUp.Id, nil)
 	})
 
 	if err != nil {
@@ -899,7 +917,7 @@ func RechargeWaffoPancake(tradeNo string) (err error) {
 			return err
 		}
 
-		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, quotaToAdd, nil)
+		return creditTopUpQuotaWithRecharged(tx, topUp.UserId, quotaToAdd, quotaToAdd, topUp.Id, nil)
 	})
 
 	if err != nil {

@@ -398,13 +398,12 @@ func migrateDB() error {
 		&InvoiceApplication{},
 		&InvoiceOrderItem{},
 		&InvoiceTaxPaymentAttempt{},
+		&TopUpRechargedCredit{},
 	)
 	if err != nil {
 		return err
 	}
-	if err := BackfillUserRechargedQuotaOnce(); err != nil {
-		common.SysError(common.LogText("failed to backfill user recharged quota: %s", err.Error()))
-	}
+	// 真实充值余额的历史回填不在启动时同步跑：由开票维护任务后台补记（SyncTopUpRechargedQuota），不拖慢发版健康检查。
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
 	}

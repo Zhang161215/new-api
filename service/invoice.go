@@ -32,6 +32,8 @@ const (
 	NotifyTypeInvoice      = "invoice"
 	invoiceMaintainTick    = 1 * time.Minute
 	invoiceMaintainBatchSz = 100
+	// 每分钟最多补记的充值单数；线上历史约 4000 单，首次上线几分钟内补完
+	invoiceRechargedSyncMaxRows = 2000
 )
 
 var invoiceFileDir = func() string {
@@ -301,7 +303,7 @@ func NotifyInvoiceUserRejected(app *model.InvoiceApplication) {
 	})
 }
 
-// ---- 定时维护任务：待支付税费超时自动取消 ----
+// ---- 定时维护任务：真实充值余额补记、待支付税费超时自动取消 ----
 
 var (
 	invoiceTaskOnce    sync.Once
@@ -329,6 +331,13 @@ func RunInvoiceMaintenance(now time.Time) {
 		return
 	}
 	defer invoiceTaskRunning.Store(false)
+	// 真实充值余额补记：首次上线即历史回填，之后只补旧版本容器（灰度切流前、回滚期间）完成的充值单。
+	// 开票功能关闭时也要跑，保证打开时余额口径已经是准的。
+	if synced, err := model.SyncTopUpRechargedQuota(now.Unix(), invoiceRechargedSyncMaxRows); err != nil {
+		logger.LogWarn(context.Background(), fmt.Sprintf("invoice recharged quota sync failed: %v", err))
+	} else if synced > 0 {
+		logger.LogInfo(context.Background(), fmt.Sprintf("invoice recharged quota synced: %d top-ups", synced))
+	}
 	cancelled, err := model.ExpirePendingPaymentInvoices(now.Unix(), invoiceMaintainBatchSz)
 	if err != nil {
 		logger.LogWarn(context.Background(), fmt.Sprintf("invoice expire pending payment failed: %v", err))

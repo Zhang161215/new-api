@@ -248,6 +248,9 @@ const InvoiceCenterPage = () => {
       showWarning(t('税费支付处理中，请稍候点击刷新查看最新状态'));
     } else if (payState === 'fail') {
       showError(t('税费支付未完成或验签失败，您可在下方重新发起支付'));
+    } else if (payState === 'abnormal') {
+      showWarning(t('已收到付款，但需要人工核对（可能是重复支付、金额不符或申请已关闭），我们会尽快处理退款'));
+      emitInvoiceBadgeRefresh();
     }
     params.delete('pay');
     const nextSearch = params.toString();

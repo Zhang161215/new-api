@@ -4365,6 +4365,7 @@
     "已退还": "Refunded",
     "申请时间": "Applied At",
     "税费支付时间": "Tax Paid At",
+    "已收到付款，但需要人工核对（可能是重复支付、金额不符或申请已关闭），我们会尽快处理退款": "Payment received but needs manual review (possible duplicate payment, amount mismatch or closed application). We will process the refund shortly.",
     "开票时间": "Issued At",
     "发票号码": "Invoice Number",
     "电子发票文件": "E-Invoice File",
