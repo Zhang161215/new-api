@@ -38,8 +38,29 @@ import {
 } from '../../helpers/token';
 import { getTokenTestModels, runTokenModelTest, fetchTokenEnabledModels } from '../../helpers/tokenTest';
 
+// 后台「聊天设置」里配的客户端列表（登录时存在 localStorage 的 chats）。
+// CC Switch 在菜单里单独有一项，这里不再重复
+function readChatPresets() {
+  try {
+    const list = JSON.parse(localStorage.getItem('chats') || '[]');
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((entry, index) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const pair = Object.entries(entry)[0];
+        if (!pair || typeof pair[1] !== 'string' || !pair[1].trim())
+          return null;
+        return { id: String(index), name: pair[0], url: pair[1].trim() };
+      })
+      .filter((p) => p && !p.url.startsWith('ccswitch'));
+  } catch (_) {
+    return [];
+  }
+}
+
 export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
   const { t } = useTranslation();
+  const [chatPresets] = useState(readChatPresets);
 
   // Basic state
   const [tokens, setTokens] = useState([]);
@@ -73,6 +94,17 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     searchKeyword: '',
     searchToken: '',
   });
+  // 筛选条件：名称、密钥、状态（多选，空 = 全部）。输入框是受控的，查询时从 ref 取最新值
+  const [filters, setFilters] = useState({
+    keyword: '',
+    token: '',
+    statuses: [],
+  });
+  const filtersRef = useRef(filters);
+  const updateFilters = (patch) => {
+    filtersRef.current = { ...filtersRef.current, ...patch };
+    setFilters(filtersRef.current);
+  };
 
   const [tokenModelsMap, setTokenModelsMap] = useState({});
   const tokenModelsRef = useRef({});
@@ -93,11 +125,22 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
 
   // Get form values helper function
   const getFormValues = () => {
-    const formValues = formApi ? formApi.getValues() : {};
+    const f = filtersRef.current;
     return {
-      searchKeyword: formValues.searchKeyword || '',
-      searchToken: formValues.searchToken || '',
+      searchKeyword: (f.keyword || '').trim(),
+      searchToken: (f.token || '').trim(),
+      searchStatus: (f.statuses || []).join(','),
     };
+  };
+
+  // 后端默认是精确匹配，带 % 才模糊。名称筛选按「包含」来：两个字以上自动包成 %关键字%；
+  // 密钥贴完整的就精确找，只输了一段也按包含找。用户自己写了 % 就原样传。
+  const likePattern = (value, exactMinLen = Infinity) => {
+    const v = value.replace(/^sk-/, '');
+    if (!v || v.includes('%') || v.length < 2 || v.length >= exactMinLen) {
+      return v;
+    }
+    return `%${v}%`;
   };
 
   // Close edit modal
@@ -117,6 +160,7 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     setActivePage(payload.page || 1);
     setPageSize(payload.page_size || pageSize);
     setShowKeys({});
+    setSelectedKeys([]);
   };
 
   // Load tokens function
@@ -134,8 +178,9 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
   };
 
   // Refresh function
+  // 刷新时保留当前筛选条件（没有筛选时 searchTokens 就是普通列表）
   const refresh = async (page = activePage) => {
-    await loadTokens(page);
+    await searchTokens(page);
     setSelectedKeys([]);
   };
 
@@ -270,6 +315,14 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
         encodeToBase64(JSON.stringify(aionuiConfig)),
       );
       url = url.replaceAll('{aionuiConfig}', encodedConfig);
+    } else if (url.includes('{aqbotConfig}') === true) {
+      const aqbotQuery = [
+        `name=${encodeURIComponent('New API')}`,
+        `baseurl=${encodeURIComponent(serverAddress)}`,
+        `apikey=${encodeURIComponent(`sk-${fullKey}`)}`,
+        'type=openai',
+      ].join('&');
+      url = url.replaceAll('{aqbotConfig}', aqbotQuery);
     } else if (url.includes('{deepchatConfig}') === true) {
       let deepchatConfig = {
         id: 'new-api',
@@ -599,24 +652,29 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     const normalizedSize =
       Number.isInteger(size) && size > 0 ? size : pageSize;
 
-    const { searchKeyword, searchToken } = getFormValues();
-    if (searchKeyword === '' && searchToken === '') {
+    const { searchKeyword, searchToken, searchStatus } = getFormValues();
+    if (searchKeyword === '' && searchToken === '' && searchStatus === '') {
       setSearchMode(false);
-      await loadTokens(1);
+      await loadTokens(normalizedPage, normalizedSize);
       return;
     }
     setSearching(true);
-    const res = await API.get(
-      `/api/token/search?keyword=${encodeURIComponent(searchKeyword)}&token=${encodeURIComponent(searchToken)}&p=${normalizedPage}&size=${normalizedSize}`,
-    );
-    const { success, message, data } = res.data;
-    if (success) {
-      setSearchMode(true);
-      syncPageData(data);
-    } else {
-      showError(message);
+    try {
+      const res = await API.get(
+        `/api/token/search?keyword=${encodeURIComponent(likePattern(searchKeyword))}&token=${encodeURIComponent(likePattern(searchToken, 48))}&status=${encodeURIComponent(searchStatus)}&p=${normalizedPage}&size=${normalizedSize}`,
+      );
+      const { success, message, data } = res.data;
+      if (success) {
+        setSearchMode(true);
+        syncPageData(data);
+      } else {
+        showError(message);
+      }
+    } catch (error) {
+      showError(error?.message || String(error));
+    } finally {
+      setSearching(false);
     }
-    setSearching(false);
   };
 
   // Sort tokens function
@@ -653,25 +711,21 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
   };
 
   // Row selection handlers
+  // 受控勾选：刷新、翻页或点「取消选择」后勾选框跟着清掉
   const rowSelection = {
-    onSelect: (record, selected) => {},
-    onSelectAll: (selected, selectedRows) => {},
+    selectedRowKeys: selectedKeys.map((token) => token.id),
     onChange: (selectedRowKeys, selectedRows) => {
-      setSelectedKeys(selectedRows);
+      setSelectedKeys(selectedRows || []);
     },
   };
 
   // Handle row styling
+  // 没在用的令牌（禁用 / 过期 / 耗尽）整行淡一点
   const handleRow = (record, index) => {
     if (record.status !== 1) {
-      return {
-        style: {
-          background: 'var(--semi-color-disabled-border)',
-        },
-      };
-    } else {
-      return {};
+      return { style: { background: 'var(--semi-color-fill-0)' } };
     }
+    return {};
   };
 
   // Batch delete tokens
@@ -750,7 +804,9 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
       })
       .catch(() => {});
     ensureGroupModels();
-  }, [pageSize]);
+    // 只在进页面时加载一次；改每页条数由 handlePageSizeChange 负责重新查（带着筛选条件）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return {
     // Basic state
@@ -786,6 +842,9 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     setFormApi,
     formInitValues,
     getFormValues,
+    filters,
+    updateFilters,
+    searchMode,
 
     // Functions
     loadTokens,
@@ -796,6 +855,7 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     copyTokenKey,
     copyTokenConnectionString,
     onOpenLink,
+    chatPresets,
     onImportCCSwitch,
     openTokenTest,
     testToken,

@@ -3050,3 +3050,41 @@ html.dark .synai-code-card {
 .ec-dbcd0a3c01b55203 {
   forced-color-adjust: auto;
 }
+
+/* Semi 表格的固定列默认 z-index 是 101，比顶栏（100）和侧边栏（99）还高：
+   页面往下滚时，操作列会浮在顶栏上面。固定列只要压住同一行的普通单元格，2 就够了 */
+.semi-table-thead > .semi-table-row > .semi-table-row-head.semi-table-cell-fixed-left,
+.semi-table-thead > .semi-table-row > .semi-table-row-head.semi-table-cell-fixed-right,
+.semi-table-tbody > .semi-table-row > .semi-table-cell-fixed-left,
+.semi-table-tbody > .semi-table-row > .semi-table-cell-fixed-right {
+  z-index: 2;
+}
+.semi-table-header-sticky {
+  z-index: 3;
+}
+
+/* 令牌状态文字颜色，取自 zzshu.cc/keys（浅色 / 深色） */
+:root {
+  --token-status-enabled: #009767;
+  --token-status-disabled: #606060;
+  --token-status-expired: #cd8900;
+  --token-status-exhausted: #e40014;
+}
+body[theme-mode='dark'],
+html.dark {
+  --token-status-enabled: #00bb7f;
+  --token-status-disabled: #b7b7b7;
+  --token-status-expired: #f99c00;
+  --token-status-exhausted: #ff6568;
+}
+
+/* 令牌页表格：列比较多，左右内边距收窄一点 */
+.token-table .semi-table-thead > .semi-table-row > .semi-table-row-head,
+.token-table .semi-table-tbody > .semi-table-row > .semi-table-row-cell {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.token-table .semi-table-thead > .semi-table-row > .semi-table-row-head {
+  font-weight: 600;
+  color: var(--semi-color-text-0);
+}

@@ -97,9 +97,14 @@ const LogsFilters = ({
   t,
 }) => {
   const isMobile = useIsMobile();
-  // 如果通过 URL 预填了 username，默认展开高级筛选方便看到筛选条件
-  const [expanded, setExpanded] = useState(Boolean(formInitValues?.username));
-  const [activeTimePreset, setActiveTimePreset] = useState('today');
+  // 如果通过 URL 预填了 username / token_name，默认展开高级筛选方便看到筛选条件
+  const [expanded, setExpanded] = useState(
+    Boolean(formInitValues?.username || formInitValues?.token_name),
+  );
+  // 从令牌页「查看调用记录」进来的默认看近 7 天
+  const [activeTimePreset, setActiveTimePreset] = useState(
+    formInitValues?.token_name ? '7d' : 'today',
+  );
   const [customStart, setCustomStart] = useState(() =>
     toDatetimeLocalValue(formInitValues?.dateRange?.[0]),
   );

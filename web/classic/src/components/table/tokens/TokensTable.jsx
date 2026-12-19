@@ -38,12 +38,14 @@ const TokensTable = (tokensData) => {
     handlePageSizeChange,
     rowSelection,
     handleRow,
-    showKeys,
     resolvedTokenKeys,
     loadingTokenKeys,
-    toggleTokenVisibility,
+    fetchTokenKey,
     copyTokenKey,
     copyTokenConnectionString,
+    onOpenLink,
+    chatPresets,
+    openUsageLogs,
     manageToken,
     setEditingToken,
     setShowEdit,
@@ -51,19 +53,42 @@ const TokensTable = (tokensData) => {
     groupRatios,
     onImportCCSwitch,
     openTokenTest,
+    hiddenColumns,
+    emptyContent,
     t,
   } = tokensData;
 
-  // Get all columns
-  const columns = useMemo(() => {
-    return getTokensColumns({
+  const columns = useMemo(
+    () =>
+      getTokensColumns({
+        t,
+        resolvedTokenKeys,
+        loadingTokenKeys,
+        fetchTokenKey,
+        copyTokenKey,
+        copyTokenConnectionString,
+        onOpenLink,
+        chatPresets,
+        openUsageLogs,
+        manageToken,
+        setEditingToken,
+        setShowEdit,
+        refresh,
+        groupRatios,
+        onImportCCSwitch,
+        openTokenTest,
+        hiddenColumns,
+      }),
+    [
       t,
-      showKeys,
       resolvedTokenKeys,
       loadingTokenKeys,
-      toggleTokenVisibility,
+      fetchTokenKey,
       copyTokenKey,
       copyTokenConnectionString,
+      onOpenLink,
+      chatPresets,
+      openUsageLogs,
       manageToken,
       setEditingToken,
       setShowEdit,
@@ -71,41 +96,28 @@ const TokensTable = (tokensData) => {
       groupRatios,
       onImportCCSwitch,
       openTokenTest,
-    });
-  }, [
-    t,
-    showKeys,
-    resolvedTokenKeys,
-    loadingTokenKeys,
-    toggleTokenVisibility,
-    copyTokenKey,
-    copyTokenConnectionString,
-    manageToken,
-    setEditingToken,
-    setShowEdit,
-    refresh,
-    groupRatios,
-    onImportCCSwitch,
-    openTokenTest,
-  ]);
+      hiddenColumns,
+    ],
+  );
 
-  // Handle compact mode by removing fixed positioning
-  const tableColumns = useMemo(() => {
-    return compactMode
-      ? columns.map((col) => {
-          if (col.dataIndex === 'operate') {
+  // 紧凑模式：操作列不固定在右侧、不横向滚动
+  const tableColumns = useMemo(
+    () =>
+      compactMode
+        ? columns.map((col) => {
+            if (col.dataIndex !== 'operate') return col;
             const { fixed, ...rest } = col;
             return rest;
-          }
-          return col;
-        })
-      : columns;
-  }, [compactMode, columns]);
+          })
+        : columns,
+    [compactMode, columns],
+  );
 
   return (
     <CardTable
       columns={tableColumns}
       dataSource={tokens}
+      rowKey='id'
       scroll={compactMode ? undefined : { x: 'max-content' }}
       pagination={{
         currentPage: activePage,
@@ -121,16 +133,18 @@ const TokensTable = (tokensData) => {
       rowSelection={rowSelection}
       onRow={handleRow}
       empty={
-        <Empty
-          image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
-          darkModeImage={
-            <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
-          }
-          description={t('搜索无结果')}
-          style={{ padding: 30 }}
-        />
+        emptyContent || (
+          <Empty
+            image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
+            darkModeImage={
+              <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
+            }
+            description={t('搜索无结果')}
+            style={{ padding: 30 }}
+          />
+        )
       }
-      className='rounded-xl overflow-hidden'
+      className='token-table rounded-xl overflow-hidden'
       size='middle'
     />
   );

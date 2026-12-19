@@ -141,16 +141,24 @@ export const useLogsData = () => {
     typeof window !== 'undefined' && isAdminUser
       ? new URLSearchParams(window.location.search).get('username') || ''
       : '';
+  // 令牌页「查看调用记录」带过来的 ?token_name=：按这个令牌筛，时间放宽到近 7 天
+  const initialTokenName =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('token_name') || ''
+      : '';
   let now = new Date();
+  const defaultStartTimestamp = initialTokenName
+    ? getTodayStartTimestamp() - 6 * 86400
+    : getTodayStartTimestamp();
   const formInitValues = {
     username: initialUsername,
-    token_name: '',
+    token_name: initialTokenName,
     model_name: '',
     channel: '',
     group: '',
     request_id: '',
     dateRange: [
-      timestamp2string(getTodayStartTimestamp()),
+      timestamp2string(defaultStartTimestamp),
       timestamp2string(now.getTime() / 1000 + 3600),
     ],
     logType: '0',
@@ -294,7 +302,9 @@ export const useLogsData = () => {
   const getFormValues = () => {
     const formValues = formApi ? formApi.getValues() : {};
 
-    let start_timestamp = timestamp2string(getTodayStartTimestamp());
+    let start_timestamp = timestamp2string(
+      formApi ? getTodayStartTimestamp() : defaultStartTimestamp,
+    );
     let end_timestamp = timestamp2string(now.getTime() / 1000 + 3600);
 
     if (
@@ -308,7 +318,12 @@ export const useLogsData = () => {
 
     return {
       username: resolveFormUsername(formValues),
-      token_name: formValues.token_name || '',
+      token_name:
+        formValues.token_name !== undefined
+          ? formValues.token_name || ''
+          : formApi
+            ? ''
+            : initialTokenName,
       model_name: formValues.model_name || '',
       start_timestamp,
       end_timestamp,

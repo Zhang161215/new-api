@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -464,6 +465,56 @@ func TestGetAllTokensMasksKeyInResponse(t *testing.T) {
 	}
 	if strings.Contains(recorder.Body.String(), token.Key) {
 		t.Fatalf("list response leaked raw token key: %s", recorder.Body.String())
+	}
+}
+
+// 令牌页的「状态」多选筛选：status=1,2 这样传，只返回这些状态；可以和名称模糊匹配一起用，不会看到别人的令牌
+func TestSearchTokensFiltersByStatus(t *testing.T) {
+	db := setupTokenControllerTestDB(t)
+	seedToken(t, db, 1, "work-a", "aaaa1111bbbb2222")
+	disabled := seedToken(t, db, 1, "work-b", "cccc3333dddd4444")
+	if err := db.Model(disabled).Update("status", common.TokenStatusDisabled).Error; err != nil {
+		t.Fatalf("failed to disable token: %v", err)
+	}
+	seedToken(t, db, 1, "other", "eeee5555ffff6666")
+	other := seedToken(t, db, 2, "work-c", "gggg7777hhhh8888")
+	if err := db.Model(other).Update("status", common.TokenStatusDisabled).Error; err != nil {
+		t.Fatalf("failed to disable token: %v", err)
+	}
+
+	search := func(query string) []string {
+		t.Helper()
+		ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/token/search?"+query+"&p=1&size=10", nil, 1)
+		SearchTokens(ctx)
+		response := decodeAPIResponse(t, recorder)
+		if !response.Success {
+			t.Fatalf("search %q failed: %s", query, response.Message)
+		}
+		var page tokenPageResponse
+		if err := common.Unmarshal(response.Data, &page); err != nil {
+			t.Fatalf("failed to decode search response: %v", err)
+		}
+		names := make([]string, 0, len(page.Items))
+		for _, item := range page.Items {
+			names = append(names, item.Name)
+		}
+		return names
+	}
+
+	if got := search("status=2"); len(got) != 1 || got[0] != "work-b" {
+		t.Fatalf("status=2 should only return work-b, got %v", got)
+	}
+	if got := search("status=1&keyword=" + url.QueryEscape("%work%")); len(got) != 1 || got[0] != "work-a" {
+		t.Fatalf("status=1 + keyword %%work%% should only return work-a, got %v", got)
+	}
+	if got := search("status=&keyword=" + url.QueryEscape("%work%")); len(got) != 2 {
+		t.Fatalf("empty status should not filter by status, got %v", got)
+	}
+	if got := search("status=" + url.QueryEscape("1,2")); len(got) != 3 {
+		t.Fatalf("status=1,2 should return all three of user 1's tokens, got %v", got)
+	}
+	if got := search("status=" + url.QueryEscape("2,9,x")); len(got) != 1 || got[0] != "work-b" {
+		t.Fatalf("invalid status codes should be ignored, got %v", got)
 	}
 }
 

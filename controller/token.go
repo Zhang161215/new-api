@@ -143,14 +143,30 @@ func GetAllTokens(c *gin.Context) {
 	common.ApiSuccess(c, pageInfo)
 }
 
+// 「状态」筛选：逗号分隔的状态码（如 1,3），只认 1~4，其他忽略；空表示不按状态过滤
+func parseTokenStatusFilter(raw string) []int {
+	statuses := make([]int, 0, 4)
+	seen := map[int]bool{}
+	for _, part := range strings.Split(raw, ",") {
+		v, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || v < common.TokenStatusEnabled || v > common.TokenStatusExhausted || seen[v] {
+			continue
+		}
+		seen[v] = true
+		statuses = append(statuses, v)
+	}
+	return statuses
+}
+
 func SearchTokens(c *gin.Context) {
 	userId := c.GetInt("id")
 	keyword := c.Query("keyword")
 	token := c.Query("token")
+	statuses := parseTokenStatusFilter(c.Query("status"))
 
 	pageInfo := common.GetPageQuery(c)
 
-	tokens, total, err := model.SearchUserTokens(userId, keyword, token, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	tokens, total, err := model.SearchUserTokens(userId, keyword, token, statuses, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
 	if err != nil {
 		common.ApiError(c, err)
 		return

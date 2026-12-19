@@ -18,8 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
+  IllustrationConstruction,
+  IllustrationConstructionDark,
+} from '@douyinfe/semi-illustrations';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Card,
+  Empty,
   Notification,
   Button,
   Space,
@@ -33,7 +39,6 @@ import {
   getModelCategories,
   selectFilter,
 } from '../../../helpers';
-import CardPro from '../../common/ui/CardPro';
 import TokensTable from './TokensTable';
 import TokensActions from './TokensActions';
 import TokensFilters from './TokensFilters';
@@ -44,6 +49,17 @@ import TokenModelTestModal from './modals/TokenModelTestModal';
 import { useTokensData } from '../../../hooks/tokens/useTokensData';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { createCardProPagination } from '../../../helpers/utils';
+
+const HIDDEN_COLUMNS_KEY = 'tokens_hidden_columns';
+
+function readHiddenColumns() {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch (_) {
+    return [];
+  }
+}
 
 function TokensPage() {
   // Define the function first, then pass it into the hook to avoid TDZ errors
@@ -202,9 +218,7 @@ function TokensPage() {
     }
     setCCSwitchKey(key || '');
     setCCSwitchTokenName(tokenName || '');
-    setCCSwitchModels(
-      (models || []).map((m) => ({ label: m, value: m })),
-    );
+    setCCSwitchModels((models || []).map((m) => ({ label: m, value: m })));
     setCCSwitchVisible(true);
   }
   openCCSwitchModalRef.current = openCCSwitchModal;
@@ -379,10 +393,58 @@ function TokensPage() {
     // Description state
     compactMode,
     setCompactMode,
+    setSelectedKeys,
+    filters,
+    updateFilters,
+    searchMode,
+    tokenCount,
 
     // Translation
     t,
   } = tokensData;
+
+  const [hiddenColumns, setHiddenColumns] = useState(readHiddenColumns);
+  const changeHiddenColumns = (next) => {
+    setHiddenColumns(next);
+    localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(next));
+  };
+
+  const openCreate = () => {
+    setEditingToken({ id: undefined });
+    setShowEdit(true);
+  };
+
+  // 一个令牌都没有（不是筛选没结果）时，空状态直接给创建入口
+  const noTokensYet =
+    !loading &&
+    !searchMode &&
+    tokenCount === 0 &&
+    !filters.keyword &&
+    !filters.token &&
+    !(filters.statuses || []).length;
+  const emptyCreate = (
+    <Empty
+      image={<IllustrationConstruction style={{ width: 150, height: 150 }} />}
+      darkModeImage={
+        <IllustrationConstructionDark style={{ width: 150, height: 150 }} />
+      }
+      title={t('还没有令牌')}
+      description={t('创建一个令牌，把密钥和上面的地址填到客户端里就能调用')}
+      style={{ padding: 30 }}
+    >
+      <Button theme='solid' type='primary' onClick={openCreate}>
+        {t('创建令牌')}
+      </Button>
+    </Empty>
+  );
+
+  // ⋯ 菜单「查看调用记录」：跳到使用日志，按这个令牌的名称筛近 7 天
+  const navigate = useNavigate();
+  const openUsageLogs = (record) => {
+    navigate(
+      `/console/log?token_name=${encodeURIComponent(record?.name || '')}`,
+    );
+  };
 
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
@@ -410,9 +472,7 @@ function TokensPage() {
         onClose={() => setCCSwitchVisible(false)}
         tokenKey={ccSwitchKey}
         tokenName={ccSwitchTokenName}
-        modelOptions={
-          ccSwitchModels.length > 0 ? ccSwitchModels : modelOptions
-        }
+        modelOptions={ccSwitchModels.length > 0 ? ccSwitchModels : modelOptions}
       />
 
       <TokenModelTestModal
@@ -443,51 +503,57 @@ function TokensPage() {
         t={tokensData.t}
       />
 
-      <CardPro
-        type='type1'
-        descriptionArea={
-          <TokensDescription
+      <Card
+        className='!rounded-2xl'
+        bordered
+        bodyStyle={{ padding: isMobile ? 12 : 20 }}
+      >
+        <div className='flex flex-col gap-3'>
+          <TokensDescription onCreate={openCreate} isMobile={isMobile} t={t} />
+          <TokensFilters
+            filters={filters}
+            updateFilters={updateFilters}
+            searchTokens={searchTokens}
+            searching={searching}
+            hiddenColumns={hiddenColumns}
+            setHiddenColumns={changeHiddenColumns}
             compactMode={compactMode}
             setCompactMode={setCompactMode}
+            isMobile={isMobile}
             t={t}
           />
-        }
-        actionsArea={
-          <div className='flex flex-col md:flex-row justify-between items-center gap-2 w-full'>
-            <TokensActions
-              selectedKeys={selectedKeys}
-              setEditingToken={setEditingToken}
-              setShowEdit={setShowEdit}
-              batchCopyTokens={batchCopyTokens}
-              batchDeleteTokens={batchDeleteTokens}
-              t={t}
-            />
-
-            <div className='w-full md:w-full lg:w-auto order-1 md:order-2'>
-              <TokensFilters
-                formInitValues={formInitValues}
-                setFormApi={setFormApi}
-                searchTokens={searchTokens}
-                loading={loading}
-                searching={searching}
-                t={t}
-              />
+          <TokensTable
+            {...tokensData}
+            openUsageLogs={openUsageLogs}
+            hiddenColumns={hiddenColumns}
+            emptyContent={noTokensYet ? emptyCreate : undefined}
+          />
+          {tokenCount > 0 ? (
+            <div
+              className={`flex w-full pt-3 border-t ${isMobile ? 'justify-center' : 'justify-between items-center'}`}
+              style={{ borderColor: 'var(--semi-color-border)' }}
+            >
+              {createCardProPagination({
+                currentPage: tokensData.activePage,
+                pageSize: tokensData.pageSize,
+                total: tokenCount,
+                onPageChange: tokensData.handlePageChange,
+                onPageSizeChange: tokensData.handlePageSizeChange,
+                isMobile: isMobile,
+                t: tokensData.t,
+              })}
             </div>
-          </div>
-        }
-        paginationArea={createCardProPagination({
-          currentPage: tokensData.activePage,
-          pageSize: tokensData.pageSize,
-          total: tokensData.tokenCount,
-          onPageChange: tokensData.handlePageChange,
-          onPageSizeChange: tokensData.handlePageSizeChange,
-          isMobile: isMobile,
-          t: tokensData.t,
-        })}
-        t={tokensData.t}
-      >
-        <TokensTable {...tokensData} />
-      </CardPro>
+          ) : null}
+        </div>
+      </Card>
+
+      <TokensActions
+        selectedKeys={selectedKeys}
+        setSelectedKeys={setSelectedKeys}
+        batchCopyTokens={batchCopyTokens}
+        batchDeleteTokens={batchDeleteTokens}
+        t={t}
+      />
     </>
   );
 }

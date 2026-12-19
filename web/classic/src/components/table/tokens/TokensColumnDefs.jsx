@@ -17,525 +17,683 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Button,
   Dropdown,
-  Space,
-  Tag,
-  AvatarGroup,
-  Avatar,
-  Tooltip,
-  Progress,
-  Popover,
-  Typography,
-  Input,
   Modal,
+  Popover,
+  Spin,
+  Tooltip,
 } from '@douyinfe/semi-ui';
 import {
-  timestamp2string,
-  renderGroup,
-  renderQuota,
-  getModelCategories,
-} from '../../../helpers';
+  ArrowRightLeft,
+  ChevronRight,
+  Copy,
+  FlaskConical,
+  Link2,
+  List,
+  MoreHorizontal,
+  Pencil,
+  Power,
+  PowerOff,
+  Trash2,
+} from 'lucide-react';
+import i18n from '../../../i18n/i18n';
 import {
-  IconCopy,
-  IconEyeOpened,
-  IconEyeClosed,
-} from '@douyinfe/semi-icons';
+  getCurrencyConfig,
+  renderQuota,
+  timestamp2string,
+} from '../../../helpers';
 
-// progress color helper
-const getProgressColor = (pct) => {
-  if (pct === 100) return 'var(--semi-color-success)';
-  if (pct <= 10) return 'var(--semi-color-danger)';
-  if (pct <= 30) return 'var(--semi-color-warning)';
-  return undefined;
+// 「查看」菜单里能隐藏的列（操作列始终显示）
+export const TOKEN_COLUMN_OPTIONS = [
+  { key: 'name', label: '名称' },
+  { key: 'status', label: '状态' },
+  { key: 'token_key', label: 'API 密钥' },
+  { key: 'quota', label: '额度' },
+  { key: 'group', label: '分组' },
+  { key: 'model_limits', label: '模型' },
+  { key: 'allow_ips', label: 'IP 限制' },
+  { key: 'time', label: '时间' },
+  { key: 'expired_time', label: '过期' },
+];
+
+// 状态文字颜色和 zzshu 一致，色值在 index.css 的 --token-status-*（深色模式另一套）
+const STATUS_META = {
+  1: { text: '已启用', color: 'var(--token-status-enabled)' },
+  2: { text: '已禁用', color: 'var(--token-status-disabled)' },
+  3: { text: '已过期', color: 'var(--token-status-expired)' },
+  4: { text: '已耗尽', color: 'var(--token-status-exhausted)' },
 };
 
-// Render functions
-function renderTimestamp(timestamp) {
-  return <>{timestamp2string(timestamp)}</>;
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+const RELATIVE_UNITS = [
+  ['year', 365 * 86400],
+  ['month', 30 * 86400],
+  ['day', 86400],
+  ['hour', 3600],
+  ['minute', 60],
+];
+
+// 「4 天前」「2 天后」「刚刚」，用当前界面语言
+function relativeTime(ts, t) {
+  const diff = ts - nowSec();
+  const abs = Math.abs(diff);
+  if (abs < 60) return diff <= 0 ? t('刚刚') : t('即将');
+  const [unit, size] = RELATIVE_UNITS.find(([, s]) => abs >= s);
+  const value = Math.trunc(diff / size);
+  try {
+    return new Intl.RelativeTimeFormat(i18n.language || 'zh-CN', {
+      numeric: 'always',
+    }).format(value, unit);
+  } catch (_) {
+    return new Intl.RelativeTimeFormat('zh-CN').format(value, unit);
+  }
 }
 
-// Render status column only (no usage)
-const renderStatus = (text, record, t) => {
-  const enabled = text === 1;
-
-  let tagColor = 'black';
-  let tagText = t('未知状态');
-  if (enabled) {
-    tagColor = 'green';
-    tagText = t('已启用');
-  } else if (text === 2) {
-    tagColor = 'red';
-    tagText = t('已禁用');
-  } else if (text === 3) {
-    tagColor = 'yellow';
-    tagText = t('已过期');
-  } else if (text === 4) {
-    tagColor = 'grey';
-    tagText = t('已耗尽');
+// 相对时间，悬停显示完整时间
+const TimeText = ({ ts, t, className = 'text-semi-color-text-2' }) => {
+  if (!ts || ts === -1) {
+    return <span className='text-semi-color-text-2'>-</span>;
   }
-
   return (
-    <Tag color={tagColor} shape='circle' size='small'>
-      {tagText}
-    </Tag>
+    <Tooltip content={timestamp2string(ts)}>
+      <span className={`whitespace-nowrap tabular-nums ${className}`}>
+        {relativeTime(ts, t)}
+      </span>
+    </Tooltip>
   );
 };
 
-// Render group column
-const renderGroupColumn = (text, record, t, groupRatios = {}) => {
-  if (text === 'auto') {
-    return (
-      <Tooltip
-        content={t(
-          '当前分组为 auto，会自动选择最优分组，当一个组不可用时自动降级到下一个组（熔断机制）',
-        )}
-        position='top'
-      >
-        <Tag color='white' shape='circle'>
-          {t('智能熔断')}
-          {record && record.cross_group_retry ? `(${t('跨分组')})` : ''}
-        </Tag>
-      </Tooltip>
-    );
-  }
-  const ratio = groupRatios[text];
+// 不带货币符号的金额，符号放在表头「额度 ($)」里
+function quotaUnit() {
+  const { symbol, type } = getCurrencyConfig();
+  return type === 'TOKENS' ? 'Tokens' : symbol;
+}
+function plainQuota(quota, digits = 2) {
+  const { symbol, type } = getCurrencyConfig();
+  const text = renderQuota(quota, digits);
+  if (type === 'TOKENS') return text;
+  return text.startsWith(symbol) ? text.slice(symbol.length) : text;
+}
+
+// 胶囊小标签：倍率、「自动」「继承」「不可用」
+export const Pill = ({ tone = 'neutral', children }) => {
+  const tones = {
+    info: {
+      color: 'var(--semi-color-info)',
+      background: 'var(--semi-color-info-light-default)',
+      borderColor: 'var(--semi-color-info-light-active)',
+    },
+    warning: {
+      color: 'var(--semi-color-warning)',
+      background: 'var(--semi-color-warning-light-default)',
+      borderColor: 'var(--semi-color-warning-light-active)',
+    },
+    neutral: {
+      color: 'var(--semi-color-text-2)',
+      background: 'var(--semi-color-fill-0)',
+      borderColor: 'var(--semi-color-border)',
+    },
+  };
   return (
-    <span className='flex items-center gap-1'>
-      {renderGroup(text)}
-      {ratio !== undefined && (
-        <Tag size='small' color='green' shape='circle'>
-          {ratio}x
-        </Tag>
-      )}
+    <span
+      className='inline-flex h-5 min-w-[2.75rem] shrink-0 items-center justify-center rounded-full border px-1.5 text-xs font-medium leading-none tabular-nums'
+      style={tones[tone] || tones.neutral}
+    >
+      {children}
     </span>
   );
 };
 
-// Render token key column with show/hide and copy functionality
-const renderTokenKey = (
-  text,
-  record,
-  showKeys,
-  resolvedTokenKeys,
-  loadingTokenKeys,
-  toggleTokenVisibility,
-  copyTokenKey,
-  copyTokenConnectionString,
-  t,
-) => {
-  const revealed = !!showKeys[record.id];
-  const loading = !!loadingTokenKeys[record.id];
-  const keyValue =
-    revealed && resolvedTokenKeys[record.id]
-      ? resolvedTokenKeys[record.id]
-      : record.key || '';
-  const displayedKey = keyValue ? `sk-${keyValue}` : '';
+// 分组名按名字固定一个颜色（同一个分组在哪儿都是同一个颜色）
+// 不用红、粉、橙、黄，免得看着像报错或警告
+const GROUP_TEXT_COLORS = [
+  'blue',
+  'cyan',
+  'green',
+  'indigo',
+  'light-blue',
+  'purple',
+  'teal',
+  'violet',
+];
+function groupColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return `rgba(var(--semi-${GROUP_TEXT_COLORS[h % GROUP_TEXT_COLORS.length]}-6), 1)`;
+}
 
+const renderStatus = (status, t) => {
+  const meta = STATUS_META[status] || {
+    text: '未知状态',
+    color: 'var(--semi-color-text-2)',
+  };
   return (
-    <div className='w-[200px]'>
-      <Input
-        readOnly
-        value={displayedKey}
-        size='small'
-        suffix={
-          <div className='flex items-center'>
-            <Button
-              theme='borderless'
-              size='small'
-              type='tertiary'
-              icon={revealed ? <IconEyeClosed /> : <IconEyeOpened />}
-              loading={loading}
-              aria-label='toggle token visibility'
-              onClick={async (e) => {
-                e.stopPropagation();
-                await toggleTokenVisibility(record);
-              }}
-            />
-            <Dropdown
-              trigger='click'
-              position='bottomRight'
-              clickToHide
-              menu={[
-                {
-                  node: 'item',
-                  name: t('复制密钥'),
-                  onClick: () => copyTokenKey(record),
-                },
-                {
-                  node: 'item',
-                  name: t('复制连接信息'),
-                  onClick: () => copyTokenConnectionString(record),
-                },
-              ]}
-            >
-              <Button
-                theme='borderless'
-                size='small'
-                type='tertiary'
-                icon={<IconCopy />}
-                loading={loading}
-                aria-label='copy token key'
-                onClick={async (e) => {
-                  e.stopPropagation();
-                }}
+    <span
+      className='whitespace-nowrap font-medium'
+      style={{ color: meta.color }}
+    >
+      {t(meta.text)}
+    </span>
+  );
+};
+
+// API 密钥：脱敏文本，点一下弹出完整密钥；旁边的按钮直接复制
+const KeyCell = ({ record, ctx }) => {
+  const {
+    t,
+    resolvedTokenKeys,
+    loadingTokenKeys,
+    fetchTokenKey,
+    copyTokenKey,
+  } = ctx;
+  const [open, setOpen] = useState(false);
+  const fullKey = resolvedTokenKeys[record.id];
+  const loading = !!loadingTokenKeys[record.id];
+  const masked = `sk-${record.key || ''}`;
+  const onVisibleChange = (visible) => {
+    setOpen(visible);
+    if (visible && !fullKey) fetchTokenKey(record).catch(() => {});
+  };
+  return (
+    <div className='flex min-w-[210px] items-center gap-0.5'>
+      <Popover
+        trigger='click'
+        position='bottomLeft'
+        visible={open}
+        onVisibleChange={onVisibleChange}
+        onClickOutSide={() => setOpen(false)}
+        showArrow
+        content={
+          <div className='p-3' onClick={(e) => e.stopPropagation()}>
+            <div className='mb-2 text-xs text-semi-color-text-2'>
+              {t('完整 API 密钥')}
+            </div>
+            {loading || !fullKey ? (
+              <div className='flex items-center gap-2 py-2 text-xs text-semi-color-text-2'>
+                <Spin size='small' />
+                {t('加载中...')}
+              </div>
+            ) : (
+              <input
+                readOnly
+                autoFocus
+                value={`sk-${fullKey}`}
+                onFocus={(e) => e.target.select()}
+                aria-label={t('完整 API 密钥')}
+                className='w-[min(86vw,420px)] rounded-md border border-semi-color-border bg-semi-color-fill-0 px-3 py-2 font-mono text-xs text-semi-color-text-0 outline-none'
               />
-            </Dropdown>
+            )}
           </div>
         }
+      >
+        <button
+          type='button'
+          className='cursor-pointer truncate rounded border-0 bg-transparent p-0 text-left font-mono text-[13px] text-semi-color-text-0 hover:text-semi-color-primary'
+          aria-label={t('查看完整密钥')}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {masked}
+        </button>
+      </Popover>
+      <Tooltip content={t('复制密钥')}>
+        <Button
+          theme='borderless'
+          size='small'
+          type='tertiary'
+          icon={<Copy size={14} />}
+          loading={loading && !open}
+          aria-label={t('复制密钥')}
+          onClick={(e) => {
+            e.stopPropagation();
+            copyTokenKey(record);
+          }}
+        />
+      </Tooltip>
+    </div>
+  );
+};
+
+// 额度：左边剩余（或「无限制」），右边已用；有上限的下面画剩余比例。悬停看明细
+const renderQuota2 = (record, t) => {
+  const used = Number(record.used_quota) || 0;
+  const remain = Number(record.remain_quota) || 0;
+  const unlimited = !!record.unlimited_quota;
+  const total = used + remain;
+  const hasProgress = !unlimited && total > 0;
+  const pct = hasProgress
+    ? Math.min(100, Math.max(0, (remain / total) * 100))
+    : 0;
+  const expired =
+    record.expired_time !== -1 &&
+    record.expired_time > 0 &&
+    record.expired_time <= nowSec();
+  const inactive = record.status !== 1 || remain <= 0 || expired;
+  let barColor = 'var(--semi-color-success)';
+  if (inactive) barColor = 'var(--semi-color-text-3)';
+  else if (pct <= 10) barColor = 'var(--semi-color-danger)';
+  else if (pct <= 30) barColor = 'var(--semi-color-warning)';
+
+  const rows = [];
+  if (!unlimited) rows.push([t('剩余'), plainQuota(remain, 4)]);
+  rows.push([t('已用'), plainQuota(used, 4)]);
+  if (!unlimited) rows.push([t('当前总额度'), plainQuota(total, 4)]);
+  if (hasProgress) rows.push([t('剩余比例'), `${pct.toFixed(1)}%`]);
+
+  const details = (
+    <div className='w-60 p-3 text-xs'>
+      <div className='mb-2 font-semibold text-semi-color-text-0'>
+        {t('额度')} ({quotaUnit()})
+      </div>
+      <div className='space-y-1'>
+        {rows.map(([label, value]) => (
+          <div key={label} className='flex justify-between gap-4'>
+            <span className='text-semi-color-text-2'>{label}</span>
+            <span className='tabular-nums text-semi-color-text-0'>{value}</span>
+          </div>
+        ))}
+      </div>
+      <div className='mt-2 border-t border-semi-color-border pt-2 leading-5 text-semi-color-text-2'>
+        {unlimited
+          ? t('此令牌不限额，请求仍受钱包余额或订阅额度约束。')
+          : t(
+              '总额度 = 已用 + 剩余，并非初始额度或周期预算。修改剩余额度会改变总额度和剩余比例。',
+            )}
+      </div>
+    </div>
+  );
+
+  return (
+    <Popover content={details} trigger='hover' position='top' showArrow>
+      <div className='w-[200px] cursor-default'>
+        <div className='grid grid-cols-2 items-baseline gap-x-2 text-sm'>
+          <span
+            className={`truncate font-medium ${unlimited ? '' : 'tabular-nums'}`}
+            style={{
+              color:
+                !unlimited && remain < 0
+                  ? 'var(--semi-color-danger)'
+                  : !unlimited && remain === 0
+                    ? 'var(--semi-color-text-2)'
+                    : 'var(--semi-color-text-0)',
+            }}
+          >
+            {unlimited ? t('无限制') : plainQuota(remain)}
+          </span>
+          <span className='truncate text-right tabular-nums text-semi-color-text-2'>
+            {plainQuota(used)}
+          </span>
+        </div>
+        {!unlimited ? (
+          <div className='mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-semi-color-fill-1'>
+            <div
+              className='h-full rounded-full'
+              style={{
+                width: `${Math.max(pct, remain > 0 ? 2 : 0)}%`,
+                background: barColor,
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
+    </Popover>
+  );
+};
+
+const renderGroup = (group, record, t, groupRatios) => {
+  const name = (group || '').trim();
+  if (name === 'auto') {
+    return (
+      <Tooltip content={t('自动选择可用分组，失败时触发熔断切换')}>
+        <span className='inline-flex items-center gap-3 whitespace-nowrap'>
+          <span className='font-medium text-semi-color-info'>
+            {t('跨分组')}
+          </span>
+          <Pill tone='info'>{t('自动')}</Pill>
+        </span>
+      </Tooltip>
+    );
+  }
+  if (!name) {
+    return (
+      <Tooltip content={t('跟随用户分组')}>
+        <span className='inline-flex items-center gap-3 whitespace-nowrap'>
+          <span className='text-semi-color-text-1'>{t('用户分组')}</span>
+          <Pill>{t('继承')}</Pill>
+        </span>
+      </Tooltip>
+    );
+  }
+  const ratio = groupRatios[name];
+  const loaded = Object.keys(groupRatios).length > 0;
+  let pill = null;
+  if (typeof ratio === 'number') {
+    pill = (
+      <Pill tone={ratio > 1 ? 'warning' : ratio < 1 ? 'info' : 'neutral'}>
+        {ratio}x
+      </Pill>
+    );
+  } else if (loaded) {
+    // 可用分组已加载、里面没有这个分组：这个令牌现在调不通
+    pill = (
+      <Tooltip content={t('这个分组当前不可用，请改用其他分组')}>
+        <span>
+          <Pill>{t('不可用')}</Pill>
+        </span>
+      </Tooltip>
+    );
+  }
+  return (
+    <span className='inline-flex max-w-[220px] items-center gap-3 whitespace-nowrap'>
+      <span
+        className='truncate font-medium'
+        style={{ color: groupColor(name) }}
+        title={name}
+      >
+        {name}
+      </span>
+      {pill}
+    </span>
+  );
+};
+
+// 模型 / IP 限制：没设置显示「无限制」，有就显示个数，悬停看明细
+const renderRestriction = (items, label, t) => {
+  if (items.length === 0) {
+    return (
+      <span className='whitespace-nowrap text-semi-color-text-1'>
+        {t('无限制')}
+      </span>
+    );
+  }
+  return (
+    <Tooltip
+      position='top'
+      content={
+        <div className='max-h-[200px] max-w-xs space-y-1 overflow-y-auto text-xs'>
+          {items.map((item) => (
+            <div key={item} className='break-all font-mono'>
+              {item}
+            </div>
+          ))}
+        </div>
+      }
+    >
+      <span className='inline-flex h-6 cursor-default items-center whitespace-nowrap rounded-md border border-semi-color-border bg-semi-color-fill-0 px-2 text-xs text-semi-color-text-0'>
+        {label}
+      </span>
+    </Tooltip>
+  );
+};
+
+const renderActivity = (record, t) => {
+  const stale =
+    record.accessed_time > 0 && record.accessed_time < nowSec() - 90 * 86400;
+  return (
+    <div className='grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 whitespace-nowrap text-xs'>
+      <span className='text-semi-color-text-2'>{t('创建时间')}</span>
+      <TimeText ts={record.created_time} t={t} />
+      <span className='text-semi-color-text-2'>{t('最后使用')}</span>
+      <TimeText
+        ts={record.accessed_time}
+        t={t}
+        className={stale ? 'text-semi-color-warning' : 'text-semi-color-text-2'}
       />
     </div>
   );
 };
 
-// Render model limits column
-const renderModelLimits = (text, record, t) => {
-  if (record.model_limits_enabled && text) {
-    const models = text.split(',').filter(Boolean);
-    const categories = getModelCategories(t);
+const renderExpires = (expiredTime, t) => {
+  if (expiredTime === -1 || !expiredTime) {
+    return (
+      <span className='whitespace-nowrap text-semi-color-text-1'>
+        {t('永不')}
+      </span>
+    );
+  }
+  const expired = expiredTime <= nowSec();
+  return (
+    <TimeText
+      ts={expiredTime}
+      t={t}
+      className={expired ? 'text-semi-color-danger' : 'text-semi-color-text-2'}
+    />
+  );
+};
 
-    const vendorAvatars = [];
-    const matchedModels = new Set();
-    Object.entries(categories).forEach(([key, category]) => {
-      if (key === 'all') return;
-      if (!category.icon || !category.filter) return;
-      const vendorModels = models.filter((m) =>
-        category.filter({ model_name: m }),
-      );
-      if (vendorModels.length > 0) {
-        vendorAvatars.push(
-          <Tooltip
-            key={key}
-            content={vendorModels.join(', ')}
-            position='top'
-            showArrow
-          >
-            <Avatar
-              size='extra-extra-small'
-              alt={category.label}
-              color='transparent'
-            >
-              {category.icon}
-            </Avatar>
-          </Tooltip>,
-        );
-        vendorModels.forEach((m) => matchedModels.add(m));
-      }
+const iconBtn = (label, icon, onClick, style) => (
+  <Tooltip content={label}>
+    <Button
+      theme='borderless'
+      size='small'
+      type='tertiary'
+      icon={icon}
+      aria-label={label}
+      style={style}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    />
+  </Tooltip>
+);
+
+// 菜单项：文字在左，图标在右
+const menuLabel = (text, Icon) => (
+  <span className='flex w-full min-w-[168px] items-center justify-between gap-6'>
+    <span>{text}</span>
+    {Icon ? <Icon size={14} className='opacity-60' /> : null}
+  </span>
+);
+
+const renderOperations = (record, ctx) => {
+  const {
+    t,
+    setEditingToken,
+    setShowEdit,
+    manageToken,
+    refresh,
+    onImportCCSwitch,
+    openTokenTest,
+    copyTokenKey,
+    copyTokenConnectionString,
+    onOpenLink,
+    chatPresets = [],
+    openUsageLogs,
+  } = ctx;
+  const enabled = record.status === 1;
+  const toggleLabel = enabled ? t('禁用') : t('启用');
+  const confirmDelete = () =>
+    Modal.confirm({
+      title: t('确定是否要删除此令牌？'),
+      content: t('此修改将不可逆'),
+      okButtonProps: { type: 'danger' },
+      onOk: async () => {
+        await manageToken(record.id, 'delete', record);
+        await refresh();
+      },
     });
 
-    const unmatchedModels = models.filter((m) => !matchedModels.has(m));
-    if (unmatchedModels.length > 0) {
-      vendorAvatars.push(
-        <Tooltip
-          key='unknown'
-          content={unmatchedModels.join(', ')}
-          position='top'
-          showArrow
-        >
-          <Avatar size='extra-extra-small' alt='unknown'>
-            {t('其他')}
-          </Avatar>
-        </Tooltip>,
-      );
-    }
-
-    return <AvatarGroup size='extra-extra-small'>{vendorAvatars}</AvatarGroup>;
-  } else {
-    return (
-      <Tag color='white' shape='circle'>
-        {t('无限制')}
-      </Tag>
-    );
-  }
-};
-
-// Render IP restrictions column
-const renderAllowIps = (text, t) => {
-  if (!text || text.trim() === '') {
-    return (
-      <Tag color='white' shape='circle'>
-        {t('无限制')}
-      </Tag>
-    );
-  }
-
-  const ips = text
-    .split('\n')
-    .map((ip) => ip.trim())
-    .filter(Boolean);
-
-  const displayIps = ips.slice(0, 1);
-  const extraCount = ips.length - displayIps.length;
-
-  const ipTags = displayIps.map((ip, idx) => (
-    <Tag key={idx} shape='circle'>
-      {ip}
-    </Tag>
-  ));
-
-  if (extraCount > 0) {
-    ipTags.push(
-      <Tooltip
-        key='extra'
-        content={ips.slice(1).join(', ')}
-        position='top'
-        showArrow
+  return (
+    <div className='flex items-center gap-0.5 whitespace-nowrap'>
+      {iconBtn(
+        toggleLabel,
+        enabled ? <PowerOff size={15} /> : <Power size={15} />,
+        async () => {
+          await manageToken(record.id, enabled ? 'disable' : 'enable', record);
+          await refresh();
+        },
+        {
+          color: enabled
+            ? 'var(--semi-color-danger)'
+            : 'var(--semi-color-success)',
+        },
+      )}
+      {iconBtn(t('编辑'), <Pencil size={15} />, () => {
+        setEditingToken(record);
+        setShowEdit(true);
+      })}
+      {iconBtn(
+        t('导入 CC Switch'),
+        <ArrowRightLeft size={15} />,
+        () => onImportCCSwitch(record),
+        { color: 'var(--semi-color-primary)' },
+      )}
+      <Dropdown
+        trigger='click'
+        position='bottomRight'
+        clickToHide
+        render={
+          <Dropdown.Menu>
+            <Dropdown.Item onClick={() => openUsageLogs(record)}>
+              {menuLabel(t('查看调用记录'), List)}
+            </Dropdown.Item>
+            <Dropdown.Item onClick={() => openTokenTest(record)}>
+              {menuLabel(t('测试模型'), FlaskConical)}
+            </Dropdown.Item>
+            <Dropdown.Item onClick={() => copyTokenKey(record)}>
+              {menuLabel(t('复制密钥'), Copy)}
+            </Dropdown.Item>
+            <Dropdown.Item onClick={() => copyTokenConnectionString(record)}>
+              {menuLabel(t('复制连接信息'), Link2)}
+            </Dropdown.Item>
+            <Dropdown.Divider />
+            <Dropdown.Item onClick={() => onImportCCSwitch(record)}>
+              {menuLabel('CC Switch', ArrowRightLeft)}
+            </Dropdown.Item>
+            {chatPresets.length > 0 ? (
+              <Dropdown.Item>
+                <Dropdown
+                  trigger='hover'
+                  position='leftTop'
+                  clickToHide
+                  render={
+                    <Dropdown.Menu>
+                      {chatPresets.map((p) => (
+                        <Dropdown.Item
+                          key={p.id}
+                          onClick={() => onOpenLink(p.name, p.url, record)}
+                        >
+                          {p.name}
+                        </Dropdown.Item>
+                      ))}
+                    </Dropdown.Menu>
+                  }
+                >
+                  {menuLabel(t('聊天'), ChevronRight)}
+                </Dropdown>
+              </Dropdown.Item>
+            ) : null}
+            <Dropdown.Divider />
+            <Dropdown.Item type='danger' onClick={confirmDelete}>
+              {menuLabel(t('删除'), Trash2)}
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        }
       >
-        <Tag shape='circle'>{'+' + extraCount}</Tag>
-      </Tooltip>,
-    );
-  }
-
-  return <Space wrap>{ipTags}</Space>;
-};
-
-// Render separate quota usage column
-const renderQuotaUsage = (text, record, t) => {
-  const { Paragraph } = Typography;
-  const used = parseInt(record.used_quota) || 0;
-  const remain = parseInt(record.remain_quota) || 0;
-  const total = used + remain;
-  if (record.unlimited_quota) {
-    const popoverContent = (
-      <div className='text-xs p-2'>
-        <Paragraph copyable={{ content: renderQuota(used) }}>
-          {t('已用额度')}: {renderQuota(used)}
-        </Paragraph>
-      </div>
-    );
-    return (
-      <Popover content={popoverContent} position='top'>
-        <Tag color='white' shape='circle'>
-          {t('无限额度')}
-        </Tag>
-      </Popover>
-    );
-  }
-  const percent = total > 0 ? (remain / total) * 100 : 0;
-  const popoverContent = (
-    <div className='text-xs p-2'>
-      <Paragraph copyable={{ content: renderQuota(used) }}>
-        {t('已用额度')}: {renderQuota(used)}
-      </Paragraph>
-      <Paragraph copyable={{ content: renderQuota(remain) }}>
-        {t('剩余额度')}: {renderQuota(remain)} ({percent.toFixed(0)}%)
-      </Paragraph>
-      <Paragraph copyable={{ content: renderQuota(total) }}>
-        {t('总额度')}: {renderQuota(total)}
-      </Paragraph>
+        <Button
+          theme='borderless'
+          size='small'
+          type='tertiary'
+          icon={<MoreHorizontal size={15} />}
+          aria-label={t('更多操作')}
+          onClick={(e) => e.stopPropagation()}
+        />
+      </Dropdown>
     </div>
   );
-  return (
-    <Popover content={popoverContent} position='top'>
-      <Tag color='white' shape='circle'>
-        <div className='flex flex-col items-end'>
-          <span className='text-xs leading-none'>{`${renderQuota(remain)} / ${renderQuota(total)}`}</span>
-          <Progress
-            percent={percent}
-            stroke={getProgressColor(percent)}
-            aria-label='quota usage'
-            format={() => `${percent.toFixed(0)}%`}
-            style={{ width: '100%', marginTop: '1px', marginBottom: 0 }}
-          />
-        </div>
-      </Tag>
-    </Popover>
-  );
 };
 
-// Render operations column
-const renderOperations = (
-  text,
-  record,
-  setEditingToken,
-  setShowEdit,
-  manageToken,
-  refresh,
-  t,
-  onImportCCSwitch,
-  openTokenTest,
-) => {
-  return (
-    <Space wrap>
-      <Button
-        size='small'
-        type='tertiary'
-        onClick={() => openTokenTest(record)}
-      >
-        {t('测试')}
-      </Button>
-      <Button
-        size='small'
-        type='primary'
-        theme='solid'
-        onClick={() => onImportCCSwitch(record)}
-      >
-        {t('导入 Switch')}
-      </Button>
-
-      {record.status === 1 ? (
-        <Button
-          type='danger'
-          size='small'
-          onClick={async () => {
-            await manageToken(record.id, 'disable', record);
-            await refresh();
-          }}
-        >
-          {t('禁用')}
-        </Button>
-      ) : (
-        <Button
-          size='small'
-          onClick={async () => {
-            await manageToken(record.id, 'enable', record);
-            await refresh();
-          }}
-        >
-          {t('启用')}
-        </Button>
-      )}
-
-      <Button
-        type='tertiary'
-        size='small'
-        onClick={() => {
-          setEditingToken(record);
-          setShowEdit(true);
-        }}
-      >
-        {t('编辑')}
-      </Button>
-
-      <Button
-        type='danger'
-        size='small'
-        onClick={() => {
-          Modal.confirm({
-            title: t('确定是否要删除此令牌？'),
-            content: t('此修改将不可逆'),
-            onOk: () => {
-              (async () => {
-                await manageToken(record.id, 'delete', record);
-                await refresh();
-              })();
-            },
-          });
-        }}
-      >
-        {t('删除')}
-      </Button>
-    </Space>
-  );
-};
-
-export const getTokensColumns = ({
-  t,
-  showKeys,
-  resolvedTokenKeys,
-  loadingTokenKeys,
-  toggleTokenVisibility,
-  copyTokenKey,
-  copyTokenConnectionString,
-  manageToken,
-  setEditingToken,
-  setShowEdit,
-  refresh,
-  groupRatios = {},
-  onImportCCSwitch,
-  openTokenTest,
-}) => {
-  return [
+export const getTokensColumns = (ctx) => {
+  const { t, groupRatios = {}, hiddenColumns = [] } = ctx;
+  const columns = [
     {
       title: t('名称'),
       dataIndex: 'name',
+      key: 'name',
+      render: (text) => (
+        <span
+          className='block max-w-[180px] truncate whitespace-nowrap font-medium text-semi-color-text-0'
+          title={text}
+        >
+          {text || '-'}
+        </span>
+      ),
     },
     {
       title: t('状态'),
       dataIndex: 'status',
       key: 'status',
-      render: (text, record) => renderStatus(text, record, t),
+      render: (text) => renderStatus(text, t),
     },
     {
-      title: t('剩余额度/总额度'),
-      key: 'quota_usage',
-      render: (text, record) => renderQuotaUsage(text, record, t),
+      title: t('API 密钥'),
+      key: 'token_key',
+      render: (text, record) => <KeyCell record={record} ctx={ctx} />,
+    },
+    {
+      title: `${t('额度')} (${quotaUnit()})`,
+      key: 'quota',
+      render: (text, record) => renderQuota2(record, t),
     },
     {
       title: t('分组'),
       dataIndex: 'group',
       key: 'group',
-      render: (text, record) => renderGroupColumn(text, record, t, groupRatios),
+      render: (text, record) => renderGroup(text, record, t, groupRatios),
     },
     {
-      title: t('密钥'),
-      key: 'token_key',
-      render: (text, record) =>
-        renderTokenKey(
-          text,
-          record,
-          showKeys,
-          resolvedTokenKeys,
-          loadingTokenKeys,
-          toggleTokenVisibility,
-          copyTokenKey,
-          copyTokenConnectionString,
-          t,
-        ),
-    },
-    {
-      title: t('可用模型'),
+      title: t('模型'),
       dataIndex: 'model_limits',
-      render: (text, record) => renderModelLimits(text, record, t),
-    },
-    {
-      title: t('IP限制'),
-      dataIndex: 'allow_ips',
-      render: (text) => renderAllowIps(text, t),
-    },
-    {
-      title: t('创建时间'),
-      dataIndex: 'created_time',
-      render: (text, record, index) => {
-        return <div>{renderTimestamp(text)}</div>;
-      },
-    },
-    {
-      title: t('最后使用时间'),
-      dataIndex: 'accessed_time',
-      render: (text, record, index) => {
-        return <div>{text ? renderTimestamp(text) : '-'}</div>;
-      },
-    },
-    {
-      title: t('过期时间'),
-      dataIndex: 'expired_time',
-      render: (text, record, index) => {
-        return (
-          <div>
-            {record.expired_time === -1 ? t('永不过期') : renderTimestamp(text)}
-          </div>
+      key: 'model_limits',
+      render: (text, record) => {
+        const models = record.model_limits_enabled
+          ? (text || '').split(',').filter(Boolean)
+          : [];
+        return renderRestriction(
+          models,
+          t('{{count}} 个模型', { count: models.length }),
+          t,
         );
       },
     },
     {
-      title: '',
-      dataIndex: 'operate',
-      fixed: 'right',
-      render: (text, record, index) =>
-        renderOperations(
-          text,
-          record,
-          setEditingToken,
-          setShowEdit,
-          manageToken,
-          refresh,
+      title: t('IP 限制'),
+      dataIndex: 'allow_ips',
+      key: 'allow_ips',
+      render: (text) => {
+        const ips = (text || '')
+          .split('\n')
+          .map((ip) => ip.trim())
+          .filter(Boolean);
+        return renderRestriction(
+          ips,
+          t('{{count}} 个 IP', { count: ips.length }),
           t,
-          onImportCCSwitch,
-          openTokenTest,
-        ),
+        );
+      },
+    },
+    {
+      title: t('时间'),
+      key: 'time',
+      render: (text, record) => renderActivity(record, t),
+    },
+    {
+      title: t('过期'),
+      dataIndex: 'expired_time',
+      key: 'expired_time',
+      render: (text) => renderExpires(text, t),
+    },
+    {
+      title: t('操作'),
+      dataIndex: 'operate',
+      key: 'operate',
+      fixed: 'right',
+      render: (text, record) => renderOperations(record, ctx),
     },
   ];
+  return columns.filter((c) => !hiddenColumns.includes(c.key));
 };

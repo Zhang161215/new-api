@@ -160,7 +160,8 @@ func validateLikePattern(input string) error {
 
 const searchHardLimit = 100
 
-func SearchUserTokens(userId int, keyword string, token string, offset int, limit int) (tokens []*Token, total int64, err error) {
+// statuses 非空时只返回这些状态的令牌（1 启用 / 2 禁用 / 3 过期 / 4 耗尽），令牌页的「状态」多选筛选用
+func SearchUserTokens(userId int, keyword string, token string, statuses []int, offset int, limit int) (tokens []*Token, total int64, err error) {
 	// model 层强制截断
 	if limit <= 0 || limit > searchHardLimit {
 		limit = searchHardLimit
@@ -203,6 +204,9 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 			return nil, 0, err
 		}
 		baseQuery = baseQuery.Where(commonKeyCol+" LIKE ? ESCAPE '!'", tokenPattern)
+	}
+	if len(statuses) > 0 {
+		baseQuery = baseQuery.Where("status IN ?", statuses)
 	}
 
 	// 先查匹配总数（用于分页，受 maxTokens 上限保护，避免全表 COUNT）
