@@ -33,6 +33,7 @@ export const DEFAULT_ADMIN_CONFIG = {
   },
   console: {
     enabled: true,
+    overview: true,
     detail: true,
     token: true,
     log: true,

@@ -64,6 +64,7 @@ import {
 } from '@lobehub/icons';
 
 import {
+  House,
   LayoutDashboard,
   TerminalSquare,
   MessageSquare,
@@ -128,6 +129,8 @@ export function getLucideIcon(key, selected = false) {
 
   // 根据不同的key返回不同的图标
   switch (key) {
+    case 'overview':
+      return <House {...commonProps} color={iconColor} />;
     case 'detail':
       return <LayoutDashboard {...commonProps} color={iconColor} />;
     case 'playground':

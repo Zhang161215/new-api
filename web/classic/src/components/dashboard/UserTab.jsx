@@ -114,6 +114,14 @@ export default function UserTab({
       };
     }
     const rank = users.slice(0, RANK_LIMIT);
+    // 数值标签画在柱子外面，横轴留出空间，不然最长的那根会把标签挤进柱子里（手机上留得更多）
+    const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
+    const labelRoom = narrow ? 2.2 : 1.22;
+    const rankTip = [
+      { key: t('消耗额度'), value: (d) => renderQuota(d.quota, 4) },
+      { key: t('请求次数'), value: (d) => formatInt(d.count) },
+      { key: t('总 Token'), value: (d) => formatTokens(d.total) },
+    ];
     return {
       type: 'bar',
       direction: 'horizontal',
@@ -127,7 +135,7 @@ export default function UserTab({
       label: {
         visible: true,
         position: 'outside',
-        style: { fill: textColor(2), fontSize: 12 },
+        style: { fill: textColor(2), fontSize: narrow ? 11 : 12 },
         formatMethod: (v, d) =>
           `${renderQuota(d.quota, 2)}  ${formatPercent(d.quota, totals.quota)}`,
       },
@@ -138,18 +146,18 @@ export default function UserTab({
           tick: { visible: false },
           domainLine: { visible: false },
         },
-        { orient: 'bottom', type: 'linear', visible: false },
+        {
+          orient: 'bottom',
+          type: 'linear',
+          visible: false,
+          nice: false,
+          min: 0,
+          max: (rank[0]?.quota || 1) * labelRoom,
+        },
       ],
       legends: { visible: false },
-      tooltip: {
-        mark: {
-          content: [
-            { key: t('消耗额度'), value: (d) => renderQuota(d.quota, 4) },
-            { key: t('请求次数'), value: (d) => formatInt(d.count) },
-            { key: t('总 Token'), value: (d) => formatTokens(d.total) },
-          ],
-        },
-      },
+      // 悬停在柱子外的同一行也会弹「维度」提示，内容和柱子上的一致
+      tooltip: { mark: { content: rankTip }, dimension: { content: rankTip } },
       background: 'transparent',
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -235,7 +243,7 @@ export default function UserTab({
       >
         <div className={chartTab === 'rank' ? 'h-[360px]' : 'h-80'}>
           {hasData ? (
-            <VChart spec={spec} option={CHART_OPTION} />
+            <VChart key={chartTab} spec={spec} option={CHART_OPTION} />
           ) : (
             <ChartEmpty
               text={loading ? t('加载中') : t('所选时间内没有用量')}

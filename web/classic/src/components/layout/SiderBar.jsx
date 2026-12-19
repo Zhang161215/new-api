@@ -54,7 +54,8 @@ const routerMap = {
   promptAudit: '/console/prompt-audit',
   setting: '/console/setting',
   about: '/about',
-  detail: '/console',
+  overview: '/console',
+  detail: '/console/dashboard',
   pricing: '/pricing',
   task: '/console/task',
   models: '/console/models',
@@ -162,9 +163,14 @@ const SiderBar = ({ onNavigate = () => {} }) => {
   const workspaceItems = useMemo(() => {
     const items = [
       {
+        text: t('概览'),
+        itemKey: 'overview',
+        to: '/console',
+      },
+      {
         text: t('数据看板'),
         itemKey: 'detail',
-        to: '/detail',
+        to: '/console/dashboard',
         className:
           localStorage.getItem('enable_data_export') === 'true'
             ? ''

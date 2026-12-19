@@ -58,3 +58,46 @@ func TestQuotaDataInputOutputAggregateAndPersist(t *testing.T) {
 	require.Len(t, byUser, 1)
 	require.EqualValues(t, 90, byUser[0].OutputTokens)
 }
+
+// 本站：数据看板「分组分析」——同一模型同一小时在不同分组的用量要分开返回，并带上 use_group
+func TestQuotaDataSplitByGroup(t *testing.T) {
+	truncateTables(t)
+	CacheQuotaDataLock.Lock()
+	CacheQuotaData = make(map[string]*QuotaData)
+	CacheQuotaDataLock.Unlock()
+
+	a := QuotaDataLogParams{UserID: 9, Username: "u9", ModelName: "m", UseGroup: "ga", CreatedAt: 7200 + 10, Quota: 5,
+		TokenUsed: 150, InputTokens: 120, OutputTokens: 30}
+	b := a
+	b.UseGroup = "gb"
+	b.Quota = 7
+	LogQuotaData(a)
+	LogQuotaData(a)
+	LogQuotaData(b)
+	SaveQuotaDataCache()
+
+	byGroup := func(rows []*QuotaData) map[string]*QuotaData {
+		m := map[string]*QuotaData{}
+		for _, r := range rows {
+			m[r.UseGroup] = r
+		}
+		return m
+	}
+	self, err := GetQuotaDataByUserId(9, 0, 1<<40)
+	require.NoError(t, err)
+	require.Len(t, self, 2)
+	g := byGroup(self)
+	require.Equal(t, 2, g["ga"].Count)
+	require.Equal(t, 10, g["ga"].Quota)
+	require.Equal(t, 7, g["gb"].Quota)
+
+	all, err := GetAllQuotaDates(0, 1<<40, "")
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	require.Equal(t, 10, byGroup(all)["ga"].Quota)
+
+	one, err := GetAllQuotaDates(0, 1<<40, "u9")
+	require.NoError(t, err)
+	require.Len(t, one, 2)
+	require.Equal(t, 7, byGroup(one)["gb"].Quota)
+}

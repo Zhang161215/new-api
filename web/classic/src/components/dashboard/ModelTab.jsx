@@ -107,6 +107,20 @@ export default function ModelTab({
           count: m.count,
           color: colorMap[m.model] || colorMap[otherLabel] || '#999',
         }));
+      const rankTip = [
+        {
+          key: byQuota ? t('消耗额度') : t('调用次数'),
+          value: (d) => tipVal(d.value),
+        },
+        {
+          key: byQuota ? t('调用次数') : t('消耗额度'),
+          value: (d) => (byQuota ? formatInt(d.count) : renderQuota(d.quota, 4)),
+        },
+        {
+          key: t('占比'),
+          value: (d) => formatPercent(d.value, totalVal),
+        },
+      ];
       return {
         type: 'bar',
         direction: 'horizontal',
@@ -132,24 +146,8 @@ export default function ModelTab({
           { orient: 'bottom', type: 'linear', visible: false },
         ],
         legends: { visible: false },
-        tooltip: {
-          mark: {
-            content: [
-              {
-                key: byQuota ? t('消耗额度') : t('调用次数'),
-                value: (d) => tipVal(d.value),
-              },
-              {
-                key: byQuota ? t('调用次数') : t('消耗额度'),
-                value: (d) => (byQuota ? formatInt(d.count) : renderQuota(d.quota, 4)),
-              },
-              {
-                key: t('占比'),
-                value: (d) => formatPercent(d.value, totalVal),
-              },
-            ],
-          },
-        },
+        // 鼠标停在柱子外的同一行也会弹「维度」提示，内容要和柱子上的一致，不然显示的是原始额度数字
+        tooltip: { mark: { content: rankTip }, dimension: { content: rankTip } },
         background: 'transparent',
       };
     }
@@ -316,7 +314,8 @@ export default function ModelTab({
       >
         <div className={chartTab === 'rank' ? 'h-[420px]' : 'h-80'}>
           {hasData ? (
-            <VChart spec={spec} option={CHART_OPTION} />
+            // 横向排行和竖向趋势来回切时，原地更新 spec 会残留横向配置把柱子画歪，所以按视图重建图表
+            <VChart key={chartTab} spec={spec} option={CHART_OPTION} />
           ) : (
             <ChartEmpty text={t('所选时间内没有调用')} />
           )}

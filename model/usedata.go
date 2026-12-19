@@ -163,9 +163,9 @@ func GetQuotaDataByUsername(username string, startTime int64, endTime int64) (qu
 	var quotaDatas []*QuotaData
 	// 从quota_data表中查询数据
 	err = DB.Table("quota_data").
-		Select("user_id, username, model_name, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens").
+		Select("user_id, username, model_name, use_group, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens").
 		Where("username = ? and created_at >= ? and created_at <= ?", username, startTime, endTime).
-		Group("user_id, username, model_name, created_at").
+		Group("user_id, username, model_name, use_group, created_at").
 		Find(&quotaDatas).Error
 	return quotaDatas, err
 }
@@ -174,9 +174,9 @@ func GetQuotaDataByUserId(userId int, startTime int64, endTime int64) (quotaData
 	var quotaDatas []*QuotaData
 	// 从quota_data表中查询数据
 	err = DB.Table("quota_data").
-		Select("user_id, username, model_name, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens").
+		Select("user_id, username, model_name, use_group, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens").
 		Where("user_id = ? and created_at >= ? and created_at <= ?", userId, startTime, endTime).
-		Group("user_id, username, model_name, created_at").
+		Group("user_id, username, model_name, use_group, created_at").
 		Find(&quotaDatas).Error
 	return quotaDatas, err
 }
@@ -199,6 +199,7 @@ func GetAllQuotaDates(startTime int64, endTime int64, username string) (quotaDat
 	// 从quota_data表中查询数据
 	// only select model_name, sum(count) as count, sum(quota) as quota, model_name, created_at from quota_data group by model_name, created_at;
 	//err = DB.Table("quota_data").Where("created_at >= ? and created_at <= ?", startTime, endTime).Find(&quotaDatas).Error
-	err = DB.Table("quota_data").Select("model_name, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens, created_at").Where("created_at >= ? and created_at <= ?", startTime, endTime).Group("model_name, created_at").Find(&quotaDatas).Error
+	// 本站：多按 use_group 分一层，数据看板「分组分析」要用；其他视图在前端按模型/时间求和，不受影响（行数约多 1.5 倍）
+	err = DB.Table("quota_data").Select("model_name, use_group, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens, created_at").Where("created_at >= ? and created_at <= ?", startTime, endTime).Group("model_name, use_group, created_at").Find(&quotaDatas).Error
 	return quotaDatas, err
 }

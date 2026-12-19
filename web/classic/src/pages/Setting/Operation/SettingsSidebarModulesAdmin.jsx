@@ -150,7 +150,16 @@ export default function SettingsSidebarModulesAdmin(props) {
       title: t('控制台区域'),
       description: t('数据管理和日志查看'),
       modules: [
-        { key: 'detail', title: t('数据看板'), description: t('系统数据统计') },
+        {
+          key: 'overview',
+          title: t('概览'),
+          description: t('账户余额、近 24 小时用量和公告'),
+        },
+        {
+          key: 'detail',
+          title: t('数据看板'),
+          description: t('用量趋势与按模型 / 分组分析'),
+        },
         { key: 'token', title: t('令牌管理'), description: t('API令牌管理') },
         { key: 'log', title: t('使用日志'), description: t('API使用记录') },
         {

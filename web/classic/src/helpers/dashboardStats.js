@@ -199,12 +199,15 @@ export function topModelNames(models, limit) {
   return models.slice(0, limit).map((m) => m.model);
 }
 
-export function modelTimeSeries(
+// 按某个维度（模型 / 分组）拆开的时间序列：前 N 个单独成系列，其余合并为「其他」
+function keyedTimeSeries(
   data,
   buckets,
   granularity,
   topNames,
   otherLabel,
+  keyOf,
+  seriesField,
 ) {
   const top = new Set(topNames);
   const index = new Map(buckets.map((b, i) => [b.ts, i]));
@@ -214,11 +217,12 @@ export function modelTimeSeries(
   (data || []).forEach((item) => {
     const i = index.get(bucketStart(num(item.created_at), granularity));
     if (i === undefined) return;
-    const name = top.has(item.model_name) ? item.model_name : otherLabel;
+    const key = keyOf(item);
+    const name = top.has(key) ? key : otherLabel;
     if (name === otherLabel) hasOther = true;
-    const key = `${i}\u0000${name}`;
-    if (!cells.has(key)) cells.set(key, { count: 0, quota: 0, total: 0 });
-    const cell = cells.get(key);
+    const cellKey = `${i}\u0000${name}`;
+    if (!cells.has(cellKey)) cells.set(cellKey, { count: 0, quota: 0, total: 0 });
+    const cell = cells.get(cellKey);
     cell.count += num(item.count);
     cell.quota += num(item.quota);
     cell.total += rowTokens(item).total;
@@ -232,10 +236,86 @@ export function modelTimeSeries(
         quota: 0,
         total: 0,
       };
-      rows.push({ Time: b.label, Model: name, ...cell });
+      rows.push({ Time: b.label, [seriesField]: name, ...cell });
     });
   });
   return { rows, names };
+}
+
+export function modelTimeSeries(
+  data,
+  buckets,
+  granularity,
+  topNames,
+  otherLabel,
+) {
+  return keyedTimeSeries(
+    data,
+    buckets,
+    granularity,
+    topNames,
+    otherLabel,
+    (item) => item.model_name,
+    'Model',
+  );
+}
+
+// ========== 按分组 ==========
+// quota_data.use_group 从 2026-11-26 起才有，之前的用量分组为空，统一归到 emptyLabel
+export function byGroup(data, emptyLabel) {
+  const map = new Map();
+  (data || []).forEach((item) => {
+    const name = item.use_group || emptyLabel;
+    if (!map.has(name)) {
+      map.set(name, {
+        group: name,
+        unrecorded: !item.use_group,
+        ...emptyTotals(),
+        modelMap: new Map(),
+      });
+    }
+    const g = map.get(name);
+    addRow(g, item);
+    const model = item.model_name || '-';
+    if (!g.modelMap.has(model)) {
+      g.modelMap.set(model, { model, ...emptyTotals() });
+    }
+    addRow(g.modelMap.get(model), item);
+  });
+  return Array.from(map.values())
+    .map(({ modelMap, ...g }) => {
+      const models = Array.from(modelMap.values())
+        .map(withRatios)
+        .sort((a, b) => b.quota - a.quota || b.count - a.count);
+      return {
+        ...withRatios(g),
+        models,
+        modelCount: models.length,
+        avgQuota: g.count > 0 ? g.quota / g.count : 0,
+      };
+    })
+    .sort(
+      (a, b) => b.quota - a.quota || b.count - a.count || b.total - a.total,
+    );
+}
+
+export function groupTimeSeries(
+  data,
+  buckets,
+  granularity,
+  topNames,
+  otherLabel,
+  emptyLabel,
+) {
+  return keyedTimeSeries(
+    data,
+    buckets,
+    granularity,
+    topNames,
+    otherLabel,
+    (item) => item.use_group || emptyLabel,
+    'Group',
+  );
 }
 
 // ========== 按用户（管理员） ==========

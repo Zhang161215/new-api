@@ -128,13 +128,15 @@ export function StatTile({
   accent,
   tone = 'default',
 }) {
+  // 注意：Tailwind 配置里的颜色是 var(--semi-*) 而且覆盖了默认色板，「/50」这类透明度写法和 amber-/red- 都不会生成样式，
+  // 边框会退成文字色（黑框）。这里只用 Semi 的语义色。
   const toneClass =
     tone === 'subtle'
-      ? 'bg-semi-color-fill-0/50 border-semi-color-border/70 px-3.5 py-2.5'
+      ? 'bg-semi-color-fill-0 border-semi-color-border px-3.5 py-2.5'
       : tone === 'warning'
-        ? 'bg-semi-color-bg-0 border-amber-400/60 px-4 py-3'
+        ? 'bg-semi-color-bg-0 border-semi-color-warning px-4 py-3'
         : tone === 'danger'
-          ? 'bg-semi-color-bg-0 border-red-400/60 px-4 py-3'
+          ? 'bg-semi-color-bg-0 border-semi-color-danger px-4 py-3'
           : 'bg-semi-color-bg-0 border-semi-color-border px-4 py-3';
   const valueClass =
     tone === 'subtle'
@@ -142,14 +144,14 @@ export function StatTile({
       : 'text-2xl font-semibold text-semi-color-text-0 truncate tabular-nums';
   const subClass =
     tone === 'danger'
-      ? 'mt-0.5 text-xs font-medium text-red-500 truncate'
+      ? 'mt-0.5 text-xs font-medium text-semi-color-danger truncate'
       : tone === 'warning'
-        ? 'mt-0.5 text-xs font-medium text-amber-600 truncate'
+        ? 'mt-0.5 text-xs font-medium text-semi-color-warning truncate'
         : 'mt-0.5 text-xs text-semi-color-text-2 truncate';
 
   return (
     <div
-      className={`rounded-xl border min-w-0 transition-colors hover:border-semi-color-primary/40 ${toneClass}`}
+      className={`rounded-xl border min-w-0 transition-colors hover:border-semi-color-primary-light-active ${toneClass}`}
     >
       <div className='flex items-center gap-1.5 text-xs text-semi-color-text-2'>
         {accent ? (

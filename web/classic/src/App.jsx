@@ -57,6 +57,7 @@ import DailyRanking from './pages/DailyRanking';
 
 const Home = lazy(() => import('./pages/Home'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Overview = lazy(() => import('./pages/Overview'));
 const PromptAudit = lazy(() => import('./pages/PromptAudit'));
 const About = lazy(() => import('./pages/About'));
 const UserAgreement = lazy(() => import('./pages/UserAgreement'));
@@ -435,6 +436,16 @@ function App() {
         />
         <Route
           path='/console'
+          element={
+            <PrivateRoute>
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Overview />
+              </Suspense>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path='/console/dashboard'
           element={
             <PrivateRoute>
               <Suspense fallback={<Loading></Loading>} key={location.pathname}>

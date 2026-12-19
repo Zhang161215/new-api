@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { initVChartSemiTheme } from '@visactor/vchart-semi-theme';
+
 // 看板图表配色：分类色按固定顺序取（已用色盲校验脚本验证相邻对），深色模式用同色相的深色档，不是自动反转。
 const CATEGORICAL = {
   light: [
@@ -131,4 +133,12 @@ export function textColor(level = 1) {
     if (v) return v.startsWith('rgb') || v.startsWith('#') ? v : `rgb(${v})`;
   }
   return level === 2 ? '#52514e' : '#1c1f23';
+}
+
+// VChart 的 Semi 主题只需注册一次（每次调用都会多挂一个主题切换监听），概览页和数据看板共用
+let vchartThemeReady = false;
+export function ensureVChartTheme() {
+  if (vchartThemeReady) return;
+  vchartThemeReady = true;
+  initVChartSemiTheme({ isWatchingThemeSwitch: true });
 }

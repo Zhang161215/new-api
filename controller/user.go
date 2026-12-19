@@ -597,6 +597,7 @@ func generateDefaultSidebarConfig(userRole int) string {
 	// 控制台区域 - 所有用户都可以访问
 	defaultConfig["console"] = map[string]any{
 		"enabled":    true,
+		"overview":   true,
 		"detail":     true,
 		"token":      true,
 		"log":        true,
