@@ -31,10 +31,33 @@ export const RANGE_PRESETS = [
   { key: '30d', label: '近 30 天', granularity: 'day' },
 ];
 
+// 缓存当前分组倍率，用于计算参考「标准」1x 官价，避免切换视图重复拉取
+let cachedGroupRatios = null;
+let groupRatiosPromise = null;
+function fetchGroupRatios() {
+  if (cachedGroupRatios) return Promise.resolve(cachedGroupRatios);
+  if (groupRatiosPromise) return groupRatiosPromise;
+  groupRatiosPromise = API.get('/api/user/self/groups')
+    .then((res) => {
+      const raw = res?.data?.success ? res.data.data || {} : {};
+      const ratios = {};
+      Object.entries(raw).forEach(([grp, info]) => {
+        const r = Number(info?.ratio);
+        if (Number.isFinite(r) && r > 0) ratios[grp] = r;
+      });
+      cachedGroupRatios = ratios;
+      return ratios;
+    })
+    .catch(() => ({}))
+    .finally(() => {
+      groupRatiosPromise = null;
+    });
+  return groupRatiosPromise;
+}
+
 function initialPreset() {
   const saved = localStorage.getItem(PRESET_KEY);
   if (RANGE_PRESETS.some((p) => p.key === saved)) return saved;
-  // 沿用旧版「时间粒度」偏好：小时→近 24 小时，天→近 7 天，周→近 30 天
   const legacy = localStorage.getItem(LEGACY_GRANULARITY_KEY);
   if (legacy === 'day') return '7d';
   if (legacy === 'week') return '30d';
@@ -54,7 +77,6 @@ export function presetRange(key) {
       granularity: 'hour',
     };
   }
-  // 今天 / 近 N 天都从本地零点起算（近 7 天 = 今天 + 前 6 天）
   const day = new Date();
   day.setHours(0, 0, 0, 0);
   day.setDate(
@@ -69,23 +91,34 @@ export function presetRange(key) {
   };
 }
 
-// 看板数据：一次取回所选时间段的 quota_data，用量 / 模型分析 / 用户分析三个视图共用
+// 看板数据：
+// - 普通用户：并行加载 /api/data/self + /api/data/tokens/self（令牌分布）
+// - 管理员全站：并行加载 /api/data/ + /api/data/users（用户使用排行）
+// - 管理员筛选单用户：并行加载 /api/data/?username=... + /api/data/tokens?username=...（该用户令牌分布）
 export function useDashboardQuery({ isAdminUser, enabled = true }) {
   const [query, setQuery] = useState(() => ({
     ...presetRange(initialPreset()),
     username: '',
   }));
   const [quotaData, setQuotaData] = useState([]);
+  const [tokenData, setTokenData] = useState([]);
   const [userData, setUserData] = useState([]);
+  const [groupRatios, setGroupRatios] = useState(() => cachedGroupRatios || {});
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [userLoading, setUserLoading] = useState(false);
-  const [userLoadedFor, setUserLoadedFor] = useState('');
+  const [sideLoading, setSideLoading] = useState(false);
   const seq = useRef(0);
   const lastQueryKeyRef = useRef('');
 
+  useEffect(() => {
+    let alive = true;
+    fetchGroupRatios().then((r) => alive && setGroupRatios(r));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const rangeParams = (q) => {
-    // 结束时间往后放一小时，包含当前小时（后端会按当前时间截断）
     const end = q.preset === 'custom' ? q.end : q.end + 3600;
     return `start_timestamp=${q.start}&end_timestamp=${end}`;
   };
@@ -94,47 +127,50 @@ export function useDashboardQuery({ isAdminUser, enabled = true }) {
     async (q) => {
       const id = ++seq.current;
       setLoading(true);
+      setSideLoading(true);
       try {
-        const url = isAdminUser
-          ? `/api/data/?username=${encodeURIComponent(q.username || '')}&${rangeParams(q)}`
-          : `/api/data/self?${rangeParams(q)}`;
-        const res = await API.get(url);
+        const params = rangeParams(q);
+        const mainUrl = isAdminUser
+          ? `/api/data/?username=${encodeURIComponent(q.username || '')}&${params}`
+          : `/api/data/self?${params}`;
+        const fetchUsersRank = isAdminUser && !q.username;
+        const sideUrl = fetchUsersRank
+          ? `/api/data/users?${params}`
+          : isAdminUser
+            ? `/api/data/tokens?username=${encodeURIComponent(q.username || '')}&${params}`
+            : `/api/data/tokens/self?${params}`;
+
+        const [mainRes, sideRes] = await Promise.all([
+          API.get(mainUrl),
+          API.get(sideUrl).catch(() => null),
+        ]);
         if (id !== seq.current) return;
-        const { success, message, data } = res.data;
+
+        const { success, message, data } = mainRes.data;
         if (success) {
           setQuotaData(Array.isArray(data) ? data : []);
         } else {
           showError(message);
+        }
+
+        const sideList =
+          sideRes?.data?.success && Array.isArray(sideRes.data.data)
+            ? sideRes.data.data
+            : [];
+        if (fetchUsersRank) {
+          setUserData(sideList);
+          setTokenData([]);
+        } else {
+          setTokenData(sideList);
         }
       } catch (err) {
         if (id === seq.current) showError(err?.message || String(err));
       } finally {
         if (id === seq.current) {
           setLoading(false);
+          setSideLoading(false);
           setLoaded(true);
         }
-      }
-    },
-    [isAdminUser],
-  );
-
-  const loadUsers = useCallback(
-    async (q) => {
-      if (!isAdminUser) return;
-      setUserLoading(true);
-      try {
-        const res = await API.get(`/api/data/users?${rangeParams(q)}`);
-        const { success, message, data } = res.data;
-        if (success) {
-          setUserData(Array.isArray(data) ? data : []);
-          setUserLoadedFor(`${q.start}-${q.end}`);
-        } else {
-          showError(message);
-        }
-      } catch (err) {
-        showError(err?.message || String(err));
-      } finally {
-        setUserLoading(false);
       }
     },
     [isAdminUser],
@@ -158,8 +194,6 @@ export function useDashboardQuery({ isAdminUser, enabled = true }) {
   }, []);
 
   const refresh = useCallback(() => {
-    // 预设区间刷新时把终点推到现在；用户分析下次进入时重新取
-    setUserLoadedFor('');
     setQuery((q) =>
       q.preset === 'custom'
         ? { ...q, refreshTick: (q.refreshTick || 0) + 1 }
@@ -171,12 +205,6 @@ export function useDashboardQuery({ isAdminUser, enabled = true }) {
           },
     );
   }, []);
-
-  const ensureUsers = useCallback(() => {
-    if (userLoadedFor !== `${query.start}-${query.end}` && !userLoading) {
-      loadUsers(query);
-    }
-  }, [query, userLoadedFor, userLoading, loadUsers]);
 
   const buckets = useMemo(
     () => buildBuckets(query.start, query.end, query.granularity),
@@ -191,15 +219,16 @@ export function useDashboardQuery({ isAdminUser, enabled = true }) {
   return {
     query,
     quotaData,
+    tokenData,
     userData,
+    groupRatios,
     loading,
     loaded,
-    userLoading,
+    sideLoading,
     buckets,
     rangeMinutes,
     applyPreset,
     applyCustom,
     refresh,
-    ensureUsers,
   };
 }

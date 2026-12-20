@@ -144,12 +144,26 @@ function addRow(acc, item) {
   return acc;
 }
 
+// ========== 1x 标准参考价（按当前分组倍率反推） ==========
+export function standardQuotaOf(item, groupRatios) {
+  const q = num(item?.quota);
+  if (q <= 0) return 0;
+  const grp = item?.use_group;
+  const r = grp && groupRatios ? Number(groupRatios[grp]) : NaN;
+  if (Number.isFinite(r) && r > 0) {
+    return q / r;
+  }
+  return q;
+}
+
 // ========== 汇总 ==========
-export function summarize(data) {
+export function summarize(data, groupRatios) {
   const acc = emptyTotals();
+  acc.stdQuota = 0;
   const models = new Set();
   (data || []).forEach((item) => {
     addRow(acc, item);
+    acc.stdQuota += standardQuotaOf(item, groupRatios);
     if (item.model_name) models.add(item.model_name);
   });
   acc.modelCount = models.size;
@@ -180,12 +194,15 @@ function withRatios(row) {
 }
 
 // ========== 按模型 ==========
-export function byModel(data) {
+export function byModel(data, groupRatios) {
   const map = new Map();
   (data || []).forEach((item) => {
     const name = item.model_name || '-';
-    if (!map.has(name)) map.set(name, { model: name, ...emptyTotals() });
-    addRow(map.get(name), item);
+    if (!map.has(name))
+      map.set(name, { model: name, stdQuota: 0, ...emptyTotals() });
+    const entry = map.get(name);
+    addRow(entry, item);
+    entry.stdQuota += standardQuotaOf(item, groupRatios);
   });
   return Array.from(map.values())
     .map(withRatios)
@@ -262,7 +279,7 @@ export function modelTimeSeries(
 
 // ========== 按分组 ==========
 // quota_data.use_group 从 2026-11-26 起才有，之前的用量分组为空，统一归到 emptyLabel
-export function byGroup(data, emptyLabel) {
+export function byGroup(data, emptyLabel, groupRatios) {
   const map = new Map();
   (data || []).forEach((item) => {
     const name = item.use_group || emptyLabel;
@@ -270,17 +287,21 @@ export function byGroup(data, emptyLabel) {
       map.set(name, {
         group: name,
         unrecorded: !item.use_group,
+        stdQuota: 0,
         ...emptyTotals(),
         modelMap: new Map(),
       });
     }
     const g = map.get(name);
     addRow(g, item);
+    g.stdQuota += standardQuotaOf(item, groupRatios);
     const model = item.model_name || '-';
     if (!g.modelMap.has(model)) {
-      g.modelMap.set(model, { model, ...emptyTotals() });
+      g.modelMap.set(model, { model, stdQuota: 0, ...emptyTotals() });
     }
-    addRow(g.modelMap.get(model), item);
+    const mEntry = g.modelMap.get(model);
+    addRow(mEntry, item);
+    mEntry.stdQuota += standardQuotaOf(item, groupRatios);
   });
   return Array.from(map.values())
     .map(({ modelMap, ...g }) => {
@@ -315,6 +336,67 @@ export function groupTimeSeries(
     otherLabel,
     (item) => item.use_group || emptyLabel,
     'Group',
+  );
+}
+
+// ========== 按令牌（用户端 & 管理员） ==========
+export function tokenRowKey(item) {
+  const id = Number(item?.token_id) || 0;
+  return id > 0 ? `tok:${id}` : 'tok:0';
+}
+
+export function byToken(data, emptyLabel, groupRatios) {
+  const map = new Map();
+  (data || []).forEach((item) => {
+    const id = Number(item?.token_id) || 0;
+    const key = tokenRowKey(item);
+    if (!map.has(key)) {
+      const rawName = (item.token_name || '').trim();
+      const label = id > 0 ? rawName || `#${id}` : emptyLabel;
+      map.set(key, {
+        key,
+        tokenId: id,
+        tokenName: label,
+        unrecorded: id <= 0,
+        deleted: Boolean(item.token_deleted),
+        status: Number(item.token_status) || 0,
+        username: item.username || '',
+        stdQuota: 0,
+        ...emptyTotals(),
+      });
+    }
+    const entry = map.get(key);
+    addRow(entry, item);
+    entry.stdQuota += standardQuotaOf(item, groupRatios);
+    if (!entry.username && item.username) entry.username = item.username;
+  });
+  return Array.from(map.values())
+    .map((entry) => ({
+      ...withRatios(entry),
+      avgQuota: entry.count > 0 ? entry.quota / entry.count : 0,
+    }))
+    .sort(
+      (a, b) => b.quota - a.quota || b.count - a.count || b.total - a.total,
+    );
+}
+
+export function tokenTimeSeries(
+  data,
+  buckets,
+  granularity,
+  topTokens,
+  otherLabel,
+) {
+  const nameByKey = new Map(topTokens.map((tok) => [tok.key, tok.tokenName]));
+  const topNames = topTokens.map((tok) => tok.tokenName);
+  return keyedTimeSeries(
+    data,
+    buckets,
+    granularity,
+    topNames,
+    otherLabel,
+    (item) => nameByKey.get(tokenRowKey(item)) || otherLabel,
+    'Token',
   );
 }
 

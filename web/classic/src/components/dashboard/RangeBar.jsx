@@ -18,26 +18,27 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useEffect, useState } from 'react';
+import { DatePicker, Input, Modal, Select } from '@douyinfe/semi-ui';
 import {
-  Button,
-  DatePicker,
-  Input,
-  Modal,
-  Radio,
-  RadioGroup,
-  Select,
-  Tag,
-} from '@douyinfe/semi-ui';
-import { CalendarRange, RefreshCw, Search } from 'lucide-react';
+  Calendar,
+  CalendarRange,
+  ChevronDown,
+  Clock,
+  RefreshCw,
+  User,
+  X,
+} from 'lucide-react';
 import { RANGE_PRESETS } from '../../hooks/dashboard/useDashboardQuery';
+import { SearchInput } from './parts';
 
 const pad2 = (n) => String(n).padStart(2, '0');
-const fmt = (ts) => {
+const fmt = (ts, showYear = false) => {
   const d = new Date(ts * 1000);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const md = `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return showYear ? `${d.getFullYear()}-${md}` : md;
 };
 
-// 一行筛选条：作用于用量 / 模型调用分析 / 用户分析三个视图
+// 极简参考风筛选工具条：左侧「时间范围」下拉 + 管理员用户名筛选；右侧「粒度」下拉 + 刷新按钮
 export default function RangeBar({
   query,
   isAdminUser,
@@ -62,6 +63,14 @@ export default function RangeBar({
     { label: t('按周'), value: 'week' },
   ];
 
+  const rangeOptions = [
+    ...RANGE_PRESETS.map((p) => ({
+      value: p.key,
+      label: t(p.label),
+    })),
+    { value: 'custom', label: t('自定义时间范围') },
+  ];
+
   const openCustom = () => {
     setDraft({
       range: [new Date(query.start * 1000), new Date(query.end * 1000)],
@@ -69,6 +78,14 @@ export default function RangeBar({
       username: query.username || '',
     });
     setOpen(true);
+  };
+
+  const handleRangeChange = (val) => {
+    if (val === 'custom') {
+      openCustom();
+      return;
+    }
+    onPreset(val);
   };
 
   const confirmCustom = () => {
@@ -94,75 +111,110 @@ export default function RangeBar({
     }
   };
 
-  let scope = t('我的数据');
-  if (isAdminUser)
-    scope = query.username ? `${t('用户')}：${query.username}` : t('全站数据');
+  const thisYear = new Date().getFullYear();
+  const showYear =
+    new Date(query.start * 1000).getFullYear() !== thisYear ||
+    (query.preset === 'custom' &&
+      new Date(query.end * 1000).getFullYear() !== thisYear);
 
   return (
-    <div className='mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <RadioGroup
-          type='button'
-          value={query.preset === 'custom' ? '' : query.preset}
-          onChange={(e) => onPreset(e.target.value)}
-        >
-          {RANGE_PRESETS.map((p) => (
-            <Radio key={p.key} value={p.key}>
-              {t(p.label)}
-            </Radio>
-          ))}
-        </RadioGroup>
-        <Button
-          icon={<CalendarRange size={14} />}
-          theme={query.preset === 'custom' ? 'light' : 'borderless'}
-          type={query.preset === 'custom' ? 'primary' : 'tertiary'}
-          onClick={openCustom}
-        >
-          {t('自定义')}
-        </Button>
+    <div className='dash-toolbar'>
+      <div className='dash-toolbar-left'>
+        <span className='dash-toolbar-label'>{t('时间范围')}</span>
         <Select
-          value={query.granularity}
-          optionList={granularityOptions}
-          onChange={(v) => onCustom({ granularity: v, preset: query.preset })}
-          style={{ width: 104 }}
+          className='dash-select'
+          value={query.preset}
+          optionList={rangeOptions}
+          prefix={
+            <span className='dash-select-prefix'>
+              <Calendar size={13.5} />
+            </span>
+          }
+          arrowIcon={<ChevronDown size={13} />}
+          onChange={handleRangeChange}
+          style={{ width: 138 }}
         />
+
+        {query.preset === 'custom' ? (
+          <button
+            type='button'
+            className='dash-custom-btn is-active'
+            onClick={openCustom}
+          >
+            <CalendarRange size={13} />
+            <span>
+              {fmt(query.start, showYear)} ~ {fmt(query.end, showYear)}
+            </span>
+          </button>
+        ) : null}
+
         {isAdminUser ? (
-          <Input
-            prefix={<Search size={13} className='text-semi-color-text-2' />}
-            value={userInput}
-            onChange={(v) => {
-              setUserInput(v);
-              if (v === '' && query.username) {
-                onCustom({ username: '', preset: query.preset });
-              }
-            }}
-            onEnterPress={applyUserSearch}
-            onBlur={applyUserSearch}
-            showClear
-            placeholder={t('按用户名筛选')}
-            style={{ width: 168 }}
-          />
+          <>
+            <span className='dash-toolbar-divider' aria-hidden='true' />
+            <SearchInput
+              className='dash-user-search'
+              value={userInput}
+              onChange={(v) => {
+                setUserInput(v);
+                if (v === '' && query.username) {
+                  onCustom({ username: '', preset: query.preset });
+                }
+              }}
+              onClear={() => {
+                if (query.username) {
+                  onCustom({ username: '', preset: query.preset });
+                }
+              }}
+              onEnterPress={applyUserSearch}
+              onBlur={applyUserSearch}
+              placeholder={t('按用户名筛选')}
+            />
+            {query.username ? (
+              <span className='dash-scope-chip is-user'>
+                <User size={12} />
+                <span>{query.username}</span>
+                <button
+                  type='button'
+                  className='dash-scope-clear'
+                  aria-label={t('清除用户筛选')}
+                  onClick={() =>
+                    onCustom({ username: '', preset: query.preset })
+                  }
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ) : null}
+          </>
         ) : null}
       </div>
-      <div className='flex flex-wrap items-center gap-2 text-xs text-semi-color-text-2'>
-        <Tag
-          color={query.username ? 'blue' : 'grey'}
-          closable={isAdminUser && !!query.username}
-          onClose={() => onCustom({ username: '', preset: query.preset })}
-        >
-          {scope}
-        </Tag>
-        <span>
-          {fmt(query.start)} ~{' '}
-          {query.preset === 'custom' ? fmt(query.end) : t('现在')}
-        </span>
-        <Button
-          icon={<RefreshCw size={14} />}
-          loading={loading}
-          onClick={onRefresh}
-          theme='borderless'
-          aria-label={t('刷新')}
+
+      <div className='dash-toolbar-right'>
+        <span className='dash-toolbar-label'>{t('粒度')}</span>
+        <Select
+          className='dash-select'
+          value={query.granularity}
+          optionList={granularityOptions}
+          prefix={
+            <span className='dash-select-prefix'>
+              <Clock size={13.5} />
+            </span>
+          }
+          arrowIcon={<ChevronDown size={13} />}
+          onChange={(v) => onCustom({ granularity: v, preset: query.preset })}
+          style={{ width: 112 }}
         />
+
+        <button
+          type='button'
+          className={`dash-refresh-btn ${loading ? 'is-spinning' : ''}`}
+          onClick={onRefresh}
+          disabled={loading}
+          title={t('刷新')}
+          aria-label={t('刷新')}
+        >
+          <RefreshCw size={13.5} />
+        </button>
       </div>
 
       <Modal
@@ -174,9 +226,9 @@ export default function RangeBar({
         centered
       >
         {draft ? (
-          <div className='flex flex-col gap-3'>
-            <div>
-              <div className='mb-1 text-sm'>{t('时间范围')}</div>
+          <div className='dash-modal-form'>
+            <div className='dash-modal-field'>
+              <label className='dash-modal-label'>{t('时间范围')}</label>
               <DatePicker
                 type='dateTimeRange'
                 value={draft.range}
@@ -184,23 +236,29 @@ export default function RangeBar({
                 style={{ width: '100%' }}
               />
             </div>
-            <div>
-              <div className='mb-1 text-sm'>{t('时间粒度')}</div>
+            <div className='dash-modal-field'>
+              <label className='dash-modal-label'>{t('时间粒度')}</label>
               <Select
+                className='dash-select'
                 value={draft.granularity}
                 optionList={granularityOptions}
+                arrowIcon={<ChevronDown size={13} />}
                 onChange={(v) => setDraft((d) => ({ ...d, granularity: v }))}
                 style={{ width: '100%' }}
               />
             </div>
             {isAdminUser ? (
-              <div>
-                <div className='mb-1 text-sm'>{t('用户名称')}</div>
+              <div className='dash-modal-field'>
+                <label className='dash-modal-label'>{t('用户名称')}</label>
                 <Input
                   value={draft.username}
                   placeholder={t('留空为全站数据')}
+                  showClear
                   onChange={(v) => setDraft((d) => ({ ...d, username: v }))}
                 />
+                <span className='dash-modal-hint'>
+                  {t('输入精确用户名可仅查看该用户的调用明细')}
+                </span>
               </div>
             ) : null}
           </div>

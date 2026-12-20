@@ -17,85 +17,54 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useContext, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tabs, TabPane } from '@douyinfe/semi-ui';
-import { isAdmin } from '../../helpers';
+import { Tooltip } from '@douyinfe/semi-ui';
+import {
+  Box,
+  Calendar,
+  CircleDollarSign,
+  FileText,
+  Gauge,
+  Globe,
+  User,
+  X,
+} from 'lucide-react';
+import { isAdmin, renderQuota } from '../../helpers';
+import {
+  cacheHitRate,
+  formatInt,
+  formatRate,
+  formatTokens,
+  summarize,
+} from '../../helpers/dashboardStats';
 import { StatusContext } from '../../context/Status';
 import { useActualTheme } from '../../context/Theme';
 import { useIsMobile } from '../../hooks/common/useIsMobile';
 
 import RangeBar from './RangeBar';
-import UsageTab from './UsageTab';
-import ModelTab from './ModelTab';
-import GroupTab from './GroupTab';
-import UserTab from './UserTab';
-import { SegmentedTabs } from './parts';
+import UsageTab, { TOKEN_RULE_TEXT } from './UsageTab';
+import { HeroKpiStrip } from './parts';
 import { ensureVChartTheme } from './vizTheme';
 
 import { useDashboardQuery } from '../../hooks/dashboard/useDashboardQuery';
 
-// 数据看板：用量 + 调用分析（按模型 / 分组 / 用户）。
-// 权限：普通用户只看自己的数据（/api/data/self），没有「按用户」维度、不能按用户名筛选；
-// 管理员看全站（/api/data/），可以按用户名筛选、按用户分析（/api/data/users）。
-const TAB_KEY = 'dashboard_tab';
-const DIM_KEY = 'dashboard_dim';
-const TABS = ['usage', 'analysis'];
-const DIMS = ['models', 'groups', 'users'];
-
-// 旧版的标签记录：总览挪到了概览页，模型 / 分组 / 用户合并成「调用分析」的维度
-const LEGACY_TAB = {
-  overview: ['usage'],
-  models: ['analysis', 'models'],
-  groups: ['analysis', 'groups'],
-  users: ['analysis', 'users'],
-};
-
-function readSaved() {
-  const savedTab = localStorage.getItem(TAB_KEY);
-  const savedDim = localStorage.getItem(DIM_KEY);
-  const legacy = LEGACY_TAB[savedTab];
-  return {
-    tab: legacy ? legacy[0] : TABS.includes(savedTab) ? savedTab : 'usage',
-    dim: legacy?.[1] || (DIMS.includes(savedDim) ? savedDim : 'models'),
-  };
+const pad2 = (n) => String(n).padStart(2, '0');
+function formatDateOnly(ts) {
+  const d = new Date(ts * 1000);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
+// 统一单页数据看板：
+// 顶部 4 列 KPI 条 + 极简筛选栏 + 2×2 分布/趋势 Bento（模型分布 / 分组使用分布 / 用户排行或令牌分布 / Token 使用趋势）。
 const Dashboard = () => {
   const { t } = useTranslation();
   const [statusState] = useContext(StatusContext);
   const theme = useActualTheme();
   const isMobile = useIsMobile();
   const isAdminUser = isAdmin();
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  const [state, setState] = useState(() => {
-    const saved = readSaved();
-    const qTab = searchParams.get('tab');
-    const qDim = searchParams.get('dim');
-    return {
-      tab: TABS.includes(qTab) ? qTab : saved.tab,
-      dim: DIMS.includes(qDim) ? qDim : saved.dim,
-    };
-  });
-  const activeTab = state.tab;
-  const activeDim = state.dim === 'users' && !isAdminUser ? 'models' : state.dim;
 
   const dash = useDashboardQuery({ isAdminUser, enabled: true });
-
-  const update = (patch) => {
-    setState((prev) => {
-      const next = { ...prev, ...patch };
-      localStorage.setItem(TAB_KEY, next.tab);
-      localStorage.setItem(DIM_KEY, next.dim);
-      return next;
-    });
-    // 地址栏里的 ?tab= 只用于从概览页跳进来，切换后清掉，刷新时按本地记录恢复
-    if (searchParams.has('tab') || searchParams.has('dim')) {
-      setSearchParams({}, { replace: true });
-    }
-  };
 
   useEffect(() => {
     ensureVChartTheme();
@@ -104,52 +73,121 @@ const Dashboard = () => {
   // 本站：缓存命中率管理员始终可见，普通用户看后台「日志设置」开关（默认不显示）
   const showCacheHitRate =
     isAdminUser || statusState?.status?.log_show_cache_hit_rate === true;
-  const viewProps = {
-    showCacheHitRate,
-    data: dash.quotaData,
-    buckets: dash.buckets,
-    granularity: dash.query.granularity,
-    rangeMinutes: dash.rangeMinutes,
-    loading: dash.loading,
-    loaded: dash.loaded,
-    theme,
-    t,
-  };
 
-  const dimOptions = [
-    { value: 'models', label: t('按模型') },
-    { value: 'groups', label: t('按分组') },
-    ...(isAdminUser ? [{ value: 'users', label: t('按用户') }] : []),
+  const totals = useMemo(
+    () => summarize(dash.quotaData, dash.groupRatios),
+    [dash.quotaData, dash.groupRatios],
+  );
+  const hit = cacheHitRate(totals);
+  const hasDiscount = totals.stdQuota > totals.quota * 1.01;
+  const cacheTotal = totals.readIn + totals.writeIn;
+
+  const heroItems = [
+    {
+      key: 'requests',
+      icon: <FileText size={16} />,
+      label: t('总请求数'),
+      value: formatInt(totals.count),
+      sub: `${t('所选范围内')} · RPM ${formatRate(totals.count / dash.rangeMinutes)}`,
+    },
+    {
+      key: 'tokens',
+      icon: <Box size={16} />,
+      label: t('总 Token'),
+      value: formatTokens(totals.total),
+      sub: `${t('输入')}: ${formatTokens(totals.uncached)}  ${t('输出')}: ${formatTokens(totals.output)}  ${t('缓存')}: ${formatTokens(cacheTotal)}`,
+      help: t(TOKEN_RULE_TEXT),
+    },
+    {
+      key: 'spend',
+      icon: <CircleDollarSign size={16} />,
+      label: t('总消费'),
+      value: renderQuota(totals.quota, 4),
+      isSpend: true,
+      sub: hasDiscount ? (
+        <Tooltip content={t('按当前分组倍率反推的 1x 官价参考')}>
+          <span className='cursor-help'>
+            {t('标准')}{' '}
+            <span className='dash-strike'>
+              {renderQuota(totals.stdQuota, 4)}
+            </span>
+          </span>
+        </Tooltip>
+      ) : (
+        `${t('平均每次')} ${totals.count > 0 ? renderQuota(totals.quota / totals.count, 4) : '-'}`
+      ),
+    },
+    showCacheHitRate
+      ? {
+          key: 'hitRate',
+          icon: <Gauge size={16} />,
+          label: t('缓存命中率'),
+          value: hit === null ? '-' : `${(hit * 100).toFixed(1)}%`,
+          sub: `${t('缓存读取')} ${formatTokens(totals.readIn)} · ${totals.modelCount} ${t('模型')}`,
+          help: t('命中率 = 缓存读取 / 输入'),
+        }
+      : {
+          key: 'avgTokens',
+          icon: <Gauge size={16} />,
+          label: t('平均每次 Token'),
+          value:
+            totals.count > 0 ? formatTokens(totals.total / totals.count) : '-',
+          sub: `${t('涉及模型')} ${totals.modelCount} · ${t('缓存读取')} ${formatTokens(totals.readIn)}`,
+        },
   ];
-  const dimSwitch =
-    activeTab === 'analysis' ? (
-      <SegmentedTabs
-        value={activeDim}
-        onChange={(v) => update({ dim: v })}
-        options={dimOptions}
-      />
-    ) : null;
+
+  const dateSpanLabel = `${formatDateOnly(dash.query.start)} / ${formatDateOnly(dash.query.end)}`;
+  const activeUsername = dash.query.username || '';
 
   return (
-    <div className='h-full'>
-      <Tabs
-        type='line'
-        activeKey={activeTab}
-        onChange={(key) => update({ tab: key })}
-        className='mb-3'
-        // 手机上放不下一行（管理员有三个维度），单独占一行
-        tabBarExtraContent={isMobile ? null : dimSwitch}
-        lazyRender
-      >
-        <TabPane tab={t('用量')} itemKey='usage' />
-        <TabPane tab={t('调用分析')} itemKey='analysis' />
-      </Tabs>
-      {isMobile && dimSwitch ? <div className='mb-3'>{dimSwitch}</div> : null}
+    <div className='dash-page'>
+      {/* Compact Header matching Reference Style */}
+      <header className='dash-header'>
+        <div className='dash-header-left'>
+          <div className='dash-title-row'>
+            <h1 className='dash-title'>{t('数据看板')}</h1>
+            <span className='dash-date-badge'>
+              <Calendar size={13} />
+              <span>{dateSpanLabel}</span>
+            </span>
+          </div>
+        </div>
+        <div className='dash-header-nav'>
+          {isAdminUser ? (
+            <span
+              className={`dash-scope-chip ${activeUsername ? 'is-user' : ''}`}
+            >
+              {activeUsername ? <User size={12} /> : <Globe size={12} />}
+              <span>
+                {activeUsername
+                  ? `${t('用户')}：${activeUsername}`
+                  : t('全站数据')}
+              </span>
+              {activeUsername ? (
+                <button
+                  type='button'
+                  className='dash-scope-clear'
+                  aria-label={t('清除用户筛选')}
+                  onClick={() =>
+                    dash.applyCustom({ username: '', preset: dash.query.preset })
+                  }
+                >
+                  <X size={11} />
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+        </div>
+      </header>
 
+      {/* Top Unified 4-Column KPI Summary Strip */}
+      <HeroKpiStrip items={heroItems} loading={dash.loading && !dash.loaded} />
+
+      {/* Minimal Reference-Style Filter Bar */}
       <RangeBar
         query={dash.query}
         isAdminUser={isAdminUser}
-        loading={dash.loading || dash.userLoading}
+        loading={dash.loading || dash.sideLoading}
         onPreset={dash.applyPreset}
         onCustom={dash.applyCustom}
         onRefresh={dash.refresh}
@@ -157,27 +195,29 @@ const Dashboard = () => {
         t={t}
       />
 
-      <div className='mb-4'>
-        {activeTab === 'usage' && <UsageTab {...viewProps} />}
-        {activeTab === 'analysis' && activeDim === 'models' && (
-          <ModelTab {...viewProps} />
-        )}
-        {activeTab === 'analysis' && activeDim === 'groups' && (
-          <GroupTab {...viewProps} isAdminUser={isAdminUser} />
-        )}
-        {activeTab === 'analysis' && activeDim === 'users' && isAdminUser && (
-          <UserTab
-            {...viewProps}
-            data={dash.userData}
-            loading={dash.userLoading}
-            ensureUsers={dash.ensureUsers}
-            onSelectUser={(username) => {
-              dash.applyCustom({ username, preset: dash.query.preset });
-              update({ tab: 'usage' });
-            }}
-          />
-        )}
-      </div>
+      {/* Unified 2x2 Bento Distribution & Trend Grid */}
+      <UsageTab
+        showCacheHitRate={showCacheHitRate}
+        isAdminUser={isAdminUser}
+        activeUsername={activeUsername}
+        data={dash.quotaData}
+        tokenData={dash.tokenData}
+        userData={dash.userData}
+        groupRatios={dash.groupRatios}
+        buckets={dash.buckets}
+        granularity={dash.query.granularity}
+        loading={dash.loading}
+        loaded={dash.loaded}
+        sideLoading={dash.sideLoading}
+        theme={theme}
+        onSelectUser={(username) =>
+          dash.applyCustom({ username, preset: dash.query.preset })
+        }
+        onClearUser={() =>
+          dash.applyCustom({ username: '', preset: dash.query.preset })
+        }
+        t={t}
+      />
     </div>
   );
 };

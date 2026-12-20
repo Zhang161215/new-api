@@ -203,3 +203,78 @@ func GetAllQuotaDates(startTime int64, endTime int64, username string) (quotaDat
 	err = DB.Table("quota_data").Select("model_name, use_group, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens, created_at").Where("created_at >= ? and created_at <= ?", startTime, endTime).Group("model_name, use_group, created_at").Find(&quotaDatas).Error
 	return quotaDatas, err
 }
+
+// TokenQuotaData 按令牌维度聚合的用量记录（用于数据看板「令牌分布」和「按令牌」调用分析）
+type TokenQuotaData struct {
+	TokenID             int    `json:"token_id"`
+	TokenName           string `json:"token_name"`
+	TokenDeleted        bool   `json:"token_deleted"`
+	TokenStatus         int    `json:"token_status"`
+	Username            string `json:"username,omitempty"`
+	UseGroup            string `json:"use_group,omitempty"`
+	CreatedAt           int64  `json:"created_at"`
+	Count               int    `json:"count"`
+	Quota               int    `json:"quota"`
+	TokenUsed           int    `json:"token_used"`
+	InputTokens         int64  `json:"input_tokens"`
+	OutputTokens        int64  `json:"output_tokens"`
+	CacheReadTokens     int64  `json:"cache_read_tokens"`
+	CacheCreationTokens int64  `json:"cache_creation_tokens"`
+}
+
+// GetQuotaDataGroupByToken 按令牌聚合指定时间段用量，并批量补全令牌名称与删除/启用状态。
+// userId > 0 时仅查该用户（用户端 /api/data/tokens/self）；否则管理员可查全站或按 username 筛选。
+func GetQuotaDataGroupByToken(startTime int64, endTime int64, username string, userId int) ([]*TokenQuotaData, error) {
+	var rows []*TokenQuotaData
+	query := DB.Table("quota_data").
+		Select("token_id, username, use_group, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens").
+		Where("created_at >= ? and created_at <= ?", startTime, endTime)
+	if userId > 0 {
+		query = query.Where("user_id = ?", userId)
+	} else if username != "" {
+		query = query.Where("username = ?", username)
+	}
+	if err := query.Group("token_id, username, use_group, created_at").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	idSet := make(map[int]struct{})
+	ids := make([]int, 0)
+	for _, r := range rows {
+		if r.TokenID > 0 {
+			if _, ok := idSet[r.TokenID]; !ok {
+				idSet[r.TokenID] = struct{}{}
+				ids = append(ids, r.TokenID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return rows, nil
+	}
+
+	var tokens []Token
+	if err := DB.Unscoped().
+		Select("id, name, status, deleted_at").
+		Where("id IN ?", ids).
+		Find(&tokens).Error; err != nil {
+		return nil, err
+	}
+	tokenMap := make(map[int]Token, len(tokens))
+	for _, tok := range tokens {
+		tokenMap[tok.Id] = tok
+	}
+	for _, r := range rows {
+		if r.TokenID <= 0 {
+			continue
+		}
+		if tok, ok := tokenMap[r.TokenID]; ok {
+			r.TokenName = tok.Name
+			r.TokenStatus = tok.Status
+			r.TokenDeleted = tok.DeletedAt.Valid
+		} else {
+			r.TokenName = fmt.Sprintf("#%d", r.TokenID)
+			r.TokenDeleted = true
+		}
+	}
+	return rows, nil
+}
