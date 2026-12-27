@@ -1362,8 +1362,8 @@ body[theme-mode='dark'] .pricing-hero-glow,
   display: flex;
   flex-direction: column;
   gap: 16px;
-  /* 跟随屏幕铺开，两侧只留约 2% 的边距，卡片列数随宽度自动增加 */
-  padding: 0 clamp(16px, 2vw, 40px) 32px;
+  /* 跟随屏幕铺开，两侧边距 1440 屏约 48px、1920 屏 88px，卡片列数随宽度自动增加 */
+  padding: 0 clamp(16px, calc(10vw - 96px), 88px) 32px;
 }
 
 .pricing-pagination-divider {

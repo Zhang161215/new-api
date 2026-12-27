@@ -39,7 +39,7 @@
   width: 100%;
   min-height: 100vh;
   /* 两侧边距与模型广场一致，跟随屏幕铺开 */
-  padding: 84px clamp(16px, 2vw, 40px) 44px;
+  padding: 84px clamp(16px, calc(10vw - 96px), 88px) 44px;
   box-sizing: border-box;
   color: var(--ch-text);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
