@@ -3,9 +3,9 @@
 点「我已阅读」后不再弹；直接关掉则本次访问不再弹，下次打开网站再提醒。
 */
 
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '@douyinfe/semi-ui';
-import { ArrowRight, Megaphone, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { marked } from 'marked';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -39,6 +39,16 @@ export const AnnouncementDialog = ({
   const isMobile = useIsMobile();
   const item = items[index];
   const html = useMemo(() => marked.parse(item?.content || ''), [item]);
+  // 弹窗打开时默认会聚焦到关闭按钮（带一圈描边），改为聚焦到弹窗本身
+  const rootRef = useRef(null);
+  useEffect(() => {
+    if (!visible) return undefined;
+    const timer = setTimeout(
+      () => rootRef.current?.focus({ preventScroll: true }),
+      60,
+    );
+    return () => clearTimeout(timer);
+  }, [visible]);
   if (!item) return null;
   const menu = getAnnouncementMenu(item.menu);
   const publishedAt = new Date(item.publishDate || '');
@@ -52,16 +62,13 @@ export const AnnouncementDialog = ({
       closable={false}
       maskClosable={false}
       centered
-      width={isMobile ? '92%' : 560}
+      width={isMobile ? '92%' : 480}
       className='sx-notice-modal ann-popup'
       maskClassName='sx-notice-mask'
       bodyStyle={{ padding: 0 }}
     >
-      <div className='sx-notice'>
+      <div className='ann-popup-root' ref={rootRef} tabIndex={-1}>
         <div className='ann-popup-head'>
-          <span className='ann-popup-icon' aria-hidden='true'>
-            <Megaphone size={19} />
-          </span>
           <div className='ann-popup-heading'>
             <div className='ann-popup-title'>
               {item.title || t('系统公告')}
@@ -70,44 +77,42 @@ export const AnnouncementDialog = ({
               {Number.isNaN(publishedAt.getTime())
                 ? null
                 : formatDateTimeString(publishedAt)}
-              {items.length > 1 && (
-                <span className='ann-popup-count'>
-                  {t('公告 {{i}} / {{n}}', { i: index + 1, n: items.length })}
-                </span>
-              )}
             </div>
           </div>
           <button
             type='button'
-            className='sx-notice-close'
+            className='ann-popup-close'
             onClick={onClose}
             aria-label={t('关闭公告')}
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
         <div className='ann-popup-body'>
-          <div className='ann-popup-card'>
-            <div
-              className='sx-notice-md'
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
-            {item.extra ? (
-              <div className='ann-popup-extra'>{item.extra}</div>
-            ) : null}
-          </div>
+          <div
+            className='sx-notice-md'
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+          {item.extra ? (
+            <div className='ann-popup-extra'>{item.extra}</div>
+          ) : null}
         </div>
 
         <div className='ann-popup-foot'>
           {items.length > 1 ? (
-            <button
-              type='button'
-              className='ann-popup-link'
-              onClick={onReadAll}
-            >
-              {t('全部标为已读')}
-            </button>
+            <div className='ann-popup-progress'>
+              <span>
+                {index + 1} / {items.length}
+              </span>
+              <button
+                type='button'
+                className='ann-popup-link'
+                onClick={onReadAll}
+              >
+                {t('全部标为已读')}
+              </button>
+            </div>
           ) : (
             <span />
           )}
@@ -119,7 +124,6 @@ export const AnnouncementDialog = ({
                 onClick={() => onGo(item)}
               >
                 {t('去看看')}
-                <ArrowRight size={14} />
               </button>
             )}
             <button
