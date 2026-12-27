@@ -911,26 +911,24 @@ body.v4-body {
 }
 .v4-bulb {
   position: absolute;
-  left: 50%;
-  top: 50%;
   width: 14px;
   height: 14px;
   margin: -7px 0 0 -7px;
   border-radius: 50%;
   opacity: 0;
-  transform: rotate(calc(var(--i) * 15deg)) translateY(calc(-1 * var(--bulb-r, 183px))) scale(0.7);
+  transform: scale(0.7);
   transition: opacity 0.14s ease, transform 0.14s ease;
   mix-blend-mode: screen;
 }
 .v4-bulb.is-gold {
   opacity: 1;
-  transform: rotate(calc(var(--i) * 15deg)) translateY(calc(-1 * var(--bulb-r, 183px))) scale(1.25);
+  transform: scale(1.25);
   background: radial-gradient(circle, #ffffff 0%, #fef08a 38%, rgba(245, 158, 11, 0.75) 68%, transparent 100%);
   box-shadow: 0 0 14px rgba(251, 191, 36, 0.95);
 }
 .v4-bulb.is-cyan {
   opacity: 0.95;
-  transform: rotate(calc(var(--i) * 15deg)) translateY(calc(-1 * var(--bulb-r, 183px))) scale(1.15);
+  transform: scale(1.15);
   background: radial-gradient(circle, #ffffff 0%, #bae6fd 42%, rgba(14, 165, 233, 0.75) 70%, transparent 100%);
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.9);
 }
@@ -985,9 +983,10 @@ body.v4-body {
   height: 24.4%;
   border-radius: 50%;
   padding: 8px;
-  background: radial-gradient(circle at 30% 24%, #ffffff 0%, #f7ecd2 30%, #d8ab4e 68%, #9e711f 100%);
+  /* 金圈四周明暗一致，打侧光会让按钮看起来偏向一边 */
+  background: radial-gradient(closest-side, #b9862f 84%, #f6e3b4 91%, #e2bb66 95%, #b07d2a 100%);
   box-shadow:
-    0 16px 34px -4px rgba(15, 23, 42, 0.48),
+    0 5px 20px rgba(15, 23, 42, 0.4),
     0 0 0 2px rgba(255, 255, 255, 0.88),
     0 0 26px rgba(245, 158, 11, 0.34),
     inset 0 2px 4px rgba(255, 255, 255, 0.95),
@@ -1058,7 +1057,7 @@ body.v4-body {
   background:
     radial-gradient(ellipse 72% 42% at 50% 14%, rgba(255, 255, 255, 0.55), transparent 64%),
     radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.75), transparent 52%),
-    radial-gradient(circle at 40% 28%, #3b82f6 0%, #1d4ed8 54%, #172554 100%);
+    radial-gradient(circle at 50% 30%, #3b82f6 0%, #1d4ed8 54%, #172554 100%);
   color: #ffffff;
   display: flex;
   flex-direction: column;

@@ -232,21 +232,19 @@
   let ledStep = 0;
   let ledTimer = null;
 
-  function syncBulbRadius() {
-    const ws = wheelStage();
-    if (!ws || !ws.clientWidth) return;
-    ws.style.setProperty('--bulb-r', `${(ws.clientWidth * 0.3525).toFixed(1)}px`);
-  }
+  // 外圈图里 24 颗灯珠的实际中心（占转盘宽高的百分比，从 12 点钟起顺时针）。
+  // 灯珠是画在图里的，并不严格等距；换外圈图时要重新量这张表。
+  const BULB_POS = [
+    [49.99, 13.38], [59.4, 14.63], [68.2, 18.28], [75.69, 24.07], [81.54, 31.73], [85.23, 40.6],
+    [86.46, 50.0], [85.22, 59.41], [81.52, 68.3], [75.66, 76.06], [68.02, 81.73], [59.33, 85.38],
+    [50.01, 86.66], [40.72, 85.37], [32.02, 81.75], [24.33, 76.1], [18.52, 68.29], [14.83, 59.41],
+    [13.6, 50.01], [14.79, 40.61], [18.48, 31.77], [24.38, 24.04], [31.81, 18.32], [40.65, 14.63],
+  ];
 
   function initBulbs() {
     const host = document.getElementById('bulb-glow-ring');
     if (!host) return;
-    host.innerHTML = Array.from({ length: 24 }, (_, i) => `<span class="v4-bulb" style="--i:${i}"></span>`).join('');
-    syncBulbRadius();
-    window.addEventListener('resize', syncBulbRadius);
-    if (typeof ResizeObserver === 'function' && wheelStage()) {
-      new ResizeObserver(syncBulbRadius).observe(wheelStage());
-    }
+    host.innerHTML = BULB_POS.map(([x, y]) => `<span class="v4-bulb" style="left:${x}%;top:${y}%"></span>`).join('');
     if (!reducedMotion()) runBulbs('idle');
   }
 
