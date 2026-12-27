@@ -155,7 +155,7 @@ export const useLogsData = () => {
     token_name: initialTokenName,
     model_name: '',
     channel: '',
-    group: '',
+    group: undefined,
     request_id: '',
     dateRange: [
       timestamp2string(defaultStartTimestamp),

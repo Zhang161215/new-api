@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { Form, Skeleton, Tooltip } from '@douyinfe/semi-ui';
 import {
@@ -21,7 +21,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { DATE_RANGE_PRESETS } from '../../../constants/console.constants';
-import { renderQuota, timestamp2string } from '../../../helpers';
+import { API, renderQuota, timestamp2string } from '../../../helpers';
 import { useMinimumLoadingTime } from '../../../hooks/common/useMinimumLoadingTime';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 
@@ -75,6 +75,21 @@ function countActiveFilters(values, isAdminUser) {
   return count;
 }
 
+// 管理员能选后台所有分组，普通用户只能选自己可用的分组
+async function fetchGroupNames(isAdminUser) {
+  const res = await API.get(
+    isAdminUser ? '/api/group/' : '/api/user/self/groups',
+  );
+  if (!res?.data?.success || !res.data.data) return [];
+  const names = Array.isArray(res.data.data)
+    ? res.data.data
+    : Object.keys(res.data.data);
+  // auto 只是令牌上的选项，日志里记的是实际用到的分组
+  return names
+    .filter((name) => name && name !== 'auto')
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+}
+
 const LogsFilters = ({
   formInitValues,
   setFormApi,
@@ -114,6 +129,18 @@ const LogsFilters = ({
   const [activeFilterCount, setActiveFilterCount] = useState(() =>
     countActiveFilters(formInitValues, isAdminUser),
   );
+
+  const [groupNames, setGroupNames] = useState([]);
+  const [groupSearch, setGroupSearch] = useState('');
+  useEffect(() => {
+    let alive = true;
+    fetchGroupNames(isAdminUser)
+      .then((names) => alive && setGroupNames(names))
+      .catch(() => {}); // 拿不到列表时仍可手动输入分组名
+    return () => {
+      alive = false;
+    };
+  }, [isAdminUser]);
 
   const showSkeleton = useMinimumLoadingTime(loadingStat);
   const needSkeleton = !showStat || showSkeleton;
@@ -155,11 +182,12 @@ const LogsFilters = ({
       'token_name',
       'model_name',
       'channel',
-      'group',
       'request_id',
     ].forEach((field) => {
       formApi.setValue(field, '');
     });
+    // 下拉框要清成 undefined，空字符串会被当成选中了一项，占位文字不显示
+    formApi.setValue('group', undefined);
     formApi.setValue('logType', '0');
     setLogType(0);
     setActiveFilterCount(0);
@@ -191,6 +219,40 @@ const LogsFilters = ({
       { value: '9', label: t('登录') },
     ],
     [t, isAdminUser],
+  );
+
+  const groupOptions = useMemo(() => {
+    const keyword = groupSearch.trim();
+    const names = groupNames.filter((name) =>
+      name.toLowerCase().includes(keyword.toLowerCase()),
+    );
+    if (keyword && !names.includes(keyword)) names.push(keyword);
+    return names.map((name) => ({ value: name, label: name }));
+  }, [groupNames, groupSearch]);
+
+  const groupSelect = (
+    <Form.Select
+      field='group'
+      placeholder={t('分组')}
+      className='w-full'
+      showClear
+      pure
+      size='small'
+      // 改名或删除过的分组不在列表里，输入旧名字也能查以前的日志
+      // （Semi 的 allowCreate 不认异步加载的选项，这里自己过滤）
+      filter
+      remote
+      onSearch={setGroupSearch}
+      onDropdownVisibleChange={(visible) => !visible && setGroupSearch('')}
+      dropdownMatchSelectWidth={false}
+      dropdownStyle={{ maxWidth: 320 }}
+      optionList={groupOptions}
+      onChange={() => {
+        setTimeout(() => {
+          refresh();
+        }, 0);
+      }}
+    />
   );
 
   const metricsBlock = (
@@ -392,13 +454,7 @@ const LogsFilters = ({
                 pure
                 size='small'
               />
-              <Form.Input
-                field='group'
-                placeholder={t('分组')}
-                showClear
-                pure
-                size='small'
-              />
+              {groupSelect}
               <Form.Select
                 field='logType'
                 placeholder={t('所有类型')}
@@ -462,7 +518,7 @@ const LogsFilters = ({
         <>
           {/* Row 1: 极简单行筛选栏 + 展开折叠 */}
           <div className='ul-filters-wrap'>
-            <div className='ul-filter-row'>
+            <div className={`ul-filter-row${isAdminUser ? ' is-admin' : ''}`}>
               <Form.DatePicker
                 field='dateRange'
                 className='w-full'
@@ -486,13 +542,17 @@ const LogsFilters = ({
                 size='small'
               />
 
-              <Form.Input
-                field='group'
-                placeholder={t('分组')}
-                showClear
-                pure
-                size='small'
-              />
+              {groupSelect}
+
+              {isAdminUser && (
+                <Form.Input
+                  field='channel'
+                  placeholder={t('渠道 ID')}
+                  showClear
+                  pure
+                  size='small'
+                />
+              )}
 
               <Form.Select
                 field='logType'
@@ -526,7 +586,7 @@ const LogsFilters = ({
 
             {/* 展开后的次级筛选条件 */}
             {expanded && (
-              <div className='ul-filter-extra'>
+              <div className={`ul-filter-extra${isAdminUser ? ' is-admin' : ''}`}>
                 <Form.Input
                   field='token_name'
                   placeholder={t('令牌名称')}
@@ -542,22 +602,13 @@ const LogsFilters = ({
                   size='small'
                 />
                 {isAdminUser && (
-                  <>
-                    <Form.Input
-                      field='channel'
-                      placeholder={t('渠道 ID')}
-                      showClear
-                      pure
-                      size='small'
-                    />
-                    <Form.Input
-                      field='username'
-                      placeholder={t('用户名称')}
-                      showClear
-                      pure
-                      size='small'
-                    />
-                  </>
+                  <Form.Input
+                    field='username'
+                    placeholder={t('用户名称')}
+                    showClear
+                    pure
+                    size='small'
+                  />
                 )}
               </div>
             )}

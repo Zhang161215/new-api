@@ -49,12 +49,21 @@
   align-items: center;
 }
 
+/* 管理员多一个渠道 ID，放在日志类型前面 */
+.ul-filter-row.is-admin {
+  grid-template-columns: minmax(400px, 2fr) minmax(120px, 1fr) minmax(130px, 1fr) minmax(110px, 0.7fr) 140px auto;
+}
+
 .ul-filter-extra {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   align-items: center;
   padding-top: 2px;
+}
+
+.ul-filter-extra.is-admin {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .ul-filters-wrap .semi-input-wrapper,
@@ -83,6 +92,17 @@
   padding-right: 4px;
   display: flex;
   align-items: center;
+}
+
+/* 可搜索下拉框里的输入框不再套一层边框 */
+.ul-filters-wrap .semi-select .semi-input-wrapper,
+.ul-m-filter-panel .semi-select .semi-input-wrapper {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 0;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .ul-filters-wrap .semi-input-wrapper:hover,
@@ -841,6 +861,46 @@ body[theme-mode='dark'] .ul-cache-hit-badge {
 
   .ul-filter-extra {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 管理员多一个筛选框，更早换行；第二行放模型、分组、类型、渠道 */
+@container ul-filters (max-width: 1080px) {
+  .ul-filter-row.is-admin {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    grid-template-areas:
+      'date date date date more'
+      'model group channel type type';
+  }
+
+  .ul-filter-row.is-admin > :nth-child(1) {
+    grid-area: date;
+  }
+  .ul-filter-row.is-admin > :nth-child(2) {
+    grid-area: model;
+  }
+  .ul-filter-row.is-admin > :nth-child(3) {
+    grid-area: group;
+  }
+  .ul-filter-row.is-admin > :nth-child(4) {
+    grid-area: channel;
+  }
+  .ul-filter-row.is-admin > :nth-child(5) {
+    grid-area: type;
+  }
+  .ul-filter-row.is-admin > :nth-child(6) {
+    grid-area: more;
+  }
+}
+
+@container ul-filters (max-width: 560px) {
+  .ul-filter-row.is-admin {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date date date'
+      'model model model'
+      'group channel channel'
+      'type type more';
   }
 }
 
