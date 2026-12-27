@@ -135,7 +135,7 @@ const PageLayout = () => {
       }
       linkElement.type = 'image/png';
       linkElement.sizes = '32x32';
-      linkElement.href = '/favicon-32.png?v=20260918c';
+      linkElement.href = '/favicon-32.png?v=20261227';
     }
   }, []);
 
