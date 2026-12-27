@@ -40,6 +40,20 @@ import { parseUpstreamUpdateMeta } from './upstreamUpdateUtils';
 import { Modal, Button } from '@douyinfe/semi-ui';
 import { openCodexUsageModal } from '../../components/table/channels/modals/CodexUsageModal';
 
+// 排序方式 → 接口参数；分组排序时同组内由后端按优先级排
+const SORT_QUERY = {
+  priority: 'id_sort=false',
+  id: 'id_sort=true',
+  group: 'id_sort=false&sort_by=group&sort_order=asc',
+};
+export const SORT_MODE_KEY = 'channel-sort-mode';
+const readSortMode = () => {
+  const saved = localStorage.getItem(SORT_MODE_KEY);
+  if (saved in SORT_QUERY) return saved;
+  // 兼容以前的「使用ID排序」开关
+  return localStorage.getItem('id-sort') === 'true' ? 'id' : 'priority';
+};
+
 export const useChannelsData = () => {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -48,7 +62,7 @@ export const useChannelsData = () => {
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activePage, setActivePage] = useState(1);
-  const [idSort, setIdSort] = useState(false);
+  const [sortMode, setSortMode] = useState('priority');
   const [searching, setSearching] = useState(false);
   const [pageSize, setPageSize] = useState(ITEMS_PER_PAGE);
   const [channelCount, setChannelCount] = useState(0);
@@ -68,6 +82,7 @@ export const useChannelsData = () => {
 
   // Column visibility states
   const [visibleColumns, setVisibleColumns] = useState({});
+  const [showColumnSelector, setShowColumnSelector] = useState(false);
 
   // Status filter
   const [statusFilter, setStatusFilter] = useState(
@@ -145,7 +160,7 @@ export const useChannelsData = () => {
 
   // Initialize from localStorage
   useEffect(() => {
-    const localIdSort = localStorage.getItem('id-sort') === 'true';
+    const localSortMode = readSortMode();
     const localPageSize =
       parseInt(localStorage.getItem('page-size')) || ITEMS_PER_PAGE;
     const localEnableTagMode =
@@ -153,12 +168,12 @@ export const useChannelsData = () => {
     const localEnableBatchDelete =
       localStorage.getItem('enable-batch-delete') === 'true';
 
-    setIdSort(localIdSort);
+    setSortMode(localSortMode);
     setPageSize(localPageSize);
     setEnableTagMode(localEnableTagMode);
     setEnableBatchDelete(localEnableBatchDelete);
 
-    loadChannels(1, localPageSize, localIdSort, localEnableTagMode)
+    loadChannels(1, localPageSize, localSortMode, localEnableTagMode)
       .then()
       .catch((reason) => {
         showError(reason);
@@ -220,6 +235,14 @@ export const useChannelsData = () => {
 
   const handleColumnVisibilityChange = (columnKey, checked) => {
     const updatedColumns = { ...visibleColumns, [columnKey]: checked };
+    setVisibleColumns(updatedColumns);
+  };
+
+  const handleSelectAll = (checked) => {
+    const updatedColumns = {};
+    Object.values(COLUMN_KEYS).forEach((key) => {
+      updatedColumns[key] = checked;
+    });
     setVisibleColumns(updatedColumns);
   };
 
@@ -314,7 +337,7 @@ export const useChannelsData = () => {
   const loadChannels = async (
     page,
     pageSize,
-    idSort,
+    sortMode,
     enableTagMode,
     typeKey = activeTypeKey,
     statusF,
@@ -330,7 +353,7 @@ export const useChannelsData = () => {
         statusF,
         page,
         pageSize,
-        idSort,
+        sortMode,
       );
       setLoading(false);
       return;
@@ -341,7 +364,7 @@ export const useChannelsData = () => {
     const typeParam = typeKey !== 'all' ? `&type=${typeKey}` : '';
     const statusParam = statusF !== 'all' ? `&status=${statusF}` : '';
     const res = await API.get(
-      `/api/channel/?p=${page}&page_size=${pageSize}&id_sort=${idSort}&tag_mode=${enableTagMode}${typeParam}${statusParam}`,
+      `/api/channel/?p=${page}&page_size=${pageSize}&${SORT_QUERY[sortMode]}&tag_mode=${enableTagMode}${typeParam}${statusParam}`,
     );
 
     if (res === undefined || reqId !== requestCounter.current) {
@@ -373,7 +396,7 @@ export const useChannelsData = () => {
     statusF = statusFilter,
     page = 1,
     pageSz = pageSize,
-    sortFlag = idSort,
+    sortFlag = sortMode,
   ) => {
     const { searchKeyword, searchGroup, searchModel } = getFormValues();
     setSearching(true);
@@ -394,7 +417,7 @@ export const useChannelsData = () => {
       const typeParam = typeKey !== 'all' ? `&type=${typeKey}` : '';
       const statusParam = statusF !== 'all' ? `&status=${statusF}` : '';
       const res = await API.get(
-        `/api/channel/search?keyword=${encodeURIComponent(searchKeyword)}&group=${encodeURIComponent(searchGroup)}&model=${encodeURIComponent(searchModel)}&id_sort=${sortFlag}&tag_mode=${enableTagMode}&p=${page}&page_size=${pageSz}${typeParam}${statusParam}`,
+        `/api/channel/search?keyword=${encodeURIComponent(searchKeyword)}&group=${encodeURIComponent(searchGroup)}&model=${encodeURIComponent(searchModel)}&${SORT_QUERY[sortFlag]}&tag_mode=${enableTagMode}&p=${page}&page_size=${pageSz}${typeParam}${statusParam}`,
       );
       // 边输入边查，先发的请求可能后返回，只认最后一次
       if (reqId !== requestCounter.current) return;
@@ -422,7 +445,7 @@ export const useChannelsData = () => {
   const refresh = async (page = activePage) => {
     const { searchKeyword, searchGroup, searchModel } = getFormValues();
     if (searchKeyword === '' && searchGroup === '' && searchModel === '') {
-      await loadChannels(page, pageSize, idSort, enableTagMode);
+      await loadChannels(page, pageSize, sortMode, enableTagMode);
     } else {
       await searchChannels(
         enableTagMode,
@@ -430,7 +453,7 @@ export const useChannelsData = () => {
         statusFilter,
         page,
         pageSize,
-        idSort,
+        sortMode,
       );
     }
   };
@@ -524,7 +547,7 @@ export const useChannelsData = () => {
     const { searchKeyword, searchGroup, searchModel } = getFormValues();
     setActivePage(page);
     if (searchKeyword === '' && searchGroup === '' && searchModel === '') {
-      loadChannels(page, pageSize, idSort, enableTagMode).then(() => {});
+      loadChannels(page, pageSize, sortMode, enableTagMode).then(() => {});
     } else {
       searchChannels(
         enableTagMode,
@@ -532,7 +555,7 @@ export const useChannelsData = () => {
         statusFilter,
         page,
         pageSize,
-        idSort,
+        sortMode,
       );
     }
   };
@@ -543,7 +566,7 @@ export const useChannelsData = () => {
     setActivePage(1);
     const { searchKeyword, searchGroup, searchModel } = getFormValues();
     if (searchKeyword === '' && searchGroup === '' && searchModel === '') {
-      loadChannels(1, size, idSort, enableTagMode)
+      loadChannels(1, size, sortMode, enableTagMode)
         .then()
         .catch((reason) => {
           showError(reason);
@@ -555,7 +578,7 @@ export const useChannelsData = () => {
         statusFilter,
         1,
         size,
-        idSort,
+        sortMode,
       );
     }
   };
@@ -1147,7 +1170,7 @@ export const useChannelsData = () => {
     pageSize,
     channelCount,
     groupOptions,
-    idSort,
+    sortMode,
     enableTagMode,
     enableBatchDelete,
     statusFilter,
@@ -1172,6 +1195,9 @@ export const useChannelsData = () => {
 
     // Column states
     visibleColumns,
+    showColumnSelector,
+    setShowColumnSelector,
+    handleSelectAll,
     COLUMN_KEYS,
 
     // Type tab states
@@ -1249,7 +1275,7 @@ export const useChannelsData = () => {
     getDefaultColumnVisibility,
 
     // Setters
-    setIdSort,
+    setSortMode,
     setEnableTagMode,
     setEnableBatchDelete,
     setStatusFilter,

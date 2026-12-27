@@ -30,13 +30,12 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconMore } from '@douyinfe/semi-icons';
 import {
+  isRoot,
   renderGroup,
   renderNumber,
   renderQuota,
-  timestamp2string,
 } from '../../../helpers';
-
-const renderTimestamp = (text) => (text ? timestamp2string(text) : '-');
+import { TimeText } from '../tokens/TokensColumnDefs';
 
 /**
  * Render user role
@@ -71,38 +70,57 @@ const renderRole = (role, t) => {
 };
 
 /**
- * Render username with remark
+ * 用户名，下面小字放显示名称、邮箱和备注
  */
 const renderUsername = (text, record) => {
-  const remark = record.remark;
-  if (!remark) {
-    return <span>{text}</span>;
-  }
-  const maxLen = 10;
-  const displayRemark =
-    remark.length > maxLen ? remark.slice(0, maxLen) + '…' : remark;
+  const { remark, email } = record;
+  const displayName =
+    record.display_name && record.display_name !== text
+      ? record.display_name
+      : '';
   return (
-    <Space spacing={2}>
-      <span>{text}</span>
-      <Tooltip content={remark} position='top' showArrow>
-        <Tag color='white' shape='circle' className='!text-xs'>
-          <div className='flex items-center gap-1'>
-            <div
-              className='w-2 h-2 flex-shrink-0 rounded-full'
-              style={{ backgroundColor: '#10b981' }}
-            />
-            {displayRemark}
-          </div>
-        </Tag>
-      </Tooltip>
-    </Space>
+    <div className='flex flex-col' style={{ maxWidth: 220 }}>
+      <Typography.Text
+        strong
+        ellipsis={{ showTooltip: true }}
+        style={{ maxWidth: 220 }}
+      >
+        {text}
+      </Typography.Text>
+      {displayName || email ? (
+        <Typography.Text
+          type='tertiary'
+          size='small'
+          ellipsis={{ showTooltip: true }}
+          style={{ maxWidth: 220 }}
+        >
+          {[displayName, email].filter(Boolean).join(' · ')}
+        </Typography.Text>
+      ) : null}
+      {remark ? (
+        <div className='flex items-center gap-1'>
+          <span
+            className='h-2 w-2 flex-shrink-0 rounded-full'
+            style={{ backgroundColor: '#10b981' }}
+          />
+          <Typography.Text
+            type='secondary'
+            size='small'
+            ellipsis={{ showTooltip: true }}
+            style={{ maxWidth: 206 }}
+          >
+            {remark}
+          </Typography.Text>
+        </div>
+      ) : null}
+    </div>
   );
 };
 
 /**
  * Render user statistics
  */
-const renderStatistics = (text, record, showEnableDisableModal, t) => {
+const renderStatistics = (record, t) => {
   const isDeleted = record.DeletedAt !== null;
 
   // Determine tag text & color like original status column
@@ -146,7 +164,8 @@ const renderQuotaUsage = (text, record, t) => {
   const used = parseInt(record.used_quota) || 0;
   const remain = parseInt(record.quota) || 0;
   const total = used + remain;
-  const percent = total > 0 ? (remain / total) * 100 : 0;
+  const percent =
+    total > 0 ? Math.min(100, Math.max(0, (remain / total) * 100)) : 0;
   const popoverContent = (
     <div className='text-xs p-2'>
       <Paragraph copyable={{ content: renderQuota(used) }}>
@@ -162,17 +181,26 @@ const renderQuotaUsage = (text, record, t) => {
   );
   return (
     <Popover content={popoverContent} position='top'>
-      <Tag color='white' shape='circle'>
-        <div className='flex flex-col items-end'>
-          <span className='text-xs leading-none'>{`${renderQuota(remain)} / ${renderQuota(total)}`}</span>
-          <Progress
-            percent={percent}
-            aria-label='quota usage'
-            format={() => `${percent.toFixed(0)}%`}
-            style={{ width: '100%', marginTop: '1px', marginBottom: 0 }}
-          />
+      <div className='tabular-nums' style={{ width: 120 }}>
+        <div className='flex items-baseline justify-between gap-2 whitespace-nowrap'>
+          <span
+            className={
+              remain > 0 ? 'text-semi-color-text-0' : 'text-semi-color-danger'
+            }
+          >
+            {renderQuota(remain)}
+          </span>
+          <span className='text-xs text-semi-color-text-2'>
+            {renderQuota(total)}
+          </span>
         </div>
-      </Tag>
+        <Progress
+          percent={percent}
+          showInfo={false}
+          aria-label='quota usage'
+          style={{ width: '100%', marginTop: 4, marginBottom: 0 }}
+        />
+      </div>
     </Popover>
   );
 };
@@ -188,8 +216,8 @@ const renderInviteInfo = (text, record, t) => {
       ? record.invited_total
       : record.aff_count;
   return (
-    <div>
-      <Space spacing={1}>
+    <div className='flex flex-col items-start gap-1'>
+      <Space spacing={2}>
         <Tooltip content={t('邀请总数（实时统计，含已注销/删除用户）')}>
           <Tag color='white' shape='circle' className='!text-xs'>
             {t('邀请')}: {renderNumber(invitedCount)}
@@ -198,15 +226,25 @@ const renderInviteInfo = (text, record, t) => {
         <Tag color='white' shape='circle' className='!text-xs'>
           {t('收益')}: {renderQuota(record.aff_history_quota)}
         </Tag>
-        <Tag color='white' shape='circle' className='!text-xs'>
-          {record.inviter_id === 0
-            ? t('无邀请人')
-            : `${t('邀请人')}: ${record.inviter_id}`}
-        </Tag>
       </Space>
+      {record.inviter_id ? (
+        <Tag color='white' shape='circle' className='!text-xs'>
+          {t('邀请人')}: {record.inviter_id}
+        </Tag>
+      ) : null}
     </div>
   );
 };
+
+// 注册和最后登录合成一列，悬停看完整时间
+const renderTimes = (record, t) => (
+  <div className='grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 whitespace-nowrap text-xs'>
+    <span className='text-semi-color-text-2'>{t('注册')}</span>
+    <TimeText ts={record.created_at} t={t} />
+    <span className='text-semi-color-text-2'>{t('登录')}</span>
+    <TimeText ts={record.last_login_at} t={t} />
+  </div>
+);
 
 /**
  * Render operations column
@@ -232,6 +270,10 @@ const renderOperations = (
   if (record.DeletedAt !== null) {
     return <></>;
   }
+
+  // 后端规则：超级管理员不能被禁用、注销；提升降级只有超级管理员能做
+  const root = isRoot();
+  const manageable = record.role < 100 && (root || record.role < 10);
 
   const moreMenu = [
     {
@@ -265,20 +307,22 @@ const renderOperations = (
       name: t('重置 2FA'),
       onClick: () => showResetTwoFAModal(record),
     },
-    {
-      node: 'divider',
-    },
-    {
-      node: 'item',
-      name: t('注销'),
-      type: 'danger',
-      onClick: () => showDeleteModal(record),
-    },
+    ...(manageable
+      ? [
+          { node: 'divider' },
+          {
+            node: 'item',
+            name: t('注销'),
+            type: 'danger',
+            onClick: () => showDeleteModal(record),
+          },
+        ]
+      : []),
   ];
 
   return (
     <Space>
-      {record.status === 1 ? (
+      {!manageable ? null : record.status === 1 ? (
         <Button
           type='danger'
           size='small'
@@ -304,22 +348,31 @@ const renderOperations = (
       >
         {t('编辑')}
       </Button>
-      <Button
-        type='warning'
-        size='small'
-        onClick={() => showPromoteModal(record)}
-      >
-        {t('提升')}
-      </Button>
-      <Button
-        type='secondary'
-        size='small'
-        onClick={() => showDemoteModal(record)}
-      >
-        {t('降级')}
-      </Button>
+      {root && record.role < 10 ? (
+        <Button
+          type='warning'
+          size='small'
+          onClick={() => showPromoteModal(record)}
+        >
+          {t('提升')}
+        </Button>
+      ) : null}
+      {root && record.role === 10 ? (
+        <Button
+          type='secondary'
+          size='small'
+          onClick={() => showDemoteModal(record)}
+        >
+          {t('降级')}
+        </Button>
+      ) : null}
       <Dropdown menu={moreMenu} trigger='click' position='bottomRight'>
-        <Button type='tertiary' size='small' icon={<IconMore />} />
+        <Button
+          type='tertiary'
+          size='small'
+          icon={<IconMore />}
+          aria-label={t('更多')}
+        />
       </Dropdown>
     </Space>
   );
@@ -355,8 +408,7 @@ export const getUsersColumns = ({
     {
       title: t('状态'),
       dataIndex: 'info',
-      render: (text, record, index) =>
-        renderStatistics(text, record, showEnableDisableModal, t),
+      render: (_, record) => renderStatistics(record, t),
     },
     {
       title: t('剩余额度/总额度'),
@@ -378,25 +430,19 @@ export const getUsersColumns = ({
       },
     },
     {
+      title: t('时间'),
+      dataIndex: 'created_at',
+      render: (_, record) => renderTimes(record, t),
+    },
+    {
       title: t('邀请信息'),
       dataIndex: 'invite',
       render: (text, record, index) => renderInviteInfo(text, record, t),
     },
     {
-      title: t('创建时间'),
-      dataIndex: 'created_at',
-      render: renderTimestamp,
-    },
-    {
-      title: t('最后登录'),
-      dataIndex: 'last_login_at',
-      render: renderTimestamp,
-    },
-    {
-      title: '',
+      title: t('操作'),
       dataIndex: 'operate',
       fixed: 'right',
-      width: 200,
       render: (text, record, index) =>
         renderOperations(text, record, {
           setEditingUser,

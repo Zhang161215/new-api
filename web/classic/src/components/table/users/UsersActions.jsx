@@ -19,18 +19,47 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { Button } from '@douyinfe/semi-ui';
+import { LayoutGrid, Table2 } from 'lucide-react';
 
-const UsersActions = ({ setShowAddUser, t }) => {
-  // Add new user
-  const handleAddUser = () => {
-    setShowAddUser(true);
-  };
-
+const UsersActions = ({
+  setShowAddUser,
+  refresh,
+  view,
+  setView,
+  isMobile,
+  t,
+}) => {
+  const cardView = view === 'card';
   return (
-    <div className='flex gap-2 w-full md:w-auto order-2 md:order-1'>
-      <Button className='w-full md:w-auto' onClick={handleAddUser} size='small'>
+    <div className='flex gap-2 w-full md:w-auto'>
+      <Button
+        size='small'
+        theme='light'
+        type='primary'
+        className='w-full md:w-auto'
+        onClick={() => setShowAddUser(true)}
+      >
         {t('添加用户')}
       </Button>
+      <Button
+        size='small'
+        type='tertiary'
+        className='w-full md:w-auto'
+        onClick={() => refresh()}
+      >
+        {t('刷新')}
+      </Button>
+      {/* 手机固定用卡片，不需要切换 */}
+      {!isMobile ? (
+        <Button
+          size='small'
+          type='tertiary'
+          icon={cardView ? <Table2 size={14} /> : <LayoutGrid size={14} />}
+          onClick={() => setView(cardView ? 'table' : 'card')}
+        >
+          {cardView ? t('表格视图') : t('卡片视图')}
+        </Button>
+      ) : null}
     </div>
   );
 };

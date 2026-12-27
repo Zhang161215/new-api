@@ -4589,14 +4589,15 @@
     "点击查看该用户用量与令牌分布": "Click to inspect this user's usage and tokens",
     "返回用户排行": "Back to Top Users",
     "卡片视图": "Card view",
-    "复制渠道": "Duplicate channel",
-    "多密钥：轮询": "Multi-key: round robin",
-    "多密钥：随机": "Multi-key: random",
-    "按 ID 排序": "Sort by ID",
-    "按优先级排序": "Sort by priority",
-    "按模型筛选": "Filter by model",
-    "标签模式": "Tag mode",
-    "点击复制": "Click to copy",
-    "选择模型测试": "Test a specific model"
+    "排序方式": "Sort by",
+    "该标签下所有渠道都会启用，包括手动禁用和自动禁用的": "Every channel under this tag will be enabled, including manually and automatically disabled ones",
+    "该标签下所有渠道都会禁用": "Every channel under this tag will be disabled",
+    "全部角色": "All roles",
+    "最新注册": "Newest first",
+    "最近登录": "Last login",
+    "余额从高到低": "Balance: high to low",
+    "余额从低到高": "Balance: low to high",
+    "按分组排序": "By group",
+    "按用户名排序": "By username"
   }
 }

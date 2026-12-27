@@ -18,8 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useMemo, useState } from 'react';
-import { Empty } from '@douyinfe/semi-ui';
+import { Empty, Spin } from '@douyinfe/semi-ui';
 import CardTable from '../../common/ui/CardTable';
+import CardField from '../../common/ui/CardField';
 import {
   IllustrationNoResult,
   IllustrationNoResultDark,
@@ -35,16 +36,58 @@ import UserSubscriptionsModal from './modals/UserSubscriptionsModal';
 import UserInvitesModal from './modals/UserInvitesModal';
 import UserReceiptsModal from './modals/UserReceiptsModal';
 
+// 卡片视图里的一张用户卡，各字段直接复用表格列的渲染
+const UserCard = ({ record, columns, t }) => {
+  const cell = (key) => {
+    const col = columns.find((c) => (c.key || c.dataIndex) === key);
+    const value = record[col.dataIndex];
+    return col.render ? col.render(value, record) : value;
+  };
+  const active = record.status === 1 && record.DeletedAt === null;
+  return (
+    <div
+      className='flex flex-col gap-3 rounded-xl border border-semi-color-border p-4'
+      style={{
+        background: active
+          ? 'var(--semi-color-bg-0)'
+          : 'var(--semi-color-fill-0)',
+      }}
+    >
+      <div className='flex items-start justify-between gap-2'>
+        <div className='flex min-w-0 items-start gap-2'>
+          <span className='text-semi-color-text-2'>#{record.id}</span>
+          {cell('username')}
+        </div>
+        {cell('info')}
+      </div>
+      <div className='flex flex-wrap items-center gap-2'>
+        {cell('group')}
+        {cell('role')}
+      </div>
+      <div className='grid grid-cols-2 gap-3'>
+        <CardField label={t('剩余额度/总额度')}>
+          {cell('quota_usage')}
+        </CardField>
+        <CardField label={t('时间')}>{cell('created_at')}</CardField>
+      </div>
+      <CardField label={t('邀请信息')}>{cell('invite')}</CardField>
+      {record.DeletedAt === null ? (
+        <div className='mt-auto border-t border-semi-color-border pt-3'>
+          {cell('operate')}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 const UsersTable = (usersData) => {
   const {
     users,
     loading,
     activePage,
-    pageSize,
-    userCount,
     compactMode,
-    handlePageChange,
-    handlePageSizeChange,
+    view,
+    isMobile,
     handleRow,
     setEditingUser,
     setShowEditUser,
@@ -186,37 +229,50 @@ const UsersTable = (usersData) => {
       : columns;
   }, [compactMode, columns]);
 
+  const empty = (
+    <Empty
+      image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
+      darkModeImage={
+        <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
+      }
+      description={t('搜索无结果')}
+      style={{ padding: 30 }}
+    />
+  );
+
   return (
     <>
-      <CardTable
-        columns={tableColumns}
-        dataSource={users}
-        scroll={compactMode ? undefined : { x: 'max-content' }}
-        pagination={{
-          currentPage: activePage,
-          pageSize: pageSize,
-          total: userCount,
-          pageSizeOpts: [10, 20, 50, 100],
-          showSizeChanger: true,
-          onPageSizeChange: handlePageSizeChange,
-          onPageChange: handlePageChange,
-        }}
-        hidePagination={true}
-        loading={loading}
-        onRow={handleRow}
-        empty={
-          <Empty
-            image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
-            darkModeImage={
-              <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
-            }
-            description={t('搜索无结果')}
-            style={{ padding: 30 }}
-          />
-        }
-        className='overflow-hidden'
-        size='middle'
-      />
+      {isMobile || view === 'card' ? (
+        <Spin spinning={loading}>
+          {users.length === 0 ? (
+            <div className='min-h-[200px]'>{loading ? null : empty}</div>
+          ) : (
+            <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+              {users.map((record) => (
+                <UserCard
+                  key={record.id}
+                  record={record}
+                  columns={columns}
+                  t={t}
+                />
+              ))}
+            </div>
+          )}
+        </Spin>
+      ) : (
+        <CardTable
+          columns={tableColumns}
+          dataSource={users}
+          scroll={compactMode ? undefined : { x: 'max-content' }}
+          pagination={false}
+          hidePagination={true}
+          loading={loading}
+          onRow={handleRow}
+          empty={empty}
+          className='users-table rounded-xl overflow-hidden'
+          size='middle'
+        />
+      )}
 
       {/* Modal components */}
       <PromoteUserModal

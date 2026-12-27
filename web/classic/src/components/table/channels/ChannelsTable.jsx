@@ -24,28 +24,16 @@ import {
   IllustrationNoResultDark,
 } from '@douyinfe/semi-illustrations';
 import CardTable from '../../common/ui/CardTable';
-import {
-  BalanceCell,
-  getChannelsColumns,
-  GroupsCell,
-  NameCell,
-  NumberCell,
-  ResponseCell,
-  RowActions,
-  StatusCell,
-  TypeCell,
-} from './ChannelsColumnDefs';
+import CardField from '../../common/ui/CardField';
+import { getChannelsColumns } from './ChannelsColumnDefs';
 
-const Field = ({ label, children }) => (
-  <div className='min-w-0'>
-    <div className='mb-1 text-xs text-semi-color-text-2'>{label}</div>
-    {children}
-  </div>
-);
-
-// 卡片视图里的一张渠道卡
-const ChannelCard = ({ record, ctx, selected, onSelect }) => {
-  const { t } = ctx;
+// 卡片视图里的一张渠道卡，各字段直接复用表格列的渲染
+const ChannelCard = ({ record, columns, selected, onSelect, t }) => {
+  const cell = (key) => {
+    const col = columns.find((c) => c.key === key);
+    const value = record[col.dataIndex];
+    return col.render ? col.render(value, record) : value;
+  };
   return (
     <div
       className='flex flex-col gap-3 rounded-xl border border-semi-color-border p-4'
@@ -65,34 +53,24 @@ const ChannelCard = ({ record, ctx, selected, onSelect }) => {
               aria-label={record.name}
             />
           ) : null}
-          <TypeCell record={record} t={t} />
+          {cell('type')}
         </div>
-        <RowActions record={record} ctx={ctx} />
+        {cell('status')}
       </div>
-      <div className='flex items-start justify-between gap-3'>
-        <div className='min-w-0'>
-          <div className='text-xs tabular-nums text-semi-color-text-2'>
-            #{record.id}
-          </div>
-          <NameCell record={record} ctx={ctx} />
-        </div>
-        <StatusCell record={record} t={t} />
+      <div className='flex items-start gap-2 font-medium'>
+        <span className='text-semi-color-text-2'>#{record.id}</span>
+        {cell('name')}
       </div>
+      {cell('group')}
       <div className='grid grid-cols-2 gap-3'>
-        <Field label={t('优先级')}>
-          <NumberCell record={record} field='priority' ctx={ctx} />
-        </Field>
-        <Field label={t('权重')}>
-          <NumberCell record={record} field='weight' ctx={ctx} />
-        </Field>
-        <Field label={t('已用/剩余')}>
-          <BalanceCell record={record} ctx={ctx} />
-        </Field>
-        <Field label={t('响应时间')}>
-          <ResponseCell record={record} t={t} />
-        </Field>
+        <CardField label={t('优先级')}>{cell('priority')}</CardField>
+        <CardField label={t('权重')}>{cell('weight')}</CardField>
+        <CardField label={t('已用/剩余')}>{cell('balance')}</CardField>
+        <CardField label={t('响应时间')}>{cell('response_time')}</CardField>
       </div>
-      <GroupsCell record={record} t={t} />
+      <div className='mt-auto border-t border-semi-color-border pt-3'>
+        {cell('operate')}
+      </div>
     </div>
   );
 };
@@ -114,6 +92,7 @@ const ChannelsTable = (channelsData) => {
     t,
   } = channelsData;
   const busy = loading || searching;
+  const allColumns = getChannelsColumns(channelsData);
 
   const empty = (
     <Empty
@@ -138,7 +117,8 @@ const ChannelsTable = (channelsData) => {
               <ChannelCard
                 key={record.key}
                 record={record}
-                ctx={channelsData}
+                columns={allColumns}
+                t={t}
                 selected={selectedChannels.some((c) => c.id === record.id)}
                 onSelect={
                   enableBatchDelete
@@ -160,7 +140,7 @@ const ChannelsTable = (channelsData) => {
     );
   }
 
-  const columns = getChannelsColumns(channelsData)
+  const columns = allColumns
     .filter((c) => c.key === 'operate' || visibleColumns[c.key])
     .map((c) => {
       if (!compactMode) return c;
@@ -192,7 +172,7 @@ const ChannelsTable = (channelsData) => {
           : null
       }
       empty={empty}
-      className='token-table rounded-xl overflow-hidden'
+      className='channels-table rounded-xl overflow-hidden'
       size='middle'
       loading={busy}
     />

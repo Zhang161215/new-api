@@ -17,13 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API, showError, showSuccess } from '../../helpers';
 import { ITEMS_PER_PAGE } from '../../constants';
 import { useTableCompactMode } from '../common/useTableCompactMode';
 import { useSecureVerification } from '../common/useSecureVerification';
 import { securityResult, withProof } from '../../services/secureVerification';
+
+const EMPTY_FILTERS = {
+  keyword: '',
+  group: '',
+  role: '',
+  status: '',
+  sort: 'id:desc',
+};
 
 export const useUsersData = () => {
   const { t } = useTranslation();
@@ -44,8 +52,9 @@ export const useUsersData = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activePage, setActivePage] = useState(1);
-  const [pageSize, setPageSize] = useState(ITEMS_PER_PAGE);
-  const [searching, setSearching] = useState(false);
+  const [pageSize, setPageSize] = useState(
+    parseInt(localStorage.getItem('page-size')) || ITEMS_PER_PAGE,
+  );
   const [groupOptions, setGroupOptions] = useState([]);
   const [userCount, setUserCount] = useState(0);
 
@@ -56,27 +65,15 @@ export const useUsersData = () => {
     id: undefined,
   });
 
-  // Form initial values (support ?keyword= deep link from TicketUserContextPanel)
-  const initialKeyword =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('keyword') || ''
-      : '';
-  const formInitValues = {
-    searchKeyword: initialKeyword,
-    searchGroup: '',
-  };
-
-  // Form API reference
-  const [formApi, setFormApi] = useState(null);
-
-  // Get form values helper function
-  const getFormValues = () => {
-    const formValues = formApi ? formApi.getValues() : {};
-    return {
-      searchKeyword: formValues.searchKeyword || '',
-      searchGroup: formValues.searchGroup || '',
-    };
-  };
+  // 筛选条件；支持 ?keyword= 深链（工单的用户面板会带过来）
+  const [filters, setFilters] = useState(() => ({
+    ...EMPTY_FILTERS,
+    keyword: new URLSearchParams(window.location.search).get('keyword') || '',
+  }));
+  // 定时器和弹窗回调触发时要用最新的条件
+  const latest = useRef({ filters, pageSize });
+  const requestId = useRef(0);
+  const timer = useRef(null);
 
   // Set user format with key field
   const setUserFormat = (users) => {
@@ -86,61 +83,59 @@ export const useUsersData = () => {
     setUsers(users);
   };
 
-  // Load users data
-  const loadUsers = async (startIdx, pageSize) => {
-    setLoading(true);
-    const res = await API.get(`/api/user/?p=${startIdx}&page_size=${pageSize}`);
-    const { success, message, data } = res.data;
-    if (success) {
-      const newPageData = data.items;
-      setActivePage(data.page);
-      setUserCount(data.total);
-      setUserFormat(newPageData);
-    } else {
-      showError(message);
-    }
-    setLoading(false);
-  };
-
-  // Search users with keyword and group
-  const searchUsers = async (
-    startIdx,
-    pageSize,
-    searchKeyword = null,
-    searchGroup = null,
-  ) => {
-    // If no parameters passed, get values from form
-    if (searchKeyword === null || searchGroup === null) {
-      const formValues = getFormValues();
-      searchKeyword = formValues.searchKeyword;
-      searchGroup = formValues.searchGroup;
-    }
-
-    if (searchKeyword === '' && searchGroup === '') {
-      // If keyword is blank, load files instead
-      await loadUsers(startIdx, pageSize);
-      return;
-    }
-    setSearching(true);
+  const loadUsers = async (page) => {
+    clearTimeout(timer.current);
+    const id = ++requestId.current;
+    const { filters: f, pageSize: size } = latest.current;
+    const [sortBy, sortOrder] = f.sort.split(':');
     // 参数逐个编码：邮箱里的 +、关键词里的 & # 原样拼进 URL 会被后端读成空格或截断
     const query = new URLSearchParams({
-      keyword: searchKeyword,
-      group: searchGroup,
-      p: String(startIdx),
-      page_size: String(pageSize),
+      p: String(page),
+      page_size: String(size),
+      sort_by: sortBy,
+      sort_order: sortOrder,
     });
-    const res = await API.get(`/api/user/search?${query.toString()}`);
-    const { success, message, data } = res.data;
-    if (success) {
-      const newPageData = data.items;
-      setActivePage(data.page);
-      setUserCount(data.total);
-      setUserFormat(newPageData);
-    } else {
-      showError(message);
+    const keyword = f.keyword.trim();
+    const filtered = keyword || f.group || f.role || f.status;
+    if (filtered) {
+      query.set('keyword', keyword);
+      query.set('group', f.group);
+      query.set('role', f.role);
+      query.set('status', f.status);
     }
-    setSearching(false);
+    setLoading(true);
+    try {
+      const res = await API.get(
+        `/api/user/${filtered ? 'search' : ''}?${query.toString()}`,
+      );
+      // 已经发了更新的查询，这次的结果作废
+      if (id !== requestId.current) return;
+      const { success, message, data } = res.data;
+      if (success) {
+        setActivePage(data.page);
+        setUserCount(data.total);
+        setUserFormat(data.items);
+      } else {
+        showError(message);
+      }
+    } catch (error) {
+      if (id === requestId.current) showError(error);
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
   };
+
+  const search = () => loadUsers(1);
+
+  const updateFilters = (patch, delay = 0) => {
+    const next = { ...latest.current.filters, ...patch };
+    latest.current.filters = next;
+    setFilters(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(search, delay);
+  };
+
+  const resetFilters = () => updateFilters(EMPTY_FILTERS);
 
   // Manage user operations (promote, demote, enable, disable, delete)
   const MANAGE_DESCRIPTIONS = {
@@ -225,51 +220,33 @@ export const useUsersData = () => {
     );
   };
 
-  // Handle page change
   const handlePageChange = (page) => {
     setActivePage(page);
-    const { searchKeyword, searchGroup } = getFormValues();
-    if (searchKeyword === '' && searchGroup === '') {
-      loadUsers(page, pageSize).then();
-    } else {
-      searchUsers(page, pageSize, searchKeyword, searchGroup).then();
-    }
+    loadUsers(page);
   };
 
-  // Handle page size change
-  const handlePageSizeChange = async (size) => {
+  const handlePageSizeChange = (size) => {
     localStorage.setItem('page-size', size + '');
+    latest.current.pageSize = size;
     setPageSize(size);
-    setActivePage(1);
-    loadUsers(activePage, size)
-      .then()
-      .catch((reason) => {
-        showError(reason);
-      });
+    search();
   };
 
-  // Handle table row styling for disabled/deleted users
-  const handleRow = (record, index) => {
+  // 禁用、注销的整行变灰；--row-tint 给固定的操作列叠同样的颜色
+  const handleRow = (record) => {
     if (record.DeletedAt !== null || record.status !== 1) {
       return {
         style: {
-          background: 'var(--semi-color-disabled-border)',
+          background:
+            'linear-gradient(var(--semi-color-fill-0), var(--semi-color-fill-0)) var(--semi-color-bg-1)',
+          '--row-tint': 'var(--semi-color-fill-0)',
         },
       };
-    } else {
-      return {};
     }
+    return {};
   };
 
-  // Refresh data
-  const refresh = async (page = activePage) => {
-    const { searchKeyword, searchGroup } = getFormValues();
-    if (searchKeyword === '' && searchGroup === '') {
-      await loadUsers(page, pageSize);
-    } else {
-      await searchUsers(page, pageSize, searchKeyword, searchGroup);
-    }
-  };
+  const refresh = (page = activePage) => loadUsers(page);
 
   // Fetch groups data
   const fetchGroups = async () => {
@@ -301,25 +278,10 @@ export const useUsersData = () => {
     });
   };
 
-  // Initialize data on component mount
   useEffect(() => {
-    if (initialKeyword) {
-      setLoading(true);
-      searchUsers(1, pageSize, initialKeyword, '')
-        .catch((reason) => {
-          showError(reason);
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    } else {
-      loadUsers(0, pageSize)
-        .then()
-        .catch((reason) => {
-          showError(reason);
-        });
-    }
-    fetchGroups().then();
+    search();
+    fetchGroups();
+    return () => clearTimeout(timer.current);
   }, []);
 
   return {
@@ -330,7 +292,6 @@ export const useUsersData = () => {
     activePage,
     pageSize,
     userCount,
-    searching,
     groupOptions,
 
     // Modal state
@@ -341,18 +302,17 @@ export const useUsersData = () => {
     setShowEditUser,
     setEditingUser,
 
-    // Form state
-    formInitValues,
-    formApi,
-    setFormApi,
+    // Filter state
+    filters,
+    updateFilters,
+    resetFilters,
+    search,
 
     // UI state
     compactMode,
     setCompactMode,
 
     // Actions
-    loadUsers,
-    searchUsers,
     manageUser,
     resetUserPasskey,
     resetUserTwoFA,
@@ -362,7 +322,6 @@ export const useUsersData = () => {
     refresh,
     closeAddUser,
     closeEditUser,
-    getFormValues,
 
     // Translation
     t,

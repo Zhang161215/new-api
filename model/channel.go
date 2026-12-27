@@ -92,6 +92,7 @@ var channelSortColumns = map[string]string{
 	"balance":       "balance",
 	"response_time": "response_time",
 	"test_time":     "test_time",
+	"group":         "group",
 }
 
 func NewChannelSortOptions(sortBy string, sortOrder string, idSort bool) ChannelSortOptions {
@@ -118,10 +119,18 @@ func (options ChannelSortOptions) Apply(query *gorm.DB) *gorm.DB {
 			// Routing treats a missing priority as zero on every database.
 			column = clause.Column{Name: "COALESCE(priority, 0)", Raw: true}
 		}
-		return query.Order(clause.OrderByColumn{
+		query = query.Order(clause.OrderByColumn{
 			Column: column,
 			Desc:   options.SortOrder != "asc",
-		}).Order(clause.OrderByColumn{Column: clause.Column{Name: "id"}, Desc: true})
+		})
+		if columnName == "group" {
+			// Many channels share a group; keep routing order inside it.
+			query = query.Order(clause.OrderByColumn{
+				Column: clause.Column{Name: "COALESCE(priority, 0)", Raw: true},
+				Desc:   true,
+			})
+		}
+		return query.Order(clause.OrderByColumn{Column: clause.Column{Name: "id"}, Desc: true})
 	}
 	if options.IDSort {
 		return query.Order(clause.OrderByColumn{

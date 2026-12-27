@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useState } from 'react';
 import CardPro from '../../common/ui/CardPro';
 import UsersTable from './UsersTable';
 import UsersActions from './UsersActions';
@@ -30,9 +30,18 @@ import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { createCardProPagination } from '../../../helpers/utils';
 import SecureVerificationModal from '../../common/modals/SecureVerificationModal';
 
+const VIEW_KEY = 'users-view';
+
 const UsersPage = () => {
   const usersData = useUsersData();
   const isMobile = useIsMobile();
+  const [view, setViewState] = useState(
+    localStorage.getItem(VIEW_KEY) === 'card' ? 'card' : 'table',
+  );
+  const setView = (v) => {
+    localStorage.setItem(VIEW_KEY, v);
+    setViewState(v);
+  };
 
   const {
     // Modal state
@@ -43,17 +52,6 @@ const UsersPage = () => {
     closeAddUser,
     closeEditUser,
     refresh,
-
-    // Form state
-    formInitValues,
-    setFormApi,
-    searchUsers,
-    loadUsers,
-    activePage,
-    pageSize,
-    groupOptions,
-    loading,
-    searching,
 
     // Description state
     compactMode,
@@ -88,21 +86,16 @@ const UsersPage = () => {
           />
         }
         actionsArea={
-          <div className='flex flex-col md:flex-row justify-between items-center gap-2 w-full'>
-            <UsersActions setShowAddUser={setShowAddUser} t={t} />
-
-            <UsersFilters
-              formInitValues={formInitValues}
-              setFormApi={setFormApi}
-              searchUsers={searchUsers}
-              loadUsers={loadUsers}
-              activePage={activePage}
-              pageSize={pageSize}
-              groupOptions={groupOptions}
-              loading={loading}
-              searching={searching}
+          <div className='flex flex-col md:flex-row justify-between items-start gap-2 w-full'>
+            <UsersActions
+              setShowAddUser={setShowAddUser}
+              refresh={refresh}
+              view={view}
+              setView={setView}
+              isMobile={isMobile}
               t={t}
             />
+            <UsersFilters {...usersData} />
           </div>
         }
         paginationArea={createCardProPagination({
@@ -116,7 +109,7 @@ const UsersPage = () => {
         })}
         t={usersData.t}
       >
-        <UsersTable {...usersData} />
+        <UsersTable {...usersData} view={view} isMobile={isMobile} />
       </CardPro>
 
       {/* 管理操作的安全验证（rc.43） */}
