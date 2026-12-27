@@ -4598,6 +4598,11 @@
     "余额从高到低": "Balance: high to low",
     "余额从低到高": "Balance: low to high",
     "按分组排序": "By group",
-    "按用户名排序": "By username"
+    "按用户名排序": "By username",
+    "展开侧边栏": "Expand sidebar",
+    "保存并继续记": "Save and add another",
+    "记一笔成本": "Add a cost",
+    "常用": "Frequent",
+    "最近记账": "Recent entries"
   }
 }

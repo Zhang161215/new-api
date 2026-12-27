@@ -28,7 +28,6 @@ import { ToastContainer } from 'react-toastify';
 import ErrorBoundary from '../common/ErrorBoundary';
 import React, { useContext, useEffect, useState } from 'react';
 import { useIsMobile } from '../../hooks/common/useIsMobile';
-import { useSidebarCollapsed } from '../../hooks/common/useSidebarCollapsed';
 import { useTranslation } from 'react-i18next';
 import {
   API,
@@ -47,7 +46,6 @@ const PageLayout = () => {
   const [userState, userDispatch] = useContext(UserContext);
   const [, statusDispatch] = useContext(StatusContext);
   const isMobile = useIsMobile();
-  const [collapsed, , setCollapsed] = useSidebarCollapsed();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { i18n } = useTranslation();
   const location = useLocation();
@@ -96,12 +94,6 @@ const PageLayout = () => {
 
   window.__newapiLotteryRequest = (config) =>
     API.request({ skipErrorHandler: true, ...config });
-
-  useEffect(() => {
-    if (isMobile && drawerOpen && collapsed) {
-      setCollapsed(false);
-    }
-  }, [isMobile, drawerOpen, collapsed, setCollapsed]);
 
   const loadUser = () => {
     let user = localStorage.getItem('user');
@@ -248,7 +240,11 @@ const PageLayout = () => {
               flex: isFixedLayout ? '1 0 auto' : '1 1 auto',
               overflowY: isFixedLayout && !isMobile ? 'hidden' : 'visible',
               WebkitOverflowScrolling: 'touch',
-              padding: shouldInnerPadding ? (isMobile ? '5px' : '24px') : '0',
+              padding: shouldInnerPadding
+                ? isMobile
+                  ? '5px'
+                  : '24px 24px 24px var(--console-gutter)'
+                : '0',
               position: 'relative',
               minHeight: 0,
             }}

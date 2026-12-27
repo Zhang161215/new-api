@@ -197,8 +197,8 @@ const SkeletonWrapper = ({
   const renderSidebarSkeleton = () => {
     const NAV_WIDTH = 164;
     const NAV_HEIGHT = 30;
-    const COLLAPSED_WIDTH = 44;
-    const COLLAPSED_HEIGHT = 44;
+    const COLLAPSED_WIDTH = 36;
+    const COLLAPSED_HEIGHT = 36;
     const ICON_SIZE = 16;
     const TITLE_HEIGHT = 12;
     const TEXT_HEIGHT = 16;
@@ -249,7 +249,7 @@ const SkeletonWrapper = ({
         style={{
           width: `${COLLAPSED_WIDTH}px`,
           height: `${COLLAPSED_HEIGHT}px`,
-          margin: '0 8px 4px 8px',
+          margin: '0 6px 4px 6px',
         }}
       >
         <Skeleton

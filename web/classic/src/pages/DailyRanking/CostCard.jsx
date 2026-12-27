@@ -1,14 +1,13 @@
-import React, { useMemo, useState } from 'react';
-import { Button, DatePicker, Input, InputNumber, Modal, Tag } from '@douyinfe/semi-ui';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Copy,
-  Download,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
+  Button,
+  DatePicker,
+  Input,
+  InputNumber,
+  Modal,
+  Tag,
+} from '@douyinfe/semi-ui';
+import { Copy, Download, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { showError, showSuccess } from '../../helpers';
 import {
@@ -66,7 +65,9 @@ const getExchangeRate = () => {
 const emptyForm = (start, end) => {
   const now = Date.now() / 1000;
   const date =
-    now >= start && now <= end ? new Date() : new Date(Number(end || now) * 1000);
+    now >= start && now <= end
+      ? new Date()
+      : new Date(Number(end || now) * 1000);
   return {
     id: 0,
     category: 'upstream',
@@ -96,6 +97,56 @@ const withUsdTag = (note, form) => {
     }
   }
   return text.slice(0, 200);
+};
+
+// 校验并保存一笔成本，成功返回 true
+const saveCost = async (form, t) => {
+  const cny = toCnyAmount(form.amount, form.currency, getExchangeRate());
+  if (!(cny > 0)) {
+    showError(t('请填写大于 0 的金额'));
+    return false;
+  }
+  if (!form.date) {
+    showError(t('请选择发生日期'));
+    return false;
+  }
+  const payload = {
+    category: form.category,
+    amount: cny,
+    occurred_at: shanghaiDayStartTs(form.date),
+    note: withUsdTag(form.note, form),
+    title: costCategoryMeta(form.category).label,
+  };
+  try {
+    if (form.id) {
+      await updateOpsCost({ ...payload, id: form.id });
+    } else {
+      await createOpsCost(payload);
+    }
+    showSuccess(form.id ? t('成本记录已更新') : t('已记账'));
+    return true;
+  } catch (err) {
+    showError(err.message || err);
+    return false;
+  }
+};
+
+// 同类别最近 60 笔里最常记的几个金额，点一下就能填
+const frequentAmounts = (items, category) => {
+  const count = new Map();
+  [...items]
+    .filter((item) => item.category === category && Number(item.amount) > 0)
+    .sort((a, b) => Number(b.id || 0) - Number(a.id || 0))
+    .slice(0, 60)
+    .forEach((item) => {
+      const amount = Number(item.amount);
+      count.set(amount, (count.get(amount) || 0) + 1);
+    });
+  return [...count.entries()]
+    .filter(([, n]) => n > 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([amount]) => amount);
 };
 
 const CostDonut = ({ items, total, center, sub }) => {
@@ -142,13 +193,15 @@ const CostDonut = ({ items, total, center, sub }) => {
   );
 };
 
-// 通用快捷录入表单（弹窗与「成本账本」Tab 共用）
+// 快捷录入表单，弹窗（inModal）与「成本账本」Tab 共用
 const CostEntryForm = ({
   form,
   setForm,
   saving,
   onSubmit,
   onCancelEdit,
+  items = [],
+  inModal = false,
   t,
 }) => {
   const rate = getExchangeRate();
@@ -157,6 +210,25 @@ const CostEntryForm = ({
       ? toCnyAmount(form.amount, 'USD', rate)
       : null;
 
+  const formRef = useRef(null);
+  const focusAmount = () =>
+    formRef.current?.querySelector('.ops-cost-amount-wrap input')?.focus();
+  // 弹窗打开就能直接打金额；晚一拍，避开 Semi 弹窗自己抢焦点
+  useEffect(() => {
+    if (!inModal) return undefined;
+    const timer = setTimeout(focusAmount, 60);
+    return () => clearTimeout(timer);
+  }, [inModal]);
+
+  const amounts = useMemo(
+    () => (inModal ? frequentAmounts(items, form.category) : []),
+    [inModal, items, form.category],
+  );
+  const dayActive = (offsetDays) =>
+    form.date &&
+    shanghaiDayStartTs(form.date) ===
+      shanghaiDayStartTs(Date.now() + offsetDays * 86400 * 1000);
+
   const setQuickDay = (offsetDays) => {
     const d = new Date(Date.now() + offsetDays * 86400 * 1000);
     setForm((prev) => ({ ...prev, date: d }));
@@ -164,10 +236,11 @@ const CostEntryForm = ({
 
   return (
     <form
-      className={`ops-cost-editor${form.id ? ' is-editing' : ''}`}
+      ref={formRef}
+      className={`ops-cost-editor${form.id ? ' is-editing' : ''}${inModal ? ' in-modal' : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit();
+        onSubmit(false);
       }}
     >
       <div className='ops-cost-cats'>
@@ -187,7 +260,9 @@ const CostEntryForm = ({
                     }
                   : undefined
               }
-              onClick={() => setForm((prev) => ({ ...prev, category: cat.value }))}
+              onClick={() =>
+                setForm((prev) => ({ ...prev, category: cat.value }))
+              }
             >
               <i className='dot' style={{ background: cat.color }} />
               <span>{t(cat.label)}</span>
@@ -198,7 +273,11 @@ const CostEntryForm = ({
 
       <div className='ops-cost-inputs'>
         <div className='ops-cost-amount-wrap'>
-          <div className='ops-currency-toggle' role='group' aria-label={t('币种')}>
+          <div
+            className='ops-currency-toggle'
+            role='group'
+            aria-label={t('币种')}
+          >
             {['CNY', 'USD'].map((cur) => (
               <button
                 key={cur}
@@ -216,16 +295,43 @@ const CostEntryForm = ({
             max={10000000}
             step={1}
             hideButtons
-            placeholder={form.currency === 'CNY' ? t('人民币金额') : t('美元金额')}
-            onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
-            style={{ width: 132 }}
+            placeholder={
+              form.currency === 'CNY' ? t('人民币金额') : t('美元金额')
+            }
+            onChange={(value) =>
+              setForm((prev) => ({ ...prev, amount: value }))
+            }
+            size={inModal ? 'large' : 'default'}
+            style={{ width: inModal ? '100%' : 132 }}
           />
           {cnyPreview != null ? (
-            <span className='ops-fx-preview num' title={`按汇率 1 USD = ¥${rate} 换算`}>
+            <span
+              className='ops-fx-preview num'
+              title={`按汇率 1 USD = ¥${rate} 换算`}
+            >
               ≈ ¥{cnyPreview.toFixed(2)}
             </span>
           ) : null}
         </div>
+
+        {amounts.length ? (
+          <div className='ops-cost-amounts'>
+            <span>{t('常用')}</span>
+            {amounts.map((amount) => (
+              <button
+                key={amount}
+                type='button'
+                className={`ops-mini-chip num${form.currency === 'CNY' && Number(form.amount) === amount ? ' active' : ''}`}
+                onClick={() => {
+                  setForm((prev) => ({ ...prev, amount, currency: 'CNY' }));
+                  focusAmount();
+                }}
+              >
+                ¥{amount}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className='ops-cost-date-wrap'>
           <DatePicker
@@ -237,14 +343,14 @@ const CostEntryForm = ({
           />
           <button
             type='button'
-            className='ops-mini-chip'
+            className={`ops-mini-chip${dayActive(0) ? ' active' : ''}`}
             onClick={() => setQuickDay(0)}
           >
             {t('今天')}
           </button>
           <button
             type='button'
-            className='ops-mini-chip'
+            className={`ops-mini-chip${dayActive(-1) ? ' active' : ''}`}
             onClick={() => setQuickDay(-1)}
           >
             {t('昨天')}
@@ -260,24 +366,43 @@ const CostEntryForm = ({
         />
 
         <div className='ops-cost-submit-group'>
-          {form.id ? (
+          {form.id || inModal ? (
             <Button
-              size='small'
-              icon={<X size={13} />}
+              size={inModal ? 'default' : 'small'}
+              type='tertiary'
+              icon={inModal ? undefined : <X size={13} />}
               onClick={onCancelEdit}
             >
               {t('取消')}
+            </Button>
+          ) : null}
+          {inModal && !form.id ? (
+            <Button
+              type='tertiary'
+              disabled={saving}
+              onClick={async () => {
+                await onSubmit(true);
+                focusAmount();
+              }}
+            >
+              {t('保存并继续记')}
             </Button>
           ) : null}
           <Button
             htmlType='submit'
             type='primary'
             theme='solid'
-            size='small'
-            icon={form.id ? <Pencil size={13} /> : <Plus size={13} />}
+            size={inModal ? 'default' : 'small'}
+            icon={
+              inModal ? undefined : form.id ? (
+                <Pencil size={13} />
+              ) : (
+                <Plus size={13} />
+              )
+            }
             loading={saving}
           >
-            {form.id ? t('保存修改') : t('记一笔')}
+            {form.id ? t('保存修改') : inModal ? t('保存') : t('记一笔')}
           </Button>
         </div>
       </div>
@@ -330,8 +455,12 @@ export const CostLedgerPanel = ({
         if (!kw) return true;
         const meta = costCategoryMeta(item.category);
         return (
-          String(item.note || '').toLowerCase().includes(kw) ||
-          String(meta.label || '').toLowerCase().includes(kw)
+          String(item.note || '')
+            .toLowerCase()
+            .includes(kw) ||
+          String(meta.label || '')
+            .toLowerCase()
+            .includes(kw)
         );
       })
       .sort(
@@ -342,48 +471,19 @@ export const CostLedgerPanel = ({
   }, [scope, periodItems, items, catFilter, keyword]);
 
   const filteredTotal = useMemo(
-    () => filteredItems.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    () =>
+      filteredItems.reduce((sum, item) => sum + Number(item.amount || 0), 0),
     [filteredItems],
   );
 
   const submit = async () => {
-    const rate = getExchangeRate();
-    const cny = toCnyAmount(form.amount, form.currency, rate);
-    if (!form.category) {
-      showError(t('请选择成本类别'));
-      return;
-    }
-    if (!(cny > 0)) {
-      showError(t('请填写大于 0 的金额'));
-      return;
-    }
-    if (!form.date) {
-      showError(t('请选择发生日期'));
-      return;
-    }
+    if (saving) return;
     setSaving(true);
-    const payload = {
-      category: form.category,
-      amount: cny,
-      occurred_at: shanghaiDayStartTs(form.date),
-      note: withUsdTag(form.note, form),
-      title: costCategoryMeta(form.category).label,
-    };
-    try {
-      if (form.id) {
-        await updateOpsCost({ ...payload, id: form.id });
-        showSuccess(t('成本记录已更新'));
-      } else {
-        await createOpsCost(payload);
-        showSuccess(t('已记账'));
-      }
-      setForm(emptyForm(start, end));
-      await onChanged?.();
-    } catch (err) {
-      showError(err.message || err);
-    } finally {
-      setSaving(false);
-    }
+    const ok = await saveCost(form, t);
+    setSaving(false);
+    if (!ok) return;
+    setForm(emptyForm(start, end));
+    onChanged?.();
   };
 
   const startEdit = (record) => {
@@ -508,7 +608,9 @@ export const CostLedgerPanel = ({
               {form.id ? t('编辑成本记录') : t('快速记一笔')}
             </h2>
             <p className='panel-sub'>
-              {t('按人民币记账，填美元会按站点汇率换成人民币；点击下方历史记录的「复用」可 2 秒续记月付成本')}
+              {t(
+                '按人民币记账，填美元会按站点汇率换成人民币；点击下方历史记录的「复用」可 2 秒续记月付成本',
+              )}
             </p>
           </div>
           {form.id ? (
@@ -691,7 +793,7 @@ const CostCard = ({
             Number(b.occurred_at || 0) - Number(a.occurred_at || 0) ||
             Number(b.id || 0) - Number(a.id || 0),
         )
-        .slice(0, 6),
+        .slice(0, 4),
     [items],
   );
 
@@ -723,44 +825,19 @@ const CostCard = ({
     setOpen(true);
   };
 
-  const submit = async () => {
-    const rate = getExchangeRate();
-    const cny = toCnyAmount(form.amount, form.currency, rate);
-    if (!form.category) {
-      showError(t('请选择成本类别'));
-      return;
-    }
-    if (!(cny > 0)) {
-      showError(t('请填写大于 0 的金额'));
-      return;
-    }
-    if (!form.date) {
-      showError(t('请选择发生日期'));
-      return;
-    }
+  // keepOpen：连续记账时保留类别和日期，只清空金额和备注
+  const submit = async (keepOpen) => {
+    if (saving) return;
     setSaving(true);
-    const payload = {
-      category: form.category,
-      amount: cny,
-      occurred_at: shanghaiDayStartTs(form.date),
-      note: withUsdTag(form.note, form),
-      title: costCategoryMeta(form.category).label,
-    };
-    try {
-      if (form.id) {
-        await updateOpsCost({ ...payload, id: form.id });
-        showSuccess(t('已更新'));
-      } else {
-        await createOpsCost(payload);
-        showSuccess(t('已记账'));
-      }
-      setForm(emptyForm(start, end));
-      await onChanged?.();
-    } catch (err) {
-      showError(err.message || err);
-    } finally {
-      setSaving(false);
+    const ok = await saveCost(form, t);
+    setSaving(false);
+    if (!ok) return;
+    if (keepOpen) {
+      setForm((prev) => ({ ...prev, amount: undefined, note: '' }));
+    } else {
+      setOpen(false);
     }
+    onChanged?.();
   };
 
   return (
@@ -769,7 +846,9 @@ const CostCard = ({
         <div className='panel-head'>
           <div>
             <h2 className='panel-title'>{t('成本记录')}</h2>
-            <p className='panel-sub'>{t('上游、服务器等实际支出，按当前区间汇总')}</p>
+            <p className='panel-sub'>
+              {t('上游、服务器等实际支出，按当前区间汇总')}
+            </p>
           </div>
           <div className='ops-card-actions'>
             {onOpenLedger ? (
@@ -807,7 +886,9 @@ const CostCard = ({
                     <span className='ratio-value num'>
                       {percentText(item.value, periodTotal)}
                     </span>
-                    <span className='ratio-amount num'>{formatMoney(item.value)}</span>
+                    <span className='ratio-amount num'>
+                      {formatMoney(item.value)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -839,10 +920,11 @@ const CostCard = ({
       </article>
 
       <Modal
-        title={form.id ? t('编辑成本') : t('快速记一笔成本')}
+        title={form.id ? t('编辑成本') : t('记一笔成本')}
         visible={open}
         onCancel={() => setOpen(false)}
-        width={680}
+        width={480}
+        closeOnEsc
         centered
         footer={null}
       >
@@ -851,14 +933,16 @@ const CostCard = ({
           setForm={setForm}
           saving={saving}
           onSubmit={submit}
-          onCancelEdit={() => setForm(emptyForm(start, end))}
+          onCancelEdit={() => setOpen(false)}
+          items={items}
+          inModal
           t={t}
         />
 
         {recentItems.length ? (
           <div className='ops-quick-recent'>
             <div className='ops-cost-list-head'>
-              <span>{t('最近记账（点击「复用」快速填充同类开销）')}</span>
+              <span>{t('最近记账')}</span>
               {onOpenLedger ? (
                 <button
                   type='button'

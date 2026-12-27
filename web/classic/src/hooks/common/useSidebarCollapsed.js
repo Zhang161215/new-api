@@ -19,11 +19,15 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { useState, useCallback } from 'react';
 
-const KEY = 'default_collapse_sidebar';
+// 站点默认值，每次拉 /api/status 都会重写；用户自己的选择要另存，否则刷新就丢
+const DEFAULT_KEY = 'default_collapse_sidebar';
+const KEY = 'sidebar-collapsed';
 
 export const useSidebarCollapsed = () => {
   const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem(KEY) === 'true',
+    () =>
+      (localStorage.getItem(KEY) ?? localStorage.getItem(DEFAULT_KEY)) ===
+      'true',
   );
 
   const toggle = useCallback(() => {

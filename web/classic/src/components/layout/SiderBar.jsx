@@ -21,7 +21,8 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from 're
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getLucideIcon } from '../../helpers/render';
-import { ChevronLeft } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useIsMobile } from '../../hooks/common/useIsMobile';
 import { useSidebarCollapsed } from '../../hooks/common/useSidebarCollapsed';
 import { readCachedStatus, useSidebar } from '../../hooks/common/useSidebar';
 import { useMinimumLoadingTime } from '../../hooks/common/useMinimumLoadingTime';
@@ -31,7 +32,7 @@ import { TICKET_BADGE_EVENT } from '../../pages/Ticket/ticketUtils';
 import { INVOICE_BADGE_EVENT } from '../../pages/Invoice/invoiceUtils';
 import SkeletonWrapper from './components/SkeletonWrapper';
 
-import { Nav, Divider, Button } from '@douyinfe/semi-ui';
+import { Nav, Divider, Tooltip } from '@douyinfe/semi-ui';
 
 const routerMap = {
   home: '/',
@@ -66,7 +67,10 @@ const routerMap = {
 
 const SiderBar = ({ onNavigate = () => {} }) => {
   const { t } = useTranslation();
-  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  const isMobile = useIsMobile();
+  const [userCollapsed, toggleCollapsed] = useSidebarCollapsed();
+  // 手机上是抽屉，始终展开
+  const collapsed = userCollapsed && !isMobile;
   const {
     isModuleVisible,
     hasSectionVisibleModules,
@@ -583,6 +587,20 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     }
   };
 
+  const toggleLabel = collapsed ? t('展开侧边栏') : t('收起侧边栏');
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const toggleButton = (
+    <button
+      type='button'
+      className='sidebar-toggle'
+      aria-label={toggleLabel}
+      onClick={toggleCollapsed}
+    >
+      <ToggleIcon size={16} />
+      {!collapsed && <span className='truncate'>{toggleLabel}</span>}
+    </button>
+  );
+
   return (
     <div
       className='sidebar-container'
@@ -601,7 +619,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
           className='sidebar-nav'
           defaultIsCollapsed={collapsed}
           isCollapsed={collapsed}
-          onCollapseChange={toggleCollapsed}
           selectedKeys={selectedKeys}
           itemStyle='sidebar-nav-item'
           hoverStyle='sidebar-nav-item:hover'
@@ -692,34 +709,17 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         <SkeletonWrapper
           loading={showSkeleton}
           type='button'
-          width={collapsed ? 36 : 156}
-          height={24}
+          width={collapsed ? 36 : 164}
+          height={32}
           className='w-full'
         >
-          <Button
-            theme='outline'
-            type='tertiary'
-            size='small'
-            icon={
-              <ChevronLeft
-                size={16}
-                strokeWidth={2.5}
-                color='var(--semi-color-text-2)'
-                style={{
-                  transform: collapsed ? 'rotate(180deg)' : 'rotate(0deg)',
-                }}
-              />
-            }
-            onClick={toggleCollapsed}
-            icononly={collapsed}
-            style={
-              collapsed
-                ? { width: 36, height: 24, padding: 0 }
-                : { padding: '4px 12px', width: '100%' }
-            }
-          >
-            {!collapsed ? t('收起侧边栏') : null}
-          </Button>
+          {collapsed ? (
+            <Tooltip content={toggleLabel} position='right'>
+              {toggleButton}
+            </Tooltip>
+          ) : (
+            toggleButton
+          )}
         </SkeletonWrapper>
       </div>
     </div>

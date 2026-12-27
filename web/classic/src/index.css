@@ -16,12 +16,14 @@
 /* ==================== 全局基础样式 ==================== */
 :root {
   --sidebar-width: 180px;
-  --sidebar-width-collapsed: 60px;
+  --sidebar-width-collapsed: 48px;
+  --console-gutter: 24px;
   --sidebar-current-width: var(--sidebar-width);
 }
 
 body.sidebar-collapsed {
   --sidebar-current-width: var(--sidebar-width-collapsed);
+  --console-gutter: 8px;
 }
 
 body {
@@ -317,37 +319,78 @@ header img[alt='logo'] {
   opacity: 0.8;
 }
 
-/* 底部折叠按钮 */
+/* 收起后只留图标：菜单格 36px，图标居中 */
+body.sidebar-collapsed .sidebar-nav {
+  width: 100%;
+  padding: 0 6px;
+}
+body.sidebar-collapsed .sidebar-nav .semi-navigation-item,
+body.sidebar-collapsed .sidebar-nav .semi-navigation-sub-title {
+  width: 36px;
+  min-width: 36px;
+  height: 36px !important;
+  padding: 0 !important;
+  justify-content: center;
+}
+body.sidebar-collapsed .sidebar-nav .semi-navigation-item-text,
+body.sidebar-collapsed .sidebar-nav .semi-navigation-item-icon-toggle-right {
+  display: none;
+}
+body.sidebar-collapsed .sidebar-nav .semi-navigation-item-inner {
+  justify-content: center;
+}
+body.sidebar-collapsed .sidebar-nav .sidebar-icon-container {
+  margin-right: 0;
+}
+
+/* 底部折叠按钮：和菜单项同样的行高、左对齐 */
 .sidebar-collapse-button {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
+  padding: 6px 8px 10px;
   margin-top: auto;
-  cursor: pointer;
   background-color: var(--semi-color-bg-0);
   position: sticky;
   bottom: 0;
   z-index: 10;
   box-shadow: 0 -10px 10px -5px var(--semi-color-bg-0);
-  backdrop-filter: blur(4px);
-  border-top: 1px solid rgba(var(--semi-grey-0), 0.08);
+}
+body.sidebar-collapsed .sidebar-collapse-button {
+  padding: 6px 6px 10px;
 }
 
-.sidebar-collapse-button-inner {
-  width: 28px;
-  height: 28px;
-  border-radius: 9999px;
+.sidebar-toggle {
   display: flex;
   align-items: center;
-  justify-content: center;
-  background-color: var(--semi-color-fill-0);
-  transition: all 0.2s ease;
+  gap: 13px;
+  width: 100%;
+  height: 32px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--semi-color-text-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
-
-.sidebar-collapse-icon-container {
-  display: inline-block;
-  transition: transform 0.3s ease;
+.sidebar-toggle svg {
+  flex-shrink: 0;
+}
+.sidebar-toggle:hover {
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-0);
+}
+.sidebar-toggle:focus-visible {
+  outline: 2px solid var(--semi-color-primary);
+  outline-offset: -2px;
+}
+body.sidebar-collapsed .sidebar-toggle {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
 }
 
 /* 侧边栏区域容器 */
