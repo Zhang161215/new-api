@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Typography, Tag } from '@douyinfe/semi-ui';
+import BrandWordmark from '../BrandWordmark';
 import SkeletonWrapper from '../components/SkeletonWrapper';
 
 const HeaderLogo = ({
@@ -57,12 +58,17 @@ const HeaderLogo = ({
             width={120}
             height={24}
           >
-            <Typography.Title
-              heading={4}
-              className='!text-lg !font-semibold !mb-0'
-            >
-              {systemName}
-            </Typography.Title>
+            <BrandWordmark
+              name={systemName}
+              fallback={
+                <Typography.Title
+                  heading={4}
+                  className='!text-lg !font-semibold !mb-0'
+                >
+                  {systemName}
+                </Typography.Title>
+              }
+            />
           </SkeletonWrapper>
           {(isSelfUseMode || isDemoSiteMode) && !isLoading && (
             <Tag

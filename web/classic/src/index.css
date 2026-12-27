@@ -167,6 +167,36 @@ header img[alt='logo'] {
   min-height: 4rem;
 }
 
+/* 站点字标（BrandWordmark.jsx） */
+.brand-wordmark {
+  --brand-from: #0ea5e9;
+  --brand-to: #2563eb;
+  display: block;
+  flex-shrink: 0;
+  color: var(--semi-color-text-0);
+}
+
+html.dark .brand-wordmark {
+  --brand-from: #7dd3fc;
+  --brand-to: #3b82f6;
+}
+
+.brand-wordmark-from {
+  stop-color: var(--brand-from);
+}
+
+.brand-wordmark-to {
+  stop-color: var(--brand-to);
+}
+
+.brand-wordmark-accent {
+  fill: var(--brand-to);
+}
+
+.brand-wordmark-ai {
+  stroke: var(--brand-to);
+}
+
 /* ==================== 布局相关样式 ==================== */
 .semi-layout::-webkit-scrollbar,
 .semi-layout-content::-webkit-scrollbar,

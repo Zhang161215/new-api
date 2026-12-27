@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import BrandWordmark from '../layout/BrandWordmark';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -407,7 +408,7 @@ const RegisterForm = () => {
           <div className='synai-auth-brand'>
             <img src={logo} alt='Logo' className='app-logo' width={40} height={40} />
             <Title heading={3} className='synai-auth-brand-title'>
-              {systemName}
+              <BrandWordmark name={systemName} height={34} fallback={systemName} />
             </Title>
           </div>
 
@@ -584,7 +585,7 @@ const RegisterForm = () => {
           <div className='synai-auth-brand'>
             <img src={logo} alt='Logo' className='app-logo' width={40} height={40} />
             <Title heading={3} className='synai-auth-brand-title'>
-              {systemName}
+              <BrandWordmark name={systemName} height={34} fallback={systemName} />
             </Title>
           </div>
 

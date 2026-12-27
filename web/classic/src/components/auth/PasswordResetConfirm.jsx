@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import BrandWordmark from '../layout/BrandWordmark';
 import React, { useEffect, useState } from 'react';
 import {
   API,
@@ -120,7 +121,7 @@ const PasswordResetConfirm = () => {
             <div className='flex items-center justify-center mb-6 gap-2'>
               <img src={logo} alt='Logo' className='app-logo' width={40} height={40} />
               <Title heading={3} className='!text-gray-800'>
-                {systemName}
+                <BrandWordmark name={systemName} height={34} fallback={systemName} />
               </Title>
             </div>
 
