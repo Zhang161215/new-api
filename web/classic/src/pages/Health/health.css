@@ -38,7 +38,8 @@
 .ch-page {
   width: 100%;
   min-height: 100vh;
-  padding: 84px 24px 44px;
+  /* 两侧边距与模型广场一致，跟随屏幕铺开 */
+  padding: 84px clamp(16px, 2vw, 40px) 44px;
   box-sizing: border-box;
   color: var(--ch-text);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
@@ -87,8 +88,6 @@ html.dark .ch-modal {
 }
 
 .ch-container {
-  max-width: 1460px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -339,11 +338,36 @@ html.dark .ch-modal {
   font-size: 13px;
 }
 
+/* 平台筛选和排序放同一行，放不下时排序换到下一行靠右 */
+.ch-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.ch-filter-row .ch-sort-bar {
+  margin-left: auto;
+}
+
 /* Grid (4 cards per row on desktop >= 1100px container, adapts gracefully) */
 .ch-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
+}
+
+@container (min-width: 1920px) {
+  .ch-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 2400px) {
+  .ch-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 @container (max-width: 1099px) {
@@ -356,7 +380,8 @@ html.dark .ch-modal {
   .ch-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ch-sort-bar {
+  .ch-filter-row .ch-sort-bar {
+    margin-left: 0;
     justify-content: flex-start;
   }
 }

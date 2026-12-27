@@ -157,19 +157,11 @@ const UserArea = ({
       '!text-xs !text-semi-color-text-1 dark:!text-gray-300 !p-1.5';
     const registerButtonTextSpanClass = '!text-xs !text-white !p-1.5';
 
-    if (showRegisterButton) {
-      if (isMobile) {
-        loginButtonClasses += ' !rounded-full';
-      } else {
-        loginButtonClasses += ' !rounded-l-full !rounded-r-none';
-      }
-      registerButtonClasses += ' !rounded-r-full !rounded-l-none';
-    } else {
-      loginButtonClasses += ' !rounded-full';
-    }
+    loginButtonClasses += ' !rounded-full';
+    registerButtonClasses += ' !rounded-full';
 
     return (
-      <div className='flex items-center'>
+      <div className='flex items-center gap-1.5'>
         <Link to='/login' className='flex'>
           <Button
             theme='borderless'
@@ -181,7 +173,7 @@ const UserArea = ({
         </Link>
         {showRegisterButton && (
           <div className='hidden md:block'>
-            <Link to='/register' className='flex -ml-px'>
+            <Link to='/register' className='flex'>
               <Button
                 theme='solid'
                 type='primary'

@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useState } from 'react';
-import { ChevronDown, RotateCcw } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { RotateCcw } from 'lucide-react';
 import { getLobeHubIcon } from '../../../../helpers';
 import { resetPricingFilters } from '../../../../helpers/utils';
 
-// 对齐上游新版：选项是可换行的小胶囊，数量/倍率放在胶囊内的小徽标里
+// 参考 zzshu.cc/pricing：筛选横排在列表上方，每行一个维度，数量/倍率放在胶囊内的小徽标里
 const FilterChip = ({ option, active, onClick }) => {
   const hasSuffix =
     option.suffix !== undefined &&
@@ -46,46 +46,21 @@ const FilterChip = ({ option, active, onClick }) => {
   );
 };
 
-const FilterSection = ({ title, value, options, onChange }) => {
-  const [open, setOpen] = useState(true);
-  return (
-    <section className='pricing-filter-section'>
-      <button
-        type='button'
-        onClick={() => setOpen((prev) => !prev)}
-        className='flex w-full items-center justify-between py-2.5 text-left'
-        style={{
-          background: 'transparent',
-          border: 0,
-          cursor: 'pointer',
-          color: 'var(--semi-color-text-0)',
-        }}
-      >
-        <span className='text-sm font-semibold'>{title}</span>
-        <ChevronDown
-          size={16}
-          style={{
-            transform: open ? 'rotate(180deg)' : 'none',
-            transition: 'transform 150ms',
-            color: 'var(--semi-color-text-2)',
-          }}
+const FilterRow = ({ title, value, options, onChange }) => (
+  <div className='pricing-filter-row' role='group' aria-label={title}>
+    <span className='pricing-filter-row-title'>{title}</span>
+    <div className='pricing-filter-row-options'>
+      {options.map((option) => (
+        <FilterChip
+          key={String(option.value)}
+          option={option}
+          active={value === option.value}
+          onClick={() => onChange(option.value)}
         />
-      </button>
-      {open && (
-        <div className='flex flex-wrap gap-1.5'>
-          {options.map((option) => (
-            <FilterChip
-              key={String(option.value)}
-              option={option}
-              active={value === option.value}
-              onClick={() => onChange(option.value)}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-};
+      ))}
+    </div>
+  </div>
+);
 
 const formatRatio = (ratio) => {
   if (ratio == null || Number.isNaN(Number(ratio))) return undefined;
@@ -108,7 +83,7 @@ const ENDPOINT_LABELS = [
   ['openai-video', '视频'],
 ];
 
-const PricingSidebar = ({
+const PricingFilterBar = ({
   handleChange,
   setShowWithRecharge,
   setCurrency,
@@ -194,6 +169,27 @@ const PricingSidebar = ({
     (group) => group && group !== 'auto',
   );
 
+  // 分组图标取该分组里模型最多的供应商
+  const groupIcons = useMemo(() => {
+    const tally = new Map();
+    models.forEach((model) => {
+      if (!model.vendor_icon) return;
+      (model.enable_groups || []).forEach((group) => {
+        if (!tally.has(group)) tally.set(group, new Map());
+        const counts = tally.get(group);
+        counts.set(model.vendor_icon, (counts.get(model.vendor_icon) || 0) + 1);
+      });
+    });
+    const icons = {};
+    tally.forEach((counts, group) => {
+      const [icon] = Array.from(counts.entries()).sort(
+        (a, b) => b[1] - a[1],
+      )[0];
+      icons[group] = getLobeHubIcon(icon, 14);
+    });
+    return icons;
+  }, [models]);
+
   const handleResetFilters = () =>
     resetPricingFilters({
       handleChange,
@@ -223,7 +219,7 @@ const PricingSidebar = ({
   const knownEndpoints = new Set(ENDPOINT_LABELS.map(([value]) => value));
   const endpointCounts = new Map(endpoints);
   const endpointOptions = [
-    { value: 'all', label: t('所有类型'), suffix: models.length },
+    { value: 'all', label: t('全部'), suffix: models.length },
     ...ENDPOINT_LABELS.map(([value, label]) => ({
       value,
       label: t(label),
@@ -239,74 +235,46 @@ const PricingSidebar = ({
   ];
 
   return (
-    <aside className='pricing-sidebar-card'>
-      <div className='mb-2.5 flex items-center justify-between gap-2'>
-        <div className='min-w-0'>
-          <h2
-            className='text-sm font-bold'
-            style={{ color: 'var(--semi-color-text-0)' }}
-          >
-            {t('筛选')}
-          </h2>
-          <p
-            className='mt-1 text-xs'
-            style={{ color: 'var(--semi-color-text-2)' }}
-          >
-            {t('按供应商、分组、类型和标签细化模型。')}
-          </p>
-        </div>
-        <button
-          type='button'
-          onClick={handleResetFilters}
-          disabled={!hasActiveFilters}
-          className='pricing-filter-reset'
-        >
-          <RotateCcw size={14} />
-          {t('重置')}
-        </button>
-      </div>
-      {hasActiveFilters && (
-        <span className='pricing-filter-active-badge'>{t('筛选已启用')}</span>
-      )}
-
-      <div className='space-y-1'>
-        <FilterSection
-          title={t('分组')}
-          value={filterGroup}
-          onChange={handleGroupClick}
-          options={[
-            { value: 'all', label: t('所有分组') },
-            ...groups.map((group) => ({
-              value: group,
-              label: group,
-              suffix: formatRatio(categoryProps.groupRatio?.[group]),
-            })),
-          ]}
-        />
-        <FilterSection
-          title={t('供应商')}
-          value={filterVendor}
-          onChange={setFilterVendor}
-          options={[
-            { value: 'all', label: t('所有供应商'), suffix: models.length },
-            ...vendors.items,
-            ...(vendors.unknown
-              ? [
-                  {
-                    value: 'unknown',
-                    label: t('未知供应商'),
-                    suffix: models.filter((model) => !model.vendor_name).length,
-                  },
-                ]
-              : []),
-          ]}
-        />
-        <FilterSection
+    <section className='pricing-filter-card' aria-label={t('筛选')}>
+      <FilterRow
+        title={t('供应商')}
+        value={filterVendor}
+        onChange={setFilterVendor}
+        options={[
+          { value: 'all', label: t('全部'), suffix: models.length },
+          ...vendors.items,
+          ...(vendors.unknown
+            ? [
+                {
+                  value: 'unknown',
+                  label: t('未知供应商'),
+                  suffix: models.filter((model) => !model.vendor_name).length,
+                },
+              ]
+            : []),
+        ]}
+      />
+      <FilterRow
+        title={t('分组')}
+        value={filterGroup}
+        onChange={handleGroupClick}
+        options={[
+          { value: 'all', label: t('全部') },
+          ...groups.map((group) => ({
+            value: group,
+            label: group,
+            icon: groupIcons[group],
+            suffix: formatRatio(categoryProps.groupRatio?.[group]),
+          })),
+        ]}
+      />
+      {tags.length > 0 && (
+        <FilterRow
           title={t('模型标签')}
           value={filterTag}
           onChange={setFilterTag}
           options={[
-            { value: 'all', label: t('所有标签'), suffix: models.length },
+            { value: 'all', label: t('全部'), suffix: models.length },
             ...tags.map((tag) => ({
               value: tag.label,
               label: tag.label,
@@ -314,33 +282,43 @@ const PricingSidebar = ({
             })),
           ]}
         />
-        <FilterSection
-          title={t('定价类型')}
-          value={filterQuotaType}
-          onChange={setFilterQuotaType}
-          options={[
-            { value: 'all', label: t('所有模型'), suffix: models.length },
-            {
-              value: 0,
-              label: t('按量计费'),
-              suffix: models.filter((model) => model.quota_type === 0).length,
-            },
-            {
-              value: 1,
-              label: t('按次计费'),
-              suffix: models.filter((model) => model.quota_type === 1).length,
-            },
-          ]}
-        />
-        <FilterSection
-          title={t('端点类型')}
-          value={filterEndpointType}
-          onChange={setFilterEndpointType}
-          options={endpointOptions}
-        />
-      </div>
-    </aside>
+      )}
+      <FilterRow
+        title={t('定价类型')}
+        value={filterQuotaType}
+        onChange={setFilterQuotaType}
+        options={[
+          { value: 'all', label: t('全部'), suffix: models.length },
+          {
+            value: 0,
+            label: t('按量计费'),
+            suffix: models.filter((model) => model.quota_type === 0).length,
+          },
+          {
+            value: 1,
+            label: t('按次计费'),
+            suffix: models.filter((model) => model.quota_type === 1).length,
+          },
+        ]}
+      />
+      <FilterRow
+        title={t('端点类型')}
+        value={filterEndpointType}
+        onChange={setFilterEndpointType}
+        options={endpointOptions}
+      />
+      {hasActiveFilters && (
+        <button
+          type='button'
+          onClick={handleResetFilters}
+          className='pricing-filter-reset'
+        >
+          <RotateCcw size={14} />
+          {t('重置')}
+        </button>
+      )}
+    </section>
   );
 };
 
-export default PricingSidebar;
+export default PricingFilterBar;

@@ -158,6 +158,7 @@ const ModelStatusRow = ({ status, t, children, showTtft = false }) => {
           <div
             style={{
               marginTop: 4,
+              fontSize: 13,
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',
               whiteSpace: 'nowrap',
             }}
@@ -170,6 +171,7 @@ const ModelStatusRow = ({ status, t, children, showTtft = false }) => {
           <div
             style={{
               marginTop: 4,
+              fontSize: 13,
               fontFamily: 'ui-monospace, SFMono-Regular, monospace',
               whiteSpace: 'nowrap',
             }}

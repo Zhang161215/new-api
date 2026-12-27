@@ -38,7 +38,7 @@ import {
 } from '../../helpers';
 import { UserContext } from '../../context/User';
 import { StatusContext } from '../../context/Status';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { normalizeLanguage } from '../../i18n/language';
 const { Sider, Content, Header } = Layout;
 
@@ -90,7 +90,13 @@ const PageLayout = () => {
 
   const isConsoleRoute = location.pathname.startsWith('/console');
   const showSider = isConsoleRoute && (!isMobile || drawerOpen);
-  const isFixedLayout = isConsoleRoute || location.pathname === '/pricing';
+  const isFixedLayout = isConsoleRoute;
+
+  // 公共页都是整页滚动，换页时回到顶部；浏览器后退保留原来的位置
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   window.__newapiLotteryRequest = (config) =>
     API.request({ skipErrorHandler: true, ...config });
@@ -185,6 +191,7 @@ const PageLayout = () => {
             width: '100%',
             top: 0,
             zIndex: 100,
+            pointerEvents: isConsoleRoute ? undefined : 'none',
           }}
         >
           <HeaderBar

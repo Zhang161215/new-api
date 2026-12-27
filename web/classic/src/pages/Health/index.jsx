@@ -535,6 +535,7 @@ const HealthPage = () => {
           />
         ) : (
           <>
+        <div className='ch-filter-row'>
         {/* Platform Filter Pills */}
         <div className='ch-platform-bar' role='group' aria-label={t('平台')}>
           <button
@@ -660,6 +661,8 @@ const HealthPage = () => {
               <ChevronsUpDown size={12.5} />
             </button>
           </Dropdown>
+        </div>
+
         </div>
 
         {/* Cards Grid / Loading / Empty */}

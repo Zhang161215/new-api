@@ -1,0 +1,174 @@
+/* 公共页顶栏：顶部透明融进页面，滚动后收成居中的悬浮毛玻璃胶囊。控制台顶栏不受影响 */
+.pub-hdr {
+  pointer-events: none;
+}
+
+.pub-hdr-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 16px;
+  transition: padding 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pub-hdr-bar {
+  pointer-events: auto;
+  display: flex;
+  height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  transition:
+    height 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    padding 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.pub-hdr[data-scrolled='true'] .pub-hdr-container {
+  padding: 12px 12px 0;
+}
+
+.pub-hdr[data-scrolled='true'] .pub-hdr-bar {
+  height: 50px;
+  padding: 0 14px;
+  border-color: rgba(15, 23, 42, 0.07);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 8px 28px -14px rgba(15, 23, 42, 0.22);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+
+body[theme-mode='dark'] .pub-hdr[data-scrolled='true'] .pub-hdr-bar {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(32, 33, 38, 0.72);
+  box-shadow: 0 8px 28px -14px rgba(0, 0, 0, 0.7);
+}
+
+.pub-hdr-brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.pub-hdr-nav {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.pub-hdr-link {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  color: var(--semi-color-text-1);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  transition: color 0.2s ease;
+}
+
+.pub-hdr-link:hover,
+.pub-hdr-link[aria-current='page'] {
+  color: var(--semi-color-text-0);
+}
+
+.pub-hdr-link[aria-current='page'] {
+  font-weight: 700;
+}
+
+/* 两侧等宽，导航才会落在正中间 */
+@media (min-width: 1100px) {
+  .pub-hdr-brand,
+  .pub-hdr .hdr-actions {
+    flex: 1 1 0;
+  }
+
+  .pub-hdr .hdr-actions {
+    justify-content: flex-end;
+  }
+
+  .pub-hdr-nav {
+    flex: 0 1 auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .pub-hdr-container {
+    padding: 0 8px;
+  }
+
+  .pub-hdr-bar {
+    gap: 4px;
+    padding: 0 4px;
+  }
+
+  .pub-hdr[data-scrolled='true'] .pub-hdr-bar {
+    padding: 0 8px;
+  }
+}
+
+.pub-hdr-menu {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  .pub-hdr-link {
+    padding: 6px 8px;
+  }
+}
+
+/* 放不下整排导航时换成菜单按钮，放在最右边 */
+@media (max-width: 1023px) {
+  .pub-hdr-nav {
+    display: none;
+  }
+
+  .pub-hdr-menu {
+    display: inline-flex;
+    flex: 0 0 auto;
+    order: 3;
+  }
+
+  .pub-hdr .hdr-actions {
+    margin-left: auto;
+  }
+}
+
+.pub-hdr-menu-list {
+  min-width: 140px;
+}
+
+.pub-hdr-menu-list .semi-dropdown-item {
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pub-hdr-container,
+  .pub-hdr-bar {
+    transition: none;
+  }
+}
+
+/* 小屏手机：QQ 群只留图标，避免顶栏撑出横向滚动 */
+@media (max-width: 400px) {
+  .pub-hdr .lz-hdr-qq {
+    padding: 0 8px;
+  }
+
+  .pub-hdr .lz-hdr-qq > span {
+    display: none;
+  }
+
+  .pub-hdr .hdr-actions {
+    gap: 2px;
+  }
+}

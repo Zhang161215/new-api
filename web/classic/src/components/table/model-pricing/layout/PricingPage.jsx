@@ -19,9 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { ImagePreview } from '@douyinfe/semi-ui';
-import PricingSidebar from './PricingSidebar';
+import PricingFilterBar from './PricingFilterBar';
 import PricingContent from './content/PricingContent';
-import { PricingSquareHeader } from './header/PricingTopSection';
+import { PricingSquareHeader, PricingSearch } from './header/PricingTopSection';
 import ModelDetailSideSheet from '../modal/ModelDetailSideSheet';
 import { useModelPricingData } from '../../../../hooks/model-pricing/useModelPricingData';
 import { useIsMobile } from '../../../../hooks/common/useIsMobile';
@@ -46,24 +46,21 @@ const PricingPage = () => {
         <PricingSquareHeader
           count={(pricingData.models || []).length}
           t={pricingData.t}
-          searchValue={pricingData.searchValue}
-          handleChange={pricingData.handleChange}
-          handleCompositionStart={pricingData.handleCompositionStart}
-          handleCompositionEnd={pricingData.handleCompositionEnd}
         />
         <div className='pricing-shell'>
-          {!isMobile && (
-            <div className='pricing-scroll-hide pricing-sidebar'>
-              <PricingSidebar {...allProps} />
-            </div>
-          )}
-          <div className='pricing-content'>
-            <PricingContent
-              {...allProps}
-              isMobile={isMobile}
-              sidebarProps={allProps}
-            />
-          </div>
+          {!isMobile && <PricingFilterBar {...allProps} />}
+          <PricingSearch
+            t={pricingData.t}
+            searchValue={pricingData.searchValue}
+            handleChange={pricingData.handleChange}
+            handleCompositionStart={pricingData.handleCompositionStart}
+            handleCompositionEnd={pricingData.handleCompositionEnd}
+          />
+          <PricingContent
+            {...allProps}
+            isMobile={isMobile}
+            sidebarProps={allProps}
+          />
         </div>
       </div>
 

@@ -1089,7 +1089,7 @@ html.dark .with-pastel-balls::before {
 }
 
 /* ==================== 模型定价页面布局 ==================== */
-/* 模型广场：整页滚动，内容放在两侧留白的宽容器里，左侧筛选卡片吸顶（对齐上游新版） */
+/* 模型广场：整页滚动，筛选横排在列表上方（参考 zzshu.cc/pricing） */
 /* 整页背景 + 顶部三团柔光（对齐上游 pricing 页 hero 装饰） */
 .pricing-page {
   position: relative;
@@ -1135,8 +1135,8 @@ body[theme-mode='dark'] .pricing-hero-glow,
 .pricing-hero {
   max-width: 48rem;
   margin: 0 auto;
-  padding: 44px 16px 0;
-  margin-bottom: 40px;
+  padding: 36px 16px 0;
+  margin-bottom: 32px;
   text-align: center;
 }
 
@@ -1166,9 +1166,9 @@ body[theme-mode='dark'] .pricing-hero-glow,
 }
 
 .pricing-hero-search {
+  width: 100%;
   max-width: 42rem;
-  margin: 24px auto 0;
-  text-align: left;
+  margin: 4px auto;
 }
 
 .pricing-hero-search .semi-input-wrapper {
@@ -1358,61 +1358,16 @@ body[theme-mode='dark'] .pricing-hero-glow,
   background: var(--semi-color-fill-0);
 }
 
-.pricing-sidebar-card {
-  padding: 12px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 20px;
-  background: var(--semi-color-bg-0);
-}
-
 .pricing-shell {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: 16px;
   /* 跟随屏幕铺开，两侧只留约 2% 的边距，卡片列数随宽度自动增加 */
   padding: 0 clamp(16px, 2vw, 40px) 32px;
 }
 
-.pricing-sidebar {
-  position: sticky;
-  top: 80px;
-  flex: 0 0 280px;
-  width: 280px;
-  max-height: calc(100dvh - 6rem);
-  overflow-y: auto;
-  border-radius: 20px;
-}
-
-.pricing-content {
-  flex: 1;
-  min-width: 0;
-}
-
 .pricing-pagination-divider {
   border-color: var(--semi-color-border);
-}
-
-.pricing-content-mobile {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
-}
-
-.pricing-search-header {
-  padding: 0 0 12px;
-  flex-shrink: 0;
-}
-
-.pricing-view-container {
-  flex: 1;
-  overflow: auto;
-}
-
-.pricing-view-container-mobile {
-  flex: 1;
-  overflow: auto;
-  min-height: 0;
 }
 
 /* ==================== semi-ui 组件自定义样式 ==================== */
@@ -2932,32 +2887,63 @@ html.dark .synai-code-card {
   border-color: rgba(157, 182, 255, 0.18);
 }
 
-/* 模型广场筛选胶囊（对齐上游新版 pricing-sidebar） */
-.pricing-filter-section {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--semi-color-border);
+/* 模型广场筛选卡片：每行一个维度，左侧维度名，右侧可换行的胶囊 */
+.pricing-filter-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 24px;
+  padding: 16px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: 20px;
+  background: var(--semi-color-bg-0);
 }
 
-.pricing-filter-section:last-child {
-  border-bottom: 0;
+.pricing-filter-row {
+  display: contents;
+}
+
+.pricing-filter-row-title {
+  color: var(--semi-color-text-1);
+  font-size: 13px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.pricing-filter-row-options {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 重置按钮浮在右上角，给第一行让出位置 */
+.pricing-filter-row:first-child .pricing-filter-row-options {
+  padding-right: 76px;
 }
 
 .pricing-filter-chip {
   display: inline-flex;
   max-width: 100%;
+  height: 28px;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 0 6px 0 12px;
   border: 1px solid var(--semi-color-border);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--semi-color-bg-0);
   color: var(--semi-color-text-0);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
-  line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms, border-color 150ms;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+
+.pricing-filter-chip > span:last-child:not(.pricing-filter-chip-suffix) {
+  padding-right: 6px;
 }
 
 .pricing-filter-chip:hover {
@@ -2966,59 +2952,46 @@ html.dark .synai-code-card {
 
 .pricing-filter-chip[data-active='true'] {
   border-color: transparent;
-  background: var(--semi-color-fill-1);
-  color: var(--semi-color-primary);
+  background: var(--semi-color-primary);
+  color: #fff;
 }
 
 .pricing-filter-chip-suffix {
   flex-shrink: 0;
-  border-radius: 6px;
-  padding: 0 6px;
+  padding: 0 7px;
+  border-radius: 999px;
   background: var(--semi-color-fill-0);
-  color: var(--semi-color-text-2);
-  font-size: 12px;
+  color: var(--semi-color-text-1);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
 }
 
 .pricing-filter-chip[data-active='true'] .pricing-filter-chip-suffix {
-  background: var(--semi-color-bg-0);
-  color: var(--semi-color-text-0);
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
 }
 
 .pricing-filter-reset {
+  position: absolute;
+  top: 16px;
+  right: 14px;
   display: inline-flex;
-  flex-shrink: 0;
+  height: 28px;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--semi-color-text-1);
-  font-size: 12px;
+  font-size: 12.5px;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.pricing-filter-reset:hover:not(:disabled) {
+.pricing-filter-reset:hover {
   background: var(--semi-color-fill-0);
-}
-
-.pricing-filter-reset:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.pricing-filter-active-badge {
-  display: inline-flex;
-  margin-bottom: 12px;
-  border-radius: 6px;
-  padding: 2px 8px;
-  background: var(--semi-color-fill-0);
-  color: var(--semi-color-text-1);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 /* 模型详情概览指标条（对齐上游 OverviewSummaryGrid） */

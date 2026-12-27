@@ -337,14 +337,16 @@ const PricingCardView = ({
                   )}
                 </div>
 
-                <p
-                  className='line-clamp-2 text-[13px] leading-5'
-                  style={{ color: 'var(--semi-color-text-2)' }}
-                >
-                  {getModelDescription(model) || t('暂无描述。')}
-                </p>
+                {getModelDescription(model) && (
+                  <p
+                    className='line-clamp-2 text-[13px] leading-5'
+                    style={{ color: 'var(--semi-color-text-2)' }}
+                  >
+                    {getModelDescription(model)}
+                  </p>
+                )}
 
-                <div className='mt-auto flex flex-col gap-2'>
+                <div className='flex flex-col gap-2'>
                   <div className='flex min-w-0 flex-wrap items-center gap-1'>
                     <span
                       className='text-xs'
@@ -461,13 +463,14 @@ const PricingCardView = ({
                 )}
 
                 <div
-                  className='border-t pt-2'
+                  className='mt-auto border-t pt-2'
                   style={{ borderColor: 'var(--semi-color-border)' }}
                 >
                   <ModelStatusRow status={model.status} t={t}>
                     <Button
                       size='small'
                       theme='borderless'
+                      className='shrink-0 !px-1'
                       onClick={(e) => {
                         e.stopPropagation();
                         openModelDetail && openModelDetail(model);

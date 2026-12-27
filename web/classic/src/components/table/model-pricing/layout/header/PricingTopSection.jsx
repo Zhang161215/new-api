@@ -27,8 +27,19 @@ const isMacLike = () =>
   typeof navigator !== 'undefined' &&
   /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 
-export const PricingSquareHeader = ({
-  count,
+export const PricingSquareHeader = ({ count, t }) => (
+  <header className='pricing-hero'>
+    <h1 className='pricing-hero-title'>{t('模型广场')}</h1>
+    <p className='pricing-hero-subtitle'>
+      {t('本站当前已启用模型，总计 {{count}} 个', { count: count || 0 })}
+    </p>
+    <p className='pricing-hero-desc'>
+      {t('探索精选 AI 模型，清晰比较价格与能力，为不同场景选择合适的模型。')}
+    </p>
+  </header>
+);
+
+export const PricingSearch = ({
   t,
   searchValue,
   handleChange,
@@ -53,33 +64,24 @@ export const PricingSquareHeader = ({
   }, []);
 
   return (
-    <header className='pricing-hero'>
-      <h1 className='pricing-hero-title'>{t('模型广场')}</h1>
-      <p className='pricing-hero-subtitle'>
-        {t('本站当前已启用模型，总计 {{count}} 个', { count: count || 0 })}
-      </p>
-      <p className='pricing-hero-desc'>
-        {t('探索精选 AI 模型，清晰比较价格与能力，为不同场景选择合适的模型。')}
-      </p>
-      <div className='pricing-hero-search'>
-        <Input
-          ref={inputRef}
-          prefix={<IconSearch />}
-          suffix={
-            <kbd className='pricing-hero-kbd'>
-              {isMacLike() ? '⌘K' : 'Ctrl K'}
-            </kbd>
-          }
-          placeholder={t('搜索模型名称、供应商、端点或标签...')}
-          aria-label={t('搜索模型')}
-          value={searchValue}
-          onCompositionStart={handleCompositionStart}
-          onCompositionEnd={handleCompositionEnd}
-          onChange={handleChange}
-          showClear
-        />
-      </div>
-    </header>
+    <div className='pricing-hero-search'>
+      <Input
+        ref={inputRef}
+        prefix={<IconSearch />}
+        suffix={
+          <kbd className='pricing-hero-kbd'>
+            {isMacLike() ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        }
+        placeholder={t('搜索模型名称、供应商、端点或标签...')}
+        aria-label={t('搜索模型')}
+        value={searchValue}
+        onCompositionStart={handleCompositionStart}
+        onCompositionEnd={handleCompositionEnd}
+        onChange={handleChange}
+        showClear
+      />
+    </div>
   );
 };
 
