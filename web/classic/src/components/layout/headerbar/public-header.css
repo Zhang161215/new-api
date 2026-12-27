@@ -1,12 +1,11 @@
-/* 公共页顶栏：顶部透明融进页面，滚动后收成居中的悬浮毛玻璃胶囊。控制台顶栏不受影响 */
+/* 公共页顶栏：顶部透明融进页面，滚动后变成悬浮毛玻璃胶囊。
+   左右边线始终与下方内容对齐。控制台顶栏不受影响 */
 .pub-hdr {
   pointer-events: none;
 }
 
 .pub-hdr-container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 var(--public-gutter);
   transition: padding 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -17,7 +16,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 8px;
+  margin: 0 -15px;
+  padding: 0 14px;
   border: 1px solid transparent;
   border-radius: 24px;
   transition:
@@ -29,12 +29,11 @@
 }
 
 .pub-hdr[data-scrolled='true'] .pub-hdr-container {
-  padding: 12px 12px 0;
+  padding-top: 12px;
 }
 
 .pub-hdr[data-scrolled='true'] .pub-hdr-bar {
   height: 50px;
-  padding: 0 14px;
   border-color: rgba(15, 23, 42, 0.07);
   background: rgba(255, 255, 255, 0.72);
   box-shadow: 0 8px 28px -14px rgba(15, 23, 42, 0.22);
@@ -105,8 +104,13 @@ body[theme-mode='dark'] .pub-hdr[data-scrolled='true'] .pub-hdr-bar {
     padding: 0 8px;
   }
 
+  .pub-hdr[data-scrolled='true'] .pub-hdr-container {
+    padding: 12px 12px 0;
+  }
+
   .pub-hdr-bar {
     gap: 4px;
+    margin: 0;
     padding: 0 4px;
   }
 

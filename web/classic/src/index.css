@@ -18,6 +18,8 @@
   --sidebar-width: 180px;
   --sidebar-width-collapsed: 48px;
   --console-gutter: 24px;
+  /* 公共页两侧边距，顶栏、模型广场、渠道状态共用，保证左右边线对齐 */
+  --public-gutter: clamp(16px, calc(10vw - 96px), 88px);
   --sidebar-current-width: var(--sidebar-width);
 }
 
@@ -1363,7 +1365,7 @@ body[theme-mode='dark'] .pricing-hero-glow,
   flex-direction: column;
   gap: 16px;
   /* 跟随屏幕铺开，两侧边距 1440 屏约 48px、1920 屏 88px，卡片列数随宽度自动增加 */
-  padding: 0 clamp(16px, calc(10vw - 96px), 88px) 32px;
+  padding: 0 var(--public-gutter) 32px;
 }
 
 .pricing-pagination-divider {
