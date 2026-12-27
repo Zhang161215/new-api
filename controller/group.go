@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
@@ -11,9 +12,29 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// channelGroupFilter 带 in_channel=true 时只保留渠道里有的分组（日志筛选用），不带则全部保留。
+func channelGroupFilter(c *gin.Context) (func(string) bool, error) {
+	if c.Query("in_channel") != "true" {
+		return func(string) bool { return true }, nil
+	}
+	names, err := model.GetChannelGroupNames()
+	if err != nil {
+		return nil, err
+	}
+	return func(name string) bool { return names[name] }, nil
+}
+
 func GetGroups(c *gin.Context) {
+	keep, err := channelGroupFilter(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	groupNames := make([]string, 0)
 	for groupName := range ratio_setting.GetGroupRatioCopy() {
+		if !keep(groupName) {
+			continue
+		}
 		groupNames = append(groupNames, groupName)
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -24,6 +45,11 @@ func GetGroups(c *gin.Context) {
 }
 
 func GetUserGroups(c *gin.Context) {
+	keep, err := channelGroupFilter(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	usableGroups := make(map[string]map[string]any)
 	userGroup := ""
 	userId := c.GetInt("id")
@@ -32,7 +58,7 @@ func GetUserGroups(c *gin.Context) {
 	activeGroups, _ := model.GetActiveSubscriptionUpgradeGroups(userId)
 	for groupName, _ := range ratio_setting.GetGroupRatioCopy() {
 		// UserUsableGroups contains the groups that the user can use
-		if desc, ok := userUsableGroups[groupName]; ok {
+		if desc, ok := userUsableGroups[groupName]; ok && keep(groupName) {
 			usableGroups[groupName] = map[string]any{
 				"ratio": service.GetUserGroupRatioWithActiveSubs(userGroup, groupName, activeGroups),
 				"desc":  desc,

@@ -322,6 +322,25 @@ func (channel *Channel) GetModels() []string {
 	return strings.Split(strings.Trim(channel.Models, ","), ",")
 }
 
+// GetChannelGroupNames 渠道里实际配置过的分组（含已停用的渠道）。
+func GetChannelGroupNames() (map[string]bool, error) {
+	var rows []string
+	err := DB.Model(&Channel{}).Where(commonGroupCol+" <> ''").
+		Distinct().Pluck(commonGroupCol, &rows).Error
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]bool)
+	for _, row := range rows {
+		for _, name := range (&Channel{Group: row}).GetGroups() {
+			if name != "" {
+				names[name] = true
+			}
+		}
+	}
+	return names, nil
+}
+
 func (channel *Channel) GetGroups() []string {
 	if channel.Group == "" {
 		return []string{}

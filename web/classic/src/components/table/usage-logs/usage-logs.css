@@ -44,14 +44,14 @@
 /* 时间框至少 400px，「2026-12-09 00:00:00 ~ 2026-12-09 12:00:00」才能完整显示 */
 .ul-filter-row {
   display: grid;
-  grid-template-columns: minmax(400px, 2fr) minmax(140px, 1fr) minmax(130px, 1fr) 140px auto;
+  grid-template-columns: minmax(400px, 1.4fr) repeat(3, minmax(0, 1fr)) auto;
   gap: 8px;
   align-items: center;
 }
 
 /* 管理员多一个渠道 ID，放在日志类型前面 */
 .ul-filter-row.is-admin {
-  grid-template-columns: minmax(400px, 2fr) minmax(120px, 1fr) minmax(130px, 1fr) minmax(110px, 0.7fr) 140px auto;
+  grid-template-columns: minmax(400px, 1.4fr) repeat(4, minmax(0, 1fr)) auto;
 }
 
 .ul-filter-extra {
@@ -92,6 +92,28 @@
   padding-right: 4px;
   display: flex;
   align-items: center;
+}
+
+/* 换行后展开按钮独占一格，靠左贴着时间框 */
+@container ul-filters (max-width: 1080px) {
+  .ul-expand-btn {
+    justify-self: start;
+  }
+}
+
+/* 筛选下拉：不留勾选图标的空位，文字和输入框里的对齐，选中项用底色区分 */
+.ul-select-dropdown {
+  --ul-muted: var(--semi-color-text-2);
+}
+.ul-select-dropdown .semi-select-option {
+  padding-left: 24px;
+  padding-right: 16px;
+}
+.ul-select-dropdown .semi-select-option-icon {
+  display: none;
+}
+.ul-select-dropdown .semi-select-option-selected {
+  background-color: var(--semi-color-primary-light-default);
 }
 
 /* 可搜索下拉框里的输入框不再套一层边框 */
@@ -822,10 +844,10 @@ body[theme-mode='dark'] .ul-cache-hit-badge {
 /* 放不下一行时：时间框单独占第一行（右侧是展开按钮），其余三个筛选排第二行 */
 @container ul-filters (max-width: 940px) {
   .ul-filter-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
-      'date date date more'
-      'model group type type';
+      'date date more'
+      'model group type';
   }
 
   .ul-filter-row > :nth-child(1) {
@@ -867,10 +889,10 @@ body[theme-mode='dark'] .ul-cache-hit-badge {
 /* 管理员多一个筛选框，更早换行；第二行放模型、分组、类型、渠道 */
 @container ul-filters (max-width: 1080px) {
   .ul-filter-row.is-admin {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-areas:
-      'date date date date more'
-      'model group channel type type';
+      'date date date more'
+      'model group channel type';
   }
 
   .ul-filter-row.is-admin > :nth-child(1) {

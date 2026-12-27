@@ -24,6 +24,7 @@ import { DATE_RANGE_PRESETS } from '../../../constants/console.constants';
 import { API, renderQuota, timestamp2string } from '../../../helpers';
 import { useMinimumLoadingTime } from '../../../hooks/common/useMinimumLoadingTime';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
+import { getUpstreamSemanticColor } from './UsageLogsColumnDefs';
 
 const MOBILE_TIME_PRESETS = [
   {
@@ -75,10 +76,11 @@ function countActiveFilters(values, isAdminUser) {
   return count;
 }
 
-// 管理员能选后台所有分组，普通用户只能选自己可用的分组
+// 只列渠道里有的分组；普通用户再限于自己可用的分组
 async function fetchGroupNames(isAdminUser) {
   const res = await API.get(
     isAdminUser ? '/api/group/' : '/api/user/self/groups',
+    { params: { in_channel: true } },
   );
   if (!res?.data?.success || !res.data.data) return [];
   const names = Array.isArray(res.data.data)
@@ -227,7 +229,18 @@ const LogsFilters = ({
       name.toLowerCase().includes(keyword.toLowerCase()),
     );
     if (keyword && !names.includes(keyword)) names.push(keyword);
-    return names.map((name) => ({ value: name, label: name }));
+    // 颜色和日志列表、渠道管理里的分组一致
+    return names.map((name) => ({
+      value: name,
+      label: (
+        <span
+          className={`ul-group-name ul-color-${getUpstreamSemanticColor(name)}`}
+          title={name}
+        >
+          {name}
+        </span>
+      ),
+    }));
   }, [groupNames, groupSearch]);
 
   const groupSelect = (
@@ -244,8 +257,8 @@ const LogsFilters = ({
       remote
       onSearch={setGroupSearch}
       onDropdownVisibleChange={(visible) => !visible && setGroupSearch('')}
-      dropdownMatchSelectWidth={false}
-      dropdownStyle={{ maxWidth: 320 }}
+      dropdownClassName='ul-select-dropdown'
+      maxHeight={460}
       optionList={groupOptions}
       onChange={() => {
         setTimeout(() => {
@@ -458,6 +471,8 @@ const LogsFilters = ({
               <Form.Select
                 field='logType'
                 placeholder={t('所有类型')}
+                dropdownClassName='ul-select-dropdown'
+                maxHeight={460}
                 className='w-full'
                 showClear
                 pure
@@ -557,6 +572,8 @@ const LogsFilters = ({
               <Form.Select
                 field='logType'
                 placeholder={t('所有类型')}
+                dropdownClassName='ul-select-dropdown'
+                maxHeight={460}
                 className='w-full'
                 showClear
                 pure
