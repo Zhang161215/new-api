@@ -68,7 +68,6 @@ export const useChannelsData = () => {
 
   // Column visibility states
   const [visibleColumns, setVisibleColumns] = useState({});
-  const [showColumnSelector, setShowColumnSelector] = useState(false);
 
   // Status filter
   const [statusFilter, setStatusFilter] = useState(
@@ -140,6 +139,7 @@ export const useChannelsData = () => {
     BALANCE: 'balance',
     PRIORITY: 'priority',
     WEIGHT: 'weight',
+    TAG: 'tag',
     OPERATE: 'operate',
   };
 
@@ -180,6 +180,7 @@ export const useChannelsData = () => {
       [COLUMN_KEYS.BALANCE]: true,
       [COLUMN_KEYS.PRIORITY]: true,
       [COLUMN_KEYS.WEIGHT]: true,
+      [COLUMN_KEYS.TAG]: false,
       [COLUMN_KEYS.OPERATE]: true,
     };
   };
@@ -219,15 +220,6 @@ export const useChannelsData = () => {
 
   const handleColumnVisibilityChange = (columnKey, checked) => {
     const updatedColumns = { ...visibleColumns, [columnKey]: checked };
-    setVisibleColumns(updatedColumns);
-  };
-
-  const handleSelectAll = (checked) => {
-    const allKeys = Object.keys(COLUMN_KEYS).map((key) => COLUMN_KEYS[key]);
-    const updatedColumns = {};
-    allKeys.forEach((key) => {
-      updatedColumns[key] = checked;
-    });
     setVisibleColumns(updatedColumns);
   };
 
@@ -304,6 +296,8 @@ export const useChannelsData = () => {
       }
     }
     setChannels(channelDates);
+    // 列表换了一批，之前勾选的可能已经不在当前页，清掉免得误操作
+    setSelectedChannels([]);
   };
 
   // Get form values helper
@@ -396,11 +390,15 @@ export const useChannelsData = () => {
         return;
       }
 
+      const reqId = ++requestCounter.current;
       const typeParam = typeKey !== 'all' ? `&type=${typeKey}` : '';
       const statusParam = statusF !== 'all' ? `&status=${statusF}` : '';
       const res = await API.get(
-        `/api/channel/search?keyword=${searchKeyword}&group=${searchGroup}&model=${searchModel}&id_sort=${sortFlag}&tag_mode=${enableTagMode}&p=${page}&page_size=${pageSz}${typeParam}${statusParam}`,
+        `/api/channel/search?keyword=${encodeURIComponent(searchKeyword)}&group=${encodeURIComponent(searchGroup)}&model=${encodeURIComponent(searchModel)}&id_sort=${sortFlag}&tag_mode=${enableTagMode}&p=${page}&page_size=${pageSz}${typeParam}${statusParam}`,
       );
+      // 边输入边查，先发的请求可能后返回，只认最后一次
+      if (reqId !== requestCounter.current) return;
+      setLoading(false);
       const { success, message, data } = res.data;
       if (success) {
         const { items = [], total = 0, type_counts = {} } = data;
@@ -481,10 +479,14 @@ export const useChannelsData = () => {
       } else if (action !== 'delete') {
         record.status = channel.status;
       }
+      if (action === 'priority' || action === 'weight') {
+        record[action] = data[action];
+      }
       setChannels(newChannels);
     } else {
       showError(message);
     }
+    return success;
   };
 
   // Tag management
@@ -660,7 +662,9 @@ export const useChannelsData = () => {
     if (record.status !== 1) {
       return {
         style: {
-          background: 'var(--semi-color-disabled-border)',
+          background:
+            'linear-gradient(var(--semi-color-fill-0), var(--semi-color-fill-0)) var(--semi-color-bg-1)',
+          '--row-tint': 'var(--semi-color-fill-0)',
         },
       };
     } else {
@@ -1168,8 +1172,6 @@ export const useChannelsData = () => {
 
     // Column states
     visibleColumns,
-    showColumnSelector,
-    setShowColumnSelector,
     COLUMN_KEYS,
 
     // Type tab states
@@ -1243,7 +1245,6 @@ export const useChannelsData = () => {
 
     // Column functions
     handleColumnVisibilityChange,
-    handleSelectAll,
     initDefaultColumns,
     getDefaultColumnVisibility,
 

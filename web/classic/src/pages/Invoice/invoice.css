@@ -9,16 +9,16 @@
   --inv-ink-2: var(--semi-color-text-1, #374151);
   --inv-muted: var(--semi-color-text-2, #6b7280);
   --inv-muted-2: var(--semi-color-text-3, #9ca3af);
-  --inv-primary: #3b82f6;
-  --inv-primary-hover: #2563eb;
+  --inv-primary: var(--semi-color-primary);
+  --inv-primary-hover: var(--semi-color-primary-hover);
   --inv-primary-soft: rgba(59, 130, 246, 0.08);
   --inv-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .inv-page {
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 6px 4px 28px;
+  --inv-surface: var(--semi-color-bg-0);
+  /* 和其他管理页一样铺满内容区，不限宽 */
+  padding: 0 0 28px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -41,8 +41,8 @@
 
 .inv-title {
   margin: 0;
-  font-size: 21px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--inv-ink);
   line-height: 1.3;
@@ -65,14 +65,14 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: 1px solid var(--inv-border);
   background: var(--inv-surface);
   color: var(--inv-ink-2);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
@@ -95,8 +95,8 @@
 }
 
 .inv-pill-btn.is-primary:disabled {
-  background: #93c5fd;
-  border-color: #93c5fd;
+  background: var(--semi-color-primary-disabled);
+  border-color: var(--semi-color-primary-disabled);
   color: #ffffff;
   opacity: 0.85;
 }
@@ -250,7 +250,7 @@ body[theme-mode='dark'] .inv-kpi-icon.is-green {
 }
 
 .inv-kpi-val {
-  font-family: var(--inv-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 26px;
   font-weight: 750;
   line-height: 1.15;
@@ -430,7 +430,7 @@ body[theme-mode='dark'] .inv-kpi-icon.is-green {
 }
 
 .inv-order-amount {
-  font-family: var(--inv-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 14.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -582,7 +582,7 @@ body[theme-mode='dark'] .inv-app-reject {
   gap: 6px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: 1px solid var(--inv-border);
   background: var(--inv-surface);
   color: var(--inv-ink-2);
@@ -617,7 +617,7 @@ body[theme-mode='dark'] .inv-app-reject {
 
 .inv-form-card .semi-input-wrapper,
 .inv-form-card .semi-select {
-  border-radius: 999px !important;
+  border-radius: 10px !important;
   border: 1px solid var(--inv-border) !important;
   background: var(--inv-surface) !important;
   min-height: 36px;
@@ -656,7 +656,7 @@ body[theme-mode='dark'] .inv-app-reject {
 }
 
 .inv-fee-num {
-  font-family: var(--inv-mono);
+  font-variant-numeric: tabular-nums;
   font-variant-numeric: tabular-nums;
   color: var(--inv-ink);
 }
@@ -679,7 +679,7 @@ body[theme-mode='dark'] .inv-pay-hint.is-danger {
 .inv-submit-btn {
   width: 100%;
   height: 40px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: 0;
   background: var(--inv-primary);
   color: #ffffff;
@@ -826,7 +826,7 @@ body[theme-mode='dark'] .inv-pay-hint.is-danger {
   gap: 5px;
   height: 30px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: 1px solid var(--inv-border);
   background: var(--inv-surface);
   color: var(--inv-ink-2);
@@ -932,10 +932,6 @@ body[theme-mode='dark'] .inv-pay-hint.is-danger {
   .inv-page {
     padding: 6px 2px 24px;
     gap: 12px;
-  }
-
-  .inv-title {
-    font-size: 19px;
   }
 
   .inv-kpi-grid {

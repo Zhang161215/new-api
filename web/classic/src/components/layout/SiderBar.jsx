@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { getLucideIcon } from '../../helpers/render';
 import { ChevronLeft } from 'lucide-react';
 import { useSidebarCollapsed } from '../../hooks/common/useSidebarCollapsed';
-import { useSidebar } from '../../hooks/common/useSidebar';
+import { readCachedStatus, useSidebar } from '../../hooks/common/useSidebar';
 import { useMinimumLoadingTime } from '../../hooks/common/useMinimumLoadingTime';
 import { API, isAdmin, isRoot, showError } from '../../helpers';
 import { StatusContext } from '../../context/Status';
@@ -81,8 +81,11 @@ const SiderBar = ({ onNavigate = () => {} }) => {
   const location = useLocation();
   const [routerMapState, setRouterMapState] = useState(routerMap);
   const [statusState] = useContext(StatusContext);
-  const ticketEnabled = Boolean(statusState?.status?.ticket_enabled);
-  const invoiceEnabled = statusState?.status?.invoice_enabled !== false;
+  // 接口返回前用上次的站点配置，避免工单、开票入口刷新时闪一下
+  const [cachedStatus] = useState(readCachedStatus);
+  const siteStatus = statusState?.status || cachedStatus;
+  const ticketEnabled = Boolean(siteStatus?.ticket_enabled);
+  const invoiceEnabled = siteStatus?.invoice_enabled !== false;
   const [ticketUnread, setTicketUnread] = useState(0);
   const [adminTicketPending, setAdminTicketPending] = useState(0);
   const [adminInvoicePending, setAdminInvoicePending] = useState(0);

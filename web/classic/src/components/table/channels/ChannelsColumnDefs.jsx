@@ -17,239 +17,63 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Button,
   Dropdown,
   InputNumber,
   Modal,
-  Space,
-  SplitButtonGroup,
-  Tag,
   Tooltip,
-  Typography,
 } from '@douyinfe/semi-ui';
 import {
-  timestamp2string,
-  renderGroup,
-  renderQuota,
+  AlertTriangle,
+  FlaskConical,
+  MoreHorizontal,
+  Pencil,
+  Power,
+  PowerOff,
+  Shuffle,
+} from 'lucide-react';
+import {
+  copy,
   getChannelIcon,
+  renderQuota,
   renderQuotaWithAmount,
-  showSuccess,
   showError,
   showInfo,
+  showSuccess,
+  timestamp2string,
 } from '../../../helpers';
 import {
   CHANNEL_OPTIONS,
   MODEL_FETCHABLE_CHANNEL_TYPES,
 } from '../../../constants';
 import { parseUpstreamUpdateMeta } from '../../../hooks/channels/upstreamUpdateUtils';
-import {
-  IconTreeTriangleDown,
-  IconMore,
-  IconAlertTriangle,
-} from '@douyinfe/semi-icons';
-import { FaRandom } from 'react-icons/fa';
+import { groupColor, Pill, TimeText } from '../tokens/TokensColumnDefs';
 
-// Render functions
-const renderType = (type, record = {}, t) => {
-  const channelInfo = record?.channel_info;
-  let type2label = new Map();
-  for (let i = 0; i < CHANNEL_OPTIONS.length; i++) {
-    type2label[CHANNEL_OPTIONS[i].value] = CHANNEL_OPTIONS[i];
-  }
-  type2label[0] = { value: 0, label: t('未知类型'), color: 'grey' };
+// 「查看」菜单里能隐藏的列（操作列始终显示）
+export const CHANNEL_COLUMN_OPTIONS = [
+  { key: 'id', label: 'ID' },
+  { key: 'name', label: '名称' },
+  { key: 'type', label: '类型' },
+  { key: 'status', label: '状态' },
+  { key: 'group', label: '分组' },
+  { key: 'tag', label: '标签' },
+  { key: 'priority', label: '优先级' },
+  { key: 'weight', label: '权重' },
+  { key: 'balance', label: '已用/剩余' },
+  { key: 'response_time', label: '响应时间' },
+];
 
-  let icon = getChannelIcon(type);
+const CODEX_TYPE = 57;
+const isTagRow = (record) => record.children !== undefined;
+const stop = (e) => e?.stopPropagation?.();
 
-  if (channelInfo?.is_multi_key) {
-    icon =
-      channelInfo?.multi_key_mode === 'random' ? (
-        <div className='flex items-center gap-1'>
-          <FaRandom className='text-blue-500' />
-          {icon}
-        </div>
-      ) : (
-        <div className='flex items-center gap-1'>
-          <IconTreeTriangleDown className='text-blue-500' />
-          {icon}
-        </div>
-      );
-  }
-
-  const typeTag = (
-    <Tag color={type2label[type]?.color} shape='circle' prefixIcon={icon}>
-      {type2label[type]?.label}
-    </Tag>
-  );
-
-  let ionetMeta = null;
-  if (record?.other_info) {
-    try {
-      const parsed = JSON.parse(record.other_info);
-      if (parsed && typeof parsed === 'object' && parsed.source === 'ionet') {
-        ionetMeta = parsed;
-      }
-    } catch (error) {
-      // ignore invalid metadata
-    }
-  }
-
-  if (!ionetMeta) {
-    return typeTag;
-  }
-
-  const handleNavigate = (event) => {
-    event?.stopPropagation?.();
-    if (!ionetMeta?.deployment_id) {
-      return;
-    }
-    const targetUrl = `/console/deployment?deployment_id=${ionetMeta.deployment_id}`;
-    window.open(targetUrl, '_blank', 'noopener');
-  };
-
-  return (
-    <Space spacing={6}>
-      {typeTag}
-      <Tooltip
-        content={
-          <div className='max-w-xs'>
-            <div className='text-xs text-gray-600'>
-              {t('来源于 IO.NET 部署')}
-            </div>
-            {ionetMeta?.deployment_id && (
-              <div className='text-xs text-gray-500 mt-1'>
-                {t('部署 ID')}: {ionetMeta.deployment_id}
-              </div>
-            )}
-          </div>
-        }
-      >
-        <span>
-          <Tag
-            color='purple'
-            type='light'
-            className='cursor-pointer'
-            onClick={handleNavigate}
-          >
-            IO.NET
-          </Tag>
-        </span>
-      </Tooltip>
-    </Space>
-  );
-};
-
-const renderTagType = (t) => {
-  return (
-    <Tag color='light-blue' shape='circle' type='light'>
-      {t('标签聚合')}
-    </Tag>
-  );
-};
-
-const renderStatus = (status, channelInfo = undefined, t) => {
-  if (channelInfo) {
-    if (channelInfo.is_multi_key) {
-      let keySize = channelInfo.multi_key_size;
-      let enabledKeySize = keySize;
-      if (channelInfo.multi_key_status_list) {
-        enabledKeySize =
-          keySize - Object.keys(channelInfo.multi_key_status_list).length;
-      }
-      return renderMultiKeyStatus(status, keySize, enabledKeySize, t);
-    }
-  }
-  switch (status) {
-    case 1:
-      return (
-        <Tag color='green' shape='circle'>
-          {t('已启用')}
-        </Tag>
-      );
-    case 2:
-      return (
-        <Tag color='red' shape='circle'>
-          {t('已禁用')}
-        </Tag>
-      );
-    case 3:
-      return (
-        <Tag color='yellow' shape='circle'>
-          {t('自动禁用')}
-        </Tag>
-      );
-    default:
-      return (
-        <Tag color='grey' shape='circle'>
-          {t('未知状态')}
-        </Tag>
-      );
-  }
-};
-
-const renderMultiKeyStatus = (status, keySize, enabledKeySize, t) => {
-  switch (status) {
-    case 1:
-      return (
-        <Tag color='green' shape='circle'>
-          {t('已启用')} {enabledKeySize}/{keySize}
-        </Tag>
-      );
-    case 2:
-      return (
-        <Tag color='red' shape='circle'>
-          {t('已禁用')} {enabledKeySize}/{keySize}
-        </Tag>
-      );
-    case 3:
-      return (
-        <Tag color='yellow' shape='circle'>
-          {t('自动禁用')} {enabledKeySize}/{keySize}
-        </Tag>
-      );
-    default:
-      return (
-        <Tag color='grey' shape='circle'>
-          {t('未知状态')} {enabledKeySize}/{keySize}
-        </Tag>
-      );
-  }
-};
-
-const renderResponseTime = (responseTime, t) => {
-  let time = responseTime / 1000;
-  time = time.toFixed(2) + t(' 秒');
-  if (responseTime === 0) {
-    return (
-      <Tag color='grey' shape='circle'>
-        {t('未测试')}
-      </Tag>
-    );
-  } else if (responseTime <= 1000) {
-    return (
-      <Tag color='green' shape='circle'>
-        {time}
-      </Tag>
-    );
-  } else if (responseTime <= 3000) {
-    return (
-      <Tag color='lime' shape='circle'>
-        {time}
-      </Tag>
-    );
-  } else if (responseTime <= 5000) {
-    return (
-      <Tag color='yellow' shape='circle'>
-        {time}
-      </Tag>
-    );
-  } else {
-    return (
-      <Tag color='red' shape='circle'>
-        {time}
-      </Tag>
-    );
+const parseInfo = (raw) => {
+  try {
+    return JSON.parse(raw || '{}') || {};
+  } catch (_) {
+    return {};
   }
 };
 
@@ -304,603 +128,624 @@ const getUpstreamUpdateMeta = (record) => {
   };
 };
 
-export const getChannelsColumns = ({
-  t,
-  COLUMN_KEYS,
-  updateChannelBalance,
-  manageChannel,
-  manageTag,
-  submitTagEdit,
-  testChannel,
-  setCurrentTestChannel,
-  setShowModelTestModal,
-  setEditingChannel,
-  setShowEdit,
-  setShowEditTag,
-  setEditingTag,
-  copySelectedChannel,
-  refresh,
-  activePage,
-  channels,
-  checkOllamaVersion,
-  setShowMultiKeyManageModal,
-  setCurrentMultiKeyChannel,
-  openUpstreamUpdateModal,
-  detectChannelUpstreamUpdates,
-}) => {
-  return [
-    {
-      key: COLUMN_KEYS.ID,
-      title: t('ID'),
-      dataIndex: 'id',
-    },
-    {
-      key: COLUMN_KEYS.NAME,
-      title: t('名称'),
-      dataIndex: 'name',
-      render: (text, record, index) => {
-        const passThroughEnabled = isRequestPassThroughEnabled(record);
-        const upstreamUpdateMeta = getUpstreamUpdateMeta(record);
-        const pendingAddCount = upstreamUpdateMeta.pendingAddModels.length;
-        const pendingRemoveCount =
-          upstreamUpdateMeta.pendingRemoveModels.length;
-        const showUpstreamUpdateTag =
-          upstreamUpdateMeta.supported &&
-          upstreamUpdateMeta.enabled &&
-          (pendingAddCount > 0 || pendingRemoveCount > 0);
-        const nameNode =
-          record.remark && record.remark.trim() !== '' ? (
-            <Tooltip
-              content={
-                <div className='flex flex-col gap-2 max-w-xs'>
-                  <div className='text-sm'>{record.remark}</div>
-                  <Button
-                    size='small'
-                    type='primary'
-                    theme='outline'
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigator.clipboard
-                        .writeText(record.remark)
-                        .then(() => {
-                          showSuccess(t('复制成功'));
-                        })
-                        .catch(() => {
-                          showError(t('复制失败'));
-                        });
-                    }}
-                  >
-                    {t('复制')}
-                  </Button>
-                </div>
-              }
-              trigger='hover'
-              position='topLeft'
-            >
-              <span>{text}</span>
-            </Tooltip>
-          ) : (
-            <span>{text}</span>
-          );
+// 类型：图标 + 名称；多密钥、IO.NET 部署用小标记
+export const TypeCell = ({ record, t }) => {
+  if (isTagRow(record)) {
+    return <Pill tone='info'>{t('标签聚合')}</Pill>;
+  }
+  const label =
+    CHANNEL_OPTIONS.find((o) => o.value === record.type)?.label ||
+    t('未知类型');
+  const info = record.channel_info;
+  const ionet = parseInfo(record.other_info);
+  return (
+    <span className='inline-flex items-center gap-2 whitespace-nowrap text-semi-color-text-1'>
+      <span className='inline-flex shrink-0'>
+        {getChannelIcon(record.type)}
+      </span>
+      {label}
+      {info?.is_multi_key ? (
+        <Tooltip
+          content={
+            info.multi_key_mode === 'random'
+              ? t('多密钥：随机')
+              : t('多密钥：轮询')
+          }
+        >
+          <Shuffle size={13} className='text-semi-color-primary' />
+        </Tooltip>
+      ) : null}
+      {ionet.source === 'ionet' ? (
+        <Tooltip
+          content={`${t('来源于 IO.NET 部署')} ${ionet.deployment_id || ''}`}
+        >
+          <button
+            type='button'
+            className='cursor-pointer border-0 bg-transparent p-0'
+            onClick={(e) => {
+              stop(e);
+              if (!ionet.deployment_id) return;
+              window.open(
+                `/console/deployment?deployment_id=${ionet.deployment_id}`,
+                '_blank',
+                'noopener',
+              );
+            }}
+          >
+            <Pill>IO.NET</Pill>
+          </button>
+        </Tooltip>
+      ) : null}
+    </span>
+  );
+};
 
-        if (!passThroughEnabled && !showUpstreamUpdateTag) {
-          return nameNode;
+const STATUS_META = {
+  1: { text: '已启用', color: 'var(--token-status-enabled)' },
+  2: { text: '已禁用', color: 'var(--token-status-disabled)' },
+  3: { text: '自动禁用', color: 'var(--token-status-expired)' },
+};
+
+export const StatusCell = ({ record, t }) => {
+  let status = record.status;
+  let suffix = '';
+  if (isTagRow(record)) {
+    const on = record.children.filter((c) => c.status === 1).length;
+    status = on > 0 ? 1 : 2;
+    suffix = ` ${on}/${record.children.length}`;
+  } else if (record.channel_info?.is_multi_key) {
+    const size = record.channel_info.multi_key_size;
+    const off = Object.keys(
+      record.channel_info.multi_key_status_list || {},
+    ).length;
+    suffix = ` ${size - off}/${size}`;
+  }
+  const meta = STATUS_META[status] || {
+    text: '未知状态',
+    color: 'var(--semi-color-text-2)',
+  };
+  const node = (
+    <span
+      className='whitespace-nowrap font-medium tabular-nums'
+      style={{ color: meta.color }}
+    >
+      {t(meta.text)}
+      {suffix}
+    </span>
+  );
+  if (status !== 3) return node;
+  const info = parseInfo(record.other_info);
+  if (!info.status_reason) return node;
+  return (
+    <Tooltip
+      content={
+        <div className='max-w-xs break-words'>
+          {t('原因：')}
+          {info.status_reason}
+          {info.status_time ? (
+            <div>{timestamp2string(info.status_time)}</div>
+          ) : null}
+        </div>
+      }
+    >
+      {node}
+    </Tooltip>
+  );
+};
+
+export const GroupsCell = ({ record, t }) => {
+  const groups = (record.group || '')
+    .split(',')
+    .filter(Boolean)
+    .sort((a, b) =>
+      a === 'default' ? -1 : b === 'default' ? 1 : a.localeCompare(b),
+    );
+  return (
+    <span className='flex max-w-[260px] flex-wrap gap-x-3 gap-y-0.5'>
+      {groups.map((g) => (
+        <Tooltip key={g} content={t('点击复制')}>
+          <button
+            type='button'
+            className='cursor-pointer whitespace-nowrap border-0 bg-transparent p-0 text-sm font-medium'
+            style={{ color: groupColor(g) }}
+            onClick={async (e) => {
+              stop(e);
+              if (await copy(g)) showSuccess(t('已复制：') + g);
+            }}
+          >
+            {g}
+          </button>
+        </Tooltip>
+      ))}
+    </span>
+  );
+};
+
+// 名称：下面一行小字是备注；右边是透传警告和待处理的上游模型数
+export const NameCell = ({ record, ctx }) => {
+  const { t, openUpstreamUpdateModal } = ctx;
+  const meta = getUpstreamUpdateMeta(record);
+  const add = meta.pendingAddModels;
+  const remove = meta.pendingRemoveModels;
+  const pending = meta.supported && meta.enabled;
+  const remark = (record.remark || '').trim();
+  const countButton = (count, sign, tab, tip) =>
+    pending && count > 0 ? (
+      <Tooltip content={tip}>
+        <button
+          type='button'
+          className='cursor-pointer border-0 bg-transparent p-0'
+          onClick={(e) => {
+            stop(e);
+            openUpstreamUpdateModal(record, add, remove, tab);
+          }}
+        >
+          <Pill tone={tab === 'add' ? 'info' : 'warning'}>
+            {sign}
+            {count}
+          </Pill>
+        </button>
+      </Tooltip>
+    ) : null;
+  return (
+    <div className='min-w-0 max-w-[240px]'>
+      <div className='flex items-center gap-1.5'>
+        <span
+          className='truncate font-medium text-semi-color-text-0'
+          title={record.name}
+        >
+          {record.name}
+        </span>
+        {isRequestPassThroughEnabled(record) ? (
+          <Tooltip
+            content={t(
+              '该渠道已开启请求透传：参数覆写、模型重定向、渠道适配等 NewAPI 内置功能将失效，非最佳实践；如因此产生问题，请勿提交 issue 反馈。',
+            )}
+          >
+            <AlertTriangle
+              size={14}
+              className='shrink-0 text-semi-color-warning'
+            />
+          </Tooltip>
+        ) : null}
+        {countButton(add.length, '+', 'add', t('点击处理新增模型'))}
+        {countButton(remove.length, '-', 'remove', t('点击处理删除模型'))}
+      </div>
+      {remark ? (
+        <Tooltip content={<div className='max-w-xs break-words'>{remark}</div>}>
+          <div
+            className='cursor-pointer truncate text-xs text-semi-color-text-2'
+            onClick={async (e) => {
+              stop(e);
+              if (await copy(remark)) showSuccess(t('复制成功'));
+              else showError(t('复制失败'));
+            }}
+          >
+            {remark}
+          </div>
+        </Tooltip>
+      ) : null}
+    </div>
+  );
+};
+
+// 优先级 / 权重：失去焦点或回车时保存，没改就不发请求
+export const NumberCell = ({ record, field, ctx }) => {
+  const { t, manageChannel, submitTagEdit } = ctx;
+  const saved = record[field] ?? '';
+  const [value, setValue] = useState(saved);
+  useEffect(() => setValue(saved), [saved]);
+  const isPriority = field === 'priority';
+
+  const save = async () => {
+    if (value === '' || value === undefined || Number(value) === saved) {
+      setValue(saved);
+      return;
+    }
+    if (isTagRow(record)) {
+      Modal.warning({
+        title: isPriority ? t('修改子渠道优先级') : t('修改子渠道权重'),
+        content:
+          (isPriority
+            ? t('确定要修改所有子渠道优先级为 ')
+            : t('确定要修改所有子渠道权重为 ')) +
+          value +
+          t(' 吗？'),
+        onOk: () => submitTagEdit(field, { tag: record.key, [field]: value }),
+        onCancel: () => setValue(saved),
+      });
+      return;
+    }
+    const ok = await manageChannel(record.id, field, record, String(value));
+    if (!ok) setValue(saved);
+  };
+
+  return (
+    <InputNumber
+      size='small'
+      hideButtons
+      precision={0}
+      placeholder='—'
+      min={isPriority ? undefined : 0}
+      value={value}
+      onChange={setValue}
+      onBlur={save}
+      onEnterPress={(e) => e.target.blur()}
+      aria-label={`${isPriority ? t('优先级') : t('权重')} ${record.name}`}
+      className='channel-number-input'
+      style={{ width: 68 }}
+    />
+  );
+};
+
+export const BalanceCell = ({ record, ctx }) => {
+  const { t, updateChannelBalance } = ctx;
+  const used = (
+    <Tooltip content={t('已用额度')}>
+      <span className='text-semi-color-text-1'>
+        {renderQuota(record.used_quota)}
+      </span>
+    </Tooltip>
+  );
+  if (isTagRow(record)) return <span className='tabular-nums'>{used}</span>;
+  const codex = record.type === CODEX_TYPE;
+  return (
+    <span className='inline-flex items-center gap-2 whitespace-nowrap tabular-nums'>
+      {used}
+      <span className='text-semi-color-text-3'>/</span>
+      <Tooltip
+        content={
+          codex
+            ? t('查看 Codex 帐号信息与用量')
+            : t('剩余额度') + t('，点击更新')
         }
+      >
+        <button
+          type='button'
+          className='cursor-pointer border-0 bg-transparent p-0 text-sm font-medium tabular-nums hover:underline'
+          style={{
+            color: codex
+              ? 'var(--semi-color-primary)'
+              : record.balance > 0
+                ? 'var(--token-status-enabled)'
+                : 'var(--semi-color-text-2)',
+          }}
+          onClick={(e) => {
+            stop(e);
+            updateChannelBalance(record);
+          }}
+        >
+          {codex ? t('帐号信息') : renderQuotaWithAmount(record.balance)}
+        </button>
+      </Tooltip>
+    </span>
+  );
+};
 
-        return (
-          <Space spacing={6} align='center'>
-            {nameNode}
-            {passThroughEnabled && (
-              <Tooltip
-                content={t(
-                  '该渠道已开启请求透传：参数覆写、模型重定向、渠道适配等 NewAPI 内置功能将失效，非最佳实践；如因此产生问题，请勿提交 issue 反馈。',
-                )}
-                trigger='hover'
-                position='topLeft'
-              >
-                <span className='inline-flex items-center'>
-                  <IconAlertTriangle
-                    style={{ color: 'var(--semi-color-warning)' }}
-                  />
-                </span>
-              </Tooltip>
-            )}
-            {showUpstreamUpdateTag && (
-              <Space spacing={4} align='center'>
-                {pendingAddCount > 0 ? (
-                  <Tooltip content={t('点击处理新增模型')} position='top'>
-                    <Tag
-                      color='green'
-                      type='light'
-                      size='small'
-                      shape='circle'
-                      className='cursor-pointer transition-all duration-150 hover:opacity-85 hover:-translate-y-px active:scale-95'
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openUpstreamUpdateModal(
-                          record,
-                          upstreamUpdateMeta.pendingAddModels,
-                          upstreamUpdateMeta.pendingRemoveModels,
-                          'add',
-                        );
-                      }}
-                    >
-                      +{pendingAddCount}
-                    </Tag>
-                  </Tooltip>
-                ) : null}
-                {pendingRemoveCount > 0 ? (
-                  <Tooltip content={t('点击处理删除模型')} position='top'>
-                    <Tag
-                      color='red'
-                      type='light'
-                      size='small'
-                      shape='circle'
-                      className='cursor-pointer transition-all duration-150 hover:opacity-85 hover:-translate-y-px active:scale-95'
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openUpstreamUpdateModal(
-                          record,
-                          upstreamUpdateMeta.pendingAddModels,
-                          upstreamUpdateMeta.pendingRemoveModels,
-                          'remove',
-                        );
-                      }}
-                    >
-                      -{pendingRemoveCount}
-                    </Tag>
-                  </Tooltip>
-                ) : null}
-              </Space>
-            )}
-          </Space>
+const responseColor = (ms) => {
+  if (ms <= 3000) return 'var(--token-status-enabled)';
+  if (ms <= 5000) return 'var(--token-status-expired)';
+  return 'var(--token-status-exhausted)';
+};
+
+export const ResponseCell = ({ record, t }) => {
+  if (!record.response_time) {
+    return (
+      <span className='whitespace-nowrap text-semi-color-text-2'>
+        {t('未测试')}
+      </span>
+    );
+  }
+  return (
+    <div className='whitespace-nowrap'>
+      <div
+        className='font-medium tabular-nums'
+        style={{ color: responseColor(record.response_time) }}
+      >
+        {(record.response_time / 1000).toFixed(2)}
+        {t(' 秒')}
+      </div>
+      {!isTagRow(record) && record.test_time ? (
+        <div className='text-xs'>
+          <TimeText ts={Math.floor(record.test_time)} t={t} />
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const IconButton = ({ tip, icon, onClick, ...rest }) => (
+  <Tooltip content={tip}>
+    <Button
+      theme='borderless'
+      type='tertiary'
+      size='small'
+      icon={icon}
+      aria-label={tip}
+      onClick={(e) => {
+        stop(e);
+        onClick?.(e);
+      }}
+      {...rest}
+    />
+  </Tooltip>
+);
+
+export const RowActions = ({ record, ctx }) => {
+  const {
+    t,
+    manageChannel,
+    manageTag,
+    testChannel,
+    setCurrentTestChannel,
+    setShowModelTestModal,
+    setEditingChannel,
+    setShowEdit,
+    setShowEditTag,
+    setEditingTag,
+    copySelectedChannel,
+    refresh,
+    activePage,
+    channels,
+    checkOllamaVersion,
+    setShowMultiKeyManageModal,
+    setCurrentMultiKeyChannel,
+    openUpstreamUpdateModal,
+    detectChannelUpstreamUpdates,
+  } = ctx;
+  const [testing, setTesting] = useState(false);
+
+  if (isTagRow(record)) {
+    return (
+      <span className='inline-flex items-center gap-0.5'>
+        <IconButton
+          tip={t('编辑')}
+          icon={<Pencil size={15} />}
+          onClick={() => {
+            setShowEditTag(true);
+            setEditingTag(record.key);
+          }}
+        />
+        <IconButton
+          tip={t('启用全部')}
+          icon={<Power size={15} color='var(--token-status-enabled)' />}
+          onClick={() => manageTag(record.key, 'enable')}
+        />
+        <IconButton
+          tip={t('禁用全部')}
+          icon={<PowerOff size={15} color='var(--token-status-exhausted)' />}
+          onClick={() => manageTag(record.key, 'disable')}
+        />
+      </span>
+    );
+  }
+
+  const enabled = record.status === 1;
+  const meta = getUpstreamUpdateMeta(record);
+  const applyUpstream = () => {
+    if (!meta.enabled) {
+      showInfo(t('该渠道未开启上游模型更新检测'));
+      return;
+    }
+    const add = meta.pendingAddModels;
+    const remove = meta.pendingRemoveModels;
+    if (add.length === 0 && remove.length === 0) {
+      showInfo(t('该渠道暂无可处理的上游模型更新'));
+      return;
+    }
+    openUpstreamUpdateModal(
+      record,
+      add,
+      remove,
+      add.length > 0 ? 'add' : 'remove',
+    );
+  };
+  const confirmDelete = () =>
+    Modal.confirm({
+      title: t('确定是否要删除此渠道？'),
+      content: `#${record.id} ${record.name} · ${t('此修改将不可逆')}`,
+      okButtonProps: { type: 'danger' },
+      onOk: async () => {
+        await manageChannel(record.id, 'delete', record);
+        // 删的是这一页最后一个，就回到上一页
+        await refresh(
+          channels.length === 1 && activePage > 1 ? activePage - 1 : activePage,
         );
       },
-    },
+    });
+
+  const menu = (
+    <Dropdown.Menu>
+      <Dropdown.Item
+        onClick={() => {
+          setCurrentTestChannel(record);
+          setShowModelTestModal(true);
+        }}
+      >
+        {t('选择模型测试')}
+      </Dropdown.Item>
+      {record.type === 4 ? (
+        <Dropdown.Item onClick={() => checkOllamaVersion(record)}>
+          {t('测活')}
+        </Dropdown.Item>
+      ) : null}
+      {record.channel_info?.is_multi_key ? (
+        <Dropdown.Item
+          onClick={() => {
+            setCurrentMultiKeyChannel(record);
+            setShowMultiKeyManageModal(true);
+          }}
+        >
+          {t('多密钥管理')}
+        </Dropdown.Item>
+      ) : null}
+      <Dropdown.Item
+        onClick={() =>
+          Modal.confirm({
+            title: t('确定是否要复制此渠道？'),
+            content: t('复制渠道的所有信息'),
+            onOk: () => copySelectedChannel(record),
+          })
+        }
+      >
+        {t('复制渠道')}
+      </Dropdown.Item>
+      {meta.supported ? (
+        <>
+          <Dropdown.Divider />
+          <Dropdown.Item onClick={() => detectChannelUpstreamUpdates(record)}>
+            {t('仅检测上游模型更新')}
+          </Dropdown.Item>
+          <Dropdown.Item onClick={applyUpstream}>
+            {t('处理上游模型更新')}
+          </Dropdown.Item>
+        </>
+      ) : null}
+      <Dropdown.Divider />
+      <Dropdown.Item type='danger' onClick={confirmDelete}>
+        {t('删除')}
+      </Dropdown.Item>
+    </Dropdown.Menu>
+  );
+
+  return (
+    <span className='inline-flex items-center gap-0.5'>
+      <IconButton
+        tip={t('编辑')}
+        icon={<Pencil size={15} />}
+        onClick={() => {
+          setEditingChannel(record);
+          setShowEdit(true);
+        }}
+      />
+      <IconButton
+        tip={t('测试')}
+        icon={<FlaskConical size={15} />}
+        loading={testing}
+        onClick={async () => {
+          setTesting(true);
+          try {
+            await testChannel(record, '');
+          } finally {
+            setTesting(false);
+          }
+        }}
+      />
+      <IconButton
+        tip={enabled ? t('禁用') : t('启用')}
+        icon={
+          enabled ? (
+            <PowerOff size={15} color='var(--token-status-exhausted)' />
+          ) : (
+            <Power size={15} color='var(--token-status-enabled)' />
+          )
+        }
+        onClick={() =>
+          manageChannel(record.id, enabled ? 'disable' : 'enable', record)
+        }
+      />
+      <Dropdown
+        trigger='click'
+        position='bottomRight'
+        clickToHide
+        render={menu}
+      >
+        <Button
+          theme='borderless'
+          type='tertiary'
+          size='small'
+          icon={<MoreHorizontal size={15} />}
+          aria-label={t('更多操作')}
+          onClick={stop}
+        />
+      </Dropdown>
+    </span>
+  );
+};
+
+export const getChannelsColumns = (ctx) => {
+  const { t } = ctx;
+  return [
     {
-      key: COLUMN_KEYS.GROUP,
-      title: t('分组'),
-      dataIndex: 'group',
-      render: (text, record, index) => (
-        <div>
-          <Space spacing={2}>
-            {text
-              ?.split(',')
-              .sort((a, b) => {
-                if (a === 'default') return -1;
-                if (b === 'default') return 1;
-                return a.localeCompare(b);
-              })
-              .map((item, index) => renderGroup(item))}
-          </Space>
-        </div>
+      key: 'id',
+      title: 'ID',
+      dataIndex: 'id',
+      render: (v, record) => (
+        <span className='tabular-nums text-semi-color-text-2'>
+          {isTagRow(record) ? '' : v}
+        </span>
       ),
     },
     {
-      key: COLUMN_KEYS.TYPE,
+      key: 'name',
+      title: t('名称'),
+      dataIndex: 'name',
+      render: (_, record) => <NameCell record={record} ctx={ctx} />,
+    },
+    {
+      key: 'type',
       title: t('类型'),
       dataIndex: 'type',
-      render: (text, record, index) => {
-        if (record.children === undefined) {
-          return <>{renderType(text, record, t)}</>;
-        } else {
-          return <>{renderTagType(t)}</>;
-        }
-      },
+      render: (_, record) => <TypeCell record={record} t={t} />,
     },
     {
-      key: COLUMN_KEYS.STATUS,
+      key: 'status',
       title: t('状态'),
       dataIndex: 'status',
-      render: (text, record, index) => {
-        if (text === 3) {
-          if (record.other_info === '') {
-            record.other_info = '{}';
-          }
-          let otherInfo = JSON.parse(record.other_info);
-          let reason = otherInfo['status_reason'];
-          let time = otherInfo['status_time'];
-          return (
-            <div>
-              <Tooltip
-                content={
-                  t('原因：') + reason + t('，时间：') + timestamp2string(time)
-                }
-              >
-                {renderStatus(text, record.channel_info, t)}
-              </Tooltip>
-            </div>
-          );
-        } else {
-          return renderStatus(text, record.channel_info, t);
-        }
-      },
+      render: (_, record) => <StatusCell record={record} t={t} />,
     },
     {
-      key: COLUMN_KEYS.RESPONSE_TIME,
-      title: t('响应时间'),
-      dataIndex: 'response_time',
-      render: (text, record, index) => <div>{renderResponseTime(text, t)}</div>,
+      key: 'group',
+      title: t('分组'),
+      dataIndex: 'group',
+      render: (_, record) => <GroupsCell record={record} t={t} />,
     },
     {
-      key: COLUMN_KEYS.BALANCE,
-      title: t('已用/剩余'),
-      dataIndex: 'expired_time',
-      render: (text, record, index) => {
-        if (record.children === undefined) {
-          return (
-            <div>
-              <Space spacing={1}>
-                <Tooltip content={t('已用额度')}>
-                  <Tag color='white' type='ghost' shape='circle'>
-                    {renderQuota(record.used_quota)}
-                  </Tag>
-                </Tooltip>
-                <Tooltip
-                  content={
-                    record.type === 57
-                      ? t('查看 Codex 帐号信息与用量')
-                      : t('剩余额度') +
-                        ': ' +
-                        renderQuotaWithAmount(record.balance) +
-                        t('，点击更新')
-                  }
-                >
-                  <Tag
-                    color={record.type === 57 ? 'light-blue' : 'white'}
-                    type={record.type === 57 ? 'light' : 'ghost'}
-                    shape='circle'
-                    className={record.type === 57 ? 'cursor-pointer' : ''}
-                    onClick={() => updateChannelBalance(record)}
-                  >
-                    {record.type === 57
-                      ? t('帐号信息')
-                      : renderQuotaWithAmount(record.balance)}
-                  </Tag>
-                </Tooltip>
-              </Space>
-            </div>
-          );
-        } else {
-          return (
-            <Tooltip content={t('已用额度')}>
-              <Tag color='white' type='ghost' shape='circle'>
-                {renderQuota(record.used_quota)}
-              </Tag>
-            </Tooltip>
-          );
-        }
-      },
+      key: 'tag',
+      title: t('标签'),
+      dataIndex: 'tag',
+      render: (v) =>
+        v ? (
+          <Pill>{v}</Pill>
+        ) : (
+          <span className='text-semi-color-text-2'>-</span>
+        ),
     },
     {
-      key: COLUMN_KEYS.PRIORITY,
+      key: 'priority',
       title: t('优先级'),
       dataIndex: 'priority',
-      render: (text, record, index) => {
-        if (record.children === undefined) {
-          return (
-            <div>
-              <InputNumber
-                style={{ width: 70 }}
-                name='priority'
-                onBlur={(e) => {
-                  manageChannel(record.id, 'priority', record, e.target.value);
-                }}
-                keepFocus={true}
-                innerButtons
-                defaultValue={record.priority}
-                min={-999}
-                size='small'
-              />
-            </div>
-          );
-        } else {
-          return (
-            <InputNumber
-              style={{ width: 70 }}
-              name='priority'
-              keepFocus={true}
-              onBlur={(e) => {
-                Modal.warning({
-                  title: t('修改子渠道优先级'),
-                  content:
-                    t('确定要修改所有子渠道优先级为 ') +
-                    e.target.value +
-                    t(' 吗？'),
-                  onOk: () => {
-                    if (e.target.value === '') {
-                      return;
-                    }
-                    submitTagEdit('priority', {
-                      tag: record.key,
-                      priority: e.target.value,
-                    });
-                  },
-                });
-              }}
-              innerButtons
-              defaultValue={record.priority}
-              min={-999}
-              size='small'
-            />
-          );
-        }
-      },
+      render: (_, record) => (
+        <NumberCell record={record} field='priority' ctx={ctx} />
+      ),
     },
     {
-      key: COLUMN_KEYS.WEIGHT,
+      key: 'weight',
       title: t('权重'),
       dataIndex: 'weight',
-      render: (text, record, index) => {
-        if (record.children === undefined) {
-          return (
-            <div>
-              <InputNumber
-                style={{ width: 70 }}
-                name='weight'
-                onBlur={(e) => {
-                  manageChannel(record.id, 'weight', record, e.target.value);
-                }}
-                keepFocus={true}
-                innerButtons
-                defaultValue={record.weight}
-                min={0}
-                size='small'
-              />
-            </div>
-          );
-        } else {
-          return (
-            <InputNumber
-              style={{ width: 70 }}
-              name='weight'
-              keepFocus={true}
-              onBlur={(e) => {
-                Modal.warning({
-                  title: t('修改子渠道权重'),
-                  content:
-                    t('确定要修改所有子渠道权重为 ') +
-                    e.target.value +
-                    t(' 吗？'),
-                  onOk: () => {
-                    if (e.target.value === '') {
-                      return;
-                    }
-                    submitTagEdit('weight', {
-                      tag: record.key,
-                      weight: e.target.value,
-                    });
-                  },
-                });
-              }}
-              innerButtons
-              defaultValue={record.weight}
-              min={-999}
-              size='small'
-            />
-          );
-        }
-      },
+      render: (_, record) => (
+        <NumberCell record={record} field='weight' ctx={ctx} />
+      ),
     },
     {
-      key: COLUMN_KEYS.OPERATE,
-      title: '',
+      key: 'balance',
+      title: t('已用/剩余'),
+      dataIndex: 'used_quota',
+      render: (_, record) => <BalanceCell record={record} ctx={ctx} />,
+    },
+    {
+      key: 'response_time',
+      title: t('响应时间'),
+      dataIndex: 'response_time',
+      render: (_, record) => <ResponseCell record={record} t={t} />,
+    },
+    {
+      key: 'operate',
+      title: t('操作'),
       dataIndex: 'operate',
       fixed: 'right',
-      render: (text, record, index) => {
-        if (record.children === undefined) {
-          const upstreamUpdateMeta = getUpstreamUpdateMeta(record);
-          const moreMenuItems = [
-            {
-              node: 'item',
-              name: t('删除'),
-              type: 'danger',
-              onClick: () => {
-                Modal.confirm({
-                  title: t('确定是否要删除此渠道？'),
-                  content: t('此修改将不可逆'),
-                  onOk: () => {
-                    (async () => {
-                      await manageChannel(record.id, 'delete', record);
-                      await refresh();
-                      setTimeout(() => {
-                        if (channels.length === 0 && activePage > 1) {
-                          refresh(activePage - 1);
-                        }
-                      }, 100);
-                    })();
-                  },
-                });
-              },
-            },
-            {
-              node: 'item',
-              name: t('复制'),
-              type: 'tertiary',
-              onClick: () => {
-                Modal.confirm({
-                  title: t('确定是否要复制此渠道？'),
-                  content: t('复制渠道的所有信息'),
-                  onOk: () => copySelectedChannel(record),
-                });
-              },
-            },
-          ];
-
-          if (upstreamUpdateMeta.supported) {
-            moreMenuItems.push({
-              node: 'item',
-              name: t('仅检测上游模型更新'),
-              type: 'tertiary',
-              onClick: () => {
-                detectChannelUpstreamUpdates(record);
-              },
-            });
-            moreMenuItems.push({
-              node: 'item',
-              name: t('处理上游模型更新'),
-              type: 'tertiary',
-              onClick: () => {
-                if (!upstreamUpdateMeta.enabled) {
-                  showInfo(t('该渠道未开启上游模型更新检测'));
-                  return;
-                }
-                if (
-                  upstreamUpdateMeta.pendingAddModels.length === 0 &&
-                  upstreamUpdateMeta.pendingRemoveModels.length === 0
-                ) {
-                  showInfo(t('该渠道暂无可处理的上游模型更新'));
-                  return;
-                }
-                openUpstreamUpdateModal(
-                  record,
-                  upstreamUpdateMeta.pendingAddModels,
-                  upstreamUpdateMeta.pendingRemoveModels,
-                  upstreamUpdateMeta.pendingAddModels.length > 0
-                    ? 'add'
-                    : 'remove',
-                );
-              },
-            });
-          }
-
-          if (record.type === 4) {
-            moreMenuItems.unshift({
-              node: 'item',
-              name: t('测活'),
-              type: 'tertiary',
-              onClick: () => checkOllamaVersion(record),
-            });
-          }
-
-          return (
-            <Space wrap>
-              <SplitButtonGroup
-                className='overflow-hidden'
-                aria-label={t('测试单个渠道操作项目组')}
-              >
-                <Button
-                  size='small'
-                  type='tertiary'
-                  onClick={() => testChannel(record, '')}
-                >
-                  {t('测试')}
-                </Button>
-                <Button
-                  size='small'
-                  type='tertiary'
-                  icon={<IconTreeTriangleDown />}
-                  onClick={() => {
-                    setCurrentTestChannel(record);
-                    setShowModelTestModal(true);
-                  }}
-                />
-              </SplitButtonGroup>
-
-              {record.status === 1 ? (
-                <Button
-                  type='danger'
-                  size='small'
-                  onClick={() => manageChannel(record.id, 'disable', record)}
-                >
-                  {t('禁用')}
-                </Button>
-              ) : (
-                <Button
-                  size='small'
-                  onClick={() => manageChannel(record.id, 'enable', record)}
-                >
-                  {t('启用')}
-                </Button>
-              )}
-
-              {record.channel_info?.is_multi_key ? (
-                <SplitButtonGroup aria-label={t('多密钥渠道操作项目组')}>
-                  <Button
-                    type='tertiary'
-                    size='small'
-                    onClick={() => {
-                      setEditingChannel(record);
-                      setShowEdit(true);
-                    }}
-                  >
-                    {t('编辑')}
-                  </Button>
-                  <Dropdown
-                    trigger='click'
-                    position='bottomRight'
-                    menu={[
-                      {
-                        node: 'item',
-                        name: t('多密钥管理'),
-                        onClick: () => {
-                          setCurrentMultiKeyChannel(record);
-                          setShowMultiKeyManageModal(true);
-                        },
-                      },
-                    ]}
-                  >
-                    <Button
-                      type='tertiary'
-                      size='small'
-                      icon={<IconTreeTriangleDown />}
-                    />
-                  </Dropdown>
-                </SplitButtonGroup>
-              ) : (
-                <Button
-                  type='tertiary'
-                  size='small'
-                  onClick={() => {
-                    setEditingChannel(record);
-                    setShowEdit(true);
-                  }}
-                >
-                  {t('编辑')}
-                </Button>
-              )}
-
-              <Dropdown
-                trigger='click'
-                position='bottomRight'
-                menu={moreMenuItems}
-              >
-                <Button icon={<IconMore />} type='tertiary' size='small' />
-              </Dropdown>
-            </Space>
-          );
-        } else {
-          // 标签操作按钮
-          return (
-            <Space wrap>
-              <Button
-                type='tertiary'
-                size='small'
-                onClick={() => manageTag(record.key, 'enable')}
-              >
-                {t('启用全部')}
-              </Button>
-              <Button
-                type='tertiary'
-                size='small'
-                onClick={() => manageTag(record.key, 'disable')}
-              >
-                {t('禁用全部')}
-              </Button>
-              <Button
-                type='tertiary'
-                size='small'
-                onClick={() => {
-                  setShowEditTag(true);
-                  setEditingTag(record.key);
-                }}
-              >
-                {t('编辑')}
-              </Button>
-            </Space>
-          );
-        }
-      },
+      width: 150,
+      render: (_, record) => <RowActions record={record} ctx={ctx} />,
     },
   ];
 };

@@ -33,6 +33,13 @@
   background: var(--auth-bg-mesh);
 }
 
+/* 页脚叠在登录页背景上，底部不再单独露出一条白边（44px = 页脚高度 = 上面的底部内边距） */
+.public-page-content:has(.synai-auth-page) + .semi-layout-footer {
+  position: relative;
+  z-index: 1;
+  margin-top: -44px;
+}
+
 body[theme-mode='dark'] .synai-auth-page,
 html.dark .synai-auth-page {
   --auth-bg-mesh:

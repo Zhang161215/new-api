@@ -4587,6 +4587,16 @@
     "用户使用排行": "Top Users",
     "点击用户下钻": "Click to drill down",
     "点击查看该用户用量与令牌分布": "Click to inspect this user's usage and tokens",
-    "返回用户排行": "Back to Top Users"
+    "返回用户排行": "Back to Top Users",
+    "卡片视图": "Card view",
+    "复制渠道": "Duplicate channel",
+    "多密钥：轮询": "Multi-key: round robin",
+    "多密钥：随机": "Multi-key: random",
+    "按 ID 排序": "Sort by ID",
+    "按优先级排序": "Sort by priority",
+    "按模型筛选": "Filter by model",
+    "标签模式": "Tag mode",
+    "点击复制": "Click to copy",
+    "选择模型测试": "Test a specific model"
   }
 }

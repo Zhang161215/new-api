@@ -3084,6 +3084,13 @@ html.dark {
   padding-left: 12px;
   padding-right: 12px;
 }
+/* 停用行整行变灰：固定列自带不透明底色，要再叠一层同样的颜色 */
+.token-table .semi-table-tbody > .semi-table-row > .semi-table-cell-fixed-right {
+  background-image: linear-gradient(
+    var(--row-tint, transparent),
+    var(--row-tint, transparent)
+  );
+}
 .token-table .semi-table-thead > .semi-table-row > .semi-table-row-head {
   font-weight: 600;
   color: var(--semi-color-text-0);

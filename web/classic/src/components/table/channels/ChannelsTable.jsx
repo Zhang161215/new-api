@@ -17,159 +17,184 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo } from 'react';
-import { Empty } from '@douyinfe/semi-ui';
-import CardTable from '../../common/ui/CardTable';
+import React from 'react';
+import { Checkbox, Empty, Spin } from '@douyinfe/semi-ui';
 import {
   IllustrationNoResult,
   IllustrationNoResultDark,
 } from '@douyinfe/semi-illustrations';
-import { getChannelsColumns } from './ChannelsColumnDefs';
+import CardTable from '../../common/ui/CardTable';
+import {
+  BalanceCell,
+  getChannelsColumns,
+  GroupsCell,
+  NameCell,
+  NumberCell,
+  ResponseCell,
+  RowActions,
+  StatusCell,
+  TypeCell,
+} from './ChannelsColumnDefs';
+
+const Field = ({ label, children }) => (
+  <div className='min-w-0'>
+    <div className='mb-1 text-xs text-semi-color-text-2'>{label}</div>
+    {children}
+  </div>
+);
+
+// 卡片视图里的一张渠道卡
+const ChannelCard = ({ record, ctx, selected, onSelect }) => {
+  const { t } = ctx;
+  return (
+    <div
+      className='flex flex-col gap-3 rounded-xl border border-semi-color-border p-4'
+      style={{
+        background:
+          record.status === 1
+            ? 'var(--semi-color-bg-0)'
+            : 'var(--semi-color-fill-0)',
+      }}
+    >
+      <div className='flex items-center justify-between gap-2'>
+        <div className='flex min-w-0 items-center gap-2'>
+          {onSelect ? (
+            <Checkbox
+              checked={selected}
+              onChange={(e) => onSelect(e.target.checked)}
+              aria-label={record.name}
+            />
+          ) : null}
+          <TypeCell record={record} t={t} />
+        </div>
+        <RowActions record={record} ctx={ctx} />
+      </div>
+      <div className='flex items-start justify-between gap-3'>
+        <div className='min-w-0'>
+          <div className='text-xs tabular-nums text-semi-color-text-2'>
+            #{record.id}
+          </div>
+          <NameCell record={record} ctx={ctx} />
+        </div>
+        <StatusCell record={record} t={t} />
+      </div>
+      <div className='grid grid-cols-2 gap-3'>
+        <Field label={t('优先级')}>
+          <NumberCell record={record} field='priority' ctx={ctx} />
+        </Field>
+        <Field label={t('权重')}>
+          <NumberCell record={record} field='weight' ctx={ctx} />
+        </Field>
+        <Field label={t('已用/剩余')}>
+          <BalanceCell record={record} ctx={ctx} />
+        </Field>
+        <Field label={t('响应时间')}>
+          <ResponseCell record={record} t={t} />
+        </Field>
+      </div>
+      <GroupsCell record={record} t={t} />
+    </div>
+  );
+};
 
 const ChannelsTable = (channelsData) => {
   const {
     channels,
     loading,
     searching,
-    activePage,
-    pageSize,
-    channelCount,
     enableBatchDelete,
+    enableTagMode,
     compactMode,
     visibleColumns,
+    selectedChannels,
     setSelectedChannels,
-    handlePageChange,
-    handlePageSizeChange,
     handleRow,
+    view,
+    isMobile,
     t,
-    COLUMN_KEYS,
-    // Column functions and data
-    updateChannelBalance,
-    manageChannel,
-    manageTag,
-    submitTagEdit,
-    testChannel,
-    setCurrentTestChannel,
-    setShowModelTestModal,
-    setEditingChannel,
-    setShowEdit,
-    setShowEditTag,
-    setEditingTag,
-    copySelectedChannel,
-    refresh,
-    checkOllamaVersion,
-    // Multi-key management
-    setShowMultiKeyManageModal,
-    setCurrentMultiKeyChannel,
-    openUpstreamUpdateModal,
-    detectChannelUpstreamUpdates,
   } = channelsData;
+  const busy = loading || searching;
 
-  // Get all columns
-  const allColumns = useMemo(() => {
-    return getChannelsColumns({
-      t,
-      COLUMN_KEYS,
-      updateChannelBalance,
-      manageChannel,
-      manageTag,
-      submitTagEdit,
-      testChannel,
-      setCurrentTestChannel,
-      setShowModelTestModal,
-      setEditingChannel,
-      setShowEdit,
-      setShowEditTag,
-      setEditingTag,
-      copySelectedChannel,
-      refresh,
-      activePage,
-      channels,
-      checkOllamaVersion,
-      setShowMultiKeyManageModal,
-      setCurrentMultiKeyChannel,
-      openUpstreamUpdateModal,
-      detectChannelUpstreamUpdates,
+  const empty = (
+    <Empty
+      image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
+      darkModeImage={
+        <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
+      }
+      description={t('搜索无结果')}
+      style={{ padding: 30 }}
+    />
+  );
+
+  // 手机上固定用卡片；标签模式要展开子渠道，只能用表格
+  if (!enableTagMode && (isMobile || view === 'card')) {
+    return (
+      <Spin spinning={busy}>
+        {channels.length === 0 ? (
+          <div className='min-h-[200px]'>{busy ? null : empty}</div>
+        ) : (
+          <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+            {channels.map((record) => (
+              <ChannelCard
+                key={record.key}
+                record={record}
+                ctx={channelsData}
+                selected={selectedChannels.some((c) => c.id === record.id)}
+                onSelect={
+                  enableBatchDelete
+                    ? (on) =>
+                        setSelectedChannels(
+                          on
+                            ? [...selectedChannels, record]
+                            : selectedChannels.filter(
+                                (c) => c.id !== record.id,
+                              ),
+                        )
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        )}
+      </Spin>
+    );
+  }
+
+  const columns = getChannelsColumns(channelsData)
+    .filter((c) => c.key === 'operate' || visibleColumns[c.key])
+    .map((c) => {
+      if (!compactMode) return c;
+      const { fixed, ...rest } = c;
+      return rest;
     });
-  }, [
-    t,
-    COLUMN_KEYS,
-    updateChannelBalance,
-    manageChannel,
-    manageTag,
-    submitTagEdit,
-    testChannel,
-    setCurrentTestChannel,
-    setShowModelTestModal,
-    setEditingChannel,
-    setShowEdit,
-    setShowEditTag,
-    setEditingTag,
-    copySelectedChannel,
-    refresh,
-    activePage,
-    channels,
-    checkOllamaVersion,
-    setShowMultiKeyManageModal,
-    setCurrentMultiKeyChannel,
-    openUpstreamUpdateModal,
-    detectChannelUpstreamUpdates,
-  ]);
-
-  // Filter columns based on visibility settings
-  const getVisibleColumns = () => {
-    return allColumns.filter((column) => visibleColumns[column.key]);
-  };
-
-  const visibleColumnsList = useMemo(() => {
-    return getVisibleColumns();
-  }, [visibleColumns, allColumns]);
-
-  const tableColumns = useMemo(() => {
-    return compactMode
-      ? visibleColumnsList.map(({ fixed, ...rest }) => rest)
-      : visibleColumnsList;
-  }, [compactMode, visibleColumnsList]);
 
   return (
     <CardTable
-      columns={tableColumns}
+      columns={columns}
       dataSource={channels}
+      rowKey='key'
       scroll={compactMode ? undefined : { x: 'max-content' }}
-      pagination={{
-        currentPage: activePage,
-        pageSize: pageSize,
-        total: channelCount,
-        pageSizeOpts: [10, 20, 50, 100],
-        showSizeChanger: true,
-        onPageSizeChange: handlePageSizeChange,
-        onPageChange: handlePageChange,
-      }}
+      pagination={false}
       hidePagination={true}
       expandAllRows={false}
       onRow={handleRow}
       rowSelection={
         enableBatchDelete
           ? {
-              onChange: (selectedRowKeys, selectedRows) => {
-                setSelectedChannels(selectedRows);
-              },
+              selectedRowKeys: selectedChannels.map((c) => c.key),
+              // 标签行只是聚合，不是真渠道，批量接口只收子渠道
+              onChange: (_, rows) =>
+                setSelectedChannels(rows.filter((r) => r && !r.children)),
+              getCheckboxProps: (record) => ({
+                disabled: record.children !== undefined,
+              }),
             }
           : null
       }
-      empty={
-        <Empty
-          image={<IllustrationNoResult style={{ width: 150, height: 150 }} />}
-          darkModeImage={
-            <IllustrationNoResultDark style={{ width: 150, height: 150 }} />
-          }
-          description={t('搜索无结果')}
-          style={{ padding: 30 }}
-        />
-      }
-      className='rounded-xl overflow-hidden'
+      empty={empty}
+      className='token-table rounded-xl overflow-hidden'
       size='middle'
-      loading={loading || searching}
+      loading={busy}
     />
   );
 };

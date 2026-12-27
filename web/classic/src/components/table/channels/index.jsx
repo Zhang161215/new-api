@@ -17,33 +17,40 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
-import { Banner } from '@douyinfe/semi-ui';
+import React, { useState } from 'react';
+import { Banner, Card } from '@douyinfe/semi-ui';
 import { IconAlertTriangle } from '@douyinfe/semi-icons';
-import CardPro from '../../common/ui/CardPro';
 import ChannelsTable from './ChannelsTable';
 import ChannelsActions from './ChannelsActions';
 import ChannelsFilters from './ChannelsFilters';
-import ChannelsTabs from './ChannelsTabs';
+import ChannelsBatchBar from './ChannelsBatchBar';
 import { useChannelsData } from '../../../hooks/channels/useChannelsData';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import BatchTagModal from './modals/BatchTagModal';
 import ModelTestModal from './modals/ModelTestModal';
-import ColumnSelectorModal from './modals/ColumnSelectorModal';
 import EditChannelModal from './modals/EditChannelModal';
 import EditTagModal from './modals/EditTagModal';
 import MultiKeyManageModal from './modals/MultiKeyManageModal';
 import ChannelUpstreamUpdateModal from './modals/ChannelUpstreamUpdateModal';
 import { createCardProPagination } from '../../../helpers/utils';
 
+const VIEW_KEY = 'channels-view';
+
 const ChannelsPage = () => {
   const channelsData = useChannelsData();
   const isMobile = useIsMobile();
+  const [view, setViewState] = useState(
+    localStorage.getItem(VIEW_KEY) === 'card' ? 'card' : 'table',
+  );
+  const setView = (next) => {
+    localStorage.setItem(VIEW_KEY, next);
+    setViewState(next);
+  };
+  const { t, channelCount } = channelsData;
 
   return (
     <>
       {/* Modals */}
-      <ColumnSelectorModal {...channelsData} />
       <EditTagModal
         visible={channelsData.showEditTag}
         tag={channelsData.editingTag}
@@ -91,24 +98,33 @@ const ChannelsPage = () => {
           style={{ marginBottom: 12 }}
         />
       ) : null}
-      <CardPro
-        type='type3'
-        tabsArea={<ChannelsTabs {...channelsData} />}
-        actionsArea={<ChannelsActions {...channelsData} />}
-        searchArea={<ChannelsFilters {...channelsData} />}
-        paginationArea={createCardProPagination({
-          currentPage: channelsData.activePage,
-          pageSize: channelsData.pageSize,
-          total: channelsData.channelCount,
-          onPageChange: channelsData.handlePageChange,
-          onPageSizeChange: channelsData.handlePageSizeChange,
-          isMobile: isMobile,
-          t: channelsData.t,
-        })}
-        t={channelsData.t}
+      <Card
+        className='!rounded-2xl'
+        bordered
+        bodyStyle={{ padding: isMobile ? 12 : 20 }}
       >
-        <ChannelsTable {...channelsData} />
-      </CardPro>
+        <div className='flex flex-col gap-3'>
+          <ChannelsActions {...channelsData} />
+          <ChannelsFilters {...channelsData} view={view} setView={setView} />
+          <ChannelsTable {...channelsData} view={view} />
+          {channelCount > 0 ? (
+            <div
+              className={`flex w-full border-t border-semi-color-border pt-3 ${isMobile ? 'justify-center' : 'items-center justify-between'}`}
+            >
+              {createCardProPagination({
+                currentPage: channelsData.activePage,
+                pageSize: channelsData.pageSize,
+                total: channelCount,
+                onPageChange: channelsData.handlePageChange,
+                onPageSizeChange: channelsData.handlePageSizeChange,
+                isMobile,
+                t,
+              })}
+            </div>
+          ) : null}
+        </div>
+      </Card>
+      <ChannelsBatchBar {...channelsData} />
     </>
   );
 };

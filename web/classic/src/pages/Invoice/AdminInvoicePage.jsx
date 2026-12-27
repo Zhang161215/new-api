@@ -21,6 +21,7 @@ import {
   TextArea,
   Tooltip,
 } from '@douyinfe/semi-ui';
+import { IconSearch } from '@douyinfe/semi-icons';
 import {
   CheckCircle2,
   Coins,
@@ -31,7 +32,6 @@ import {
   Receipt,
   RefreshCw,
   Save,
-  Search,
   Settings2,
   SlidersHorizontal,
   XCircle,
@@ -1437,7 +1437,6 @@ const AdminInvoicePage = () => {
                   >
                     <DatePicker
                       type='dateRange'
-                      size='small'
                       value={dateRange}
                       style={{ width: isMobile ? '100%' : 220 }}
                       placeholder={[t('开始日期'), t('结束日期')]}
@@ -1448,7 +1447,6 @@ const AdminInvoicePage = () => {
                     />
 
                     <Select
-                      size='small'
                       value={typeFilter}
                       style={{ width: 138 }}
                       onChange={(v) => {
@@ -1462,9 +1460,8 @@ const AdminInvoicePage = () => {
                     </Select>
 
                     <Input
-                      size='small'
-                      style={{ width: isMobile ? '100%' : 240 }}
-                      prefix={<Search size={13} />}
+                      style={{ width: isMobile ? '100%' : 280 }}
+                      prefix={<IconSearch />}
                       value={keyword}
                       showClear
                       placeholder={t('搜单号 / 抬头 / 税号 / 邮箱 / 用户名')}
@@ -1482,7 +1479,7 @@ const AdminInvoicePage = () => {
 
                     <button
                       type='button'
-                      className='inv-pill-btn is-sm is-primary'
+                      className='inv-pill-btn is-primary'
                       onClick={() => {
                         setSearchTerm(keyword);
                         setPage(1);

@@ -66,6 +66,27 @@ export const DEFAULT_ADMIN_CONFIG = {
   },
 };
 
+// 刷新页面时接口还没返回，先用上次的配置渲染，避免先显示全部菜单再收起（会跳一下）。
+// 站点配置取 setStatusData 存的 status，用户配置按用户 ID 单独缓存。
+const readJSON = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch (_) {
+    return null;
+  }
+};
+export const readCachedStatus = () => readJSON('status');
+const userConfigCacheKey = () => {
+  const id = readJSON('user')?.id;
+  return id ? `sidebar_user_config_${id}` : null;
+};
+const readCachedUserConfig = () => {
+  const key = userConfigCacheKey();
+  return key ? readJSON(key) : null;
+};
+// 没有缓存又一直等不到接口时，最多等这么久就按默认配置显示
+const CONFIG_WAIT_MS = 6000;
+
 const deepClone = (value) => JSON.parse(JSON.stringify(value));
 
 export const mergeAdminConfig = (savedConfig) => {
@@ -88,41 +109,53 @@ export const mergeAdminConfig = (savedConfig) => {
 
 export const useSidebar = () => {
   const [statusState] = useContext(StatusContext);
-  const [userConfig, setUserConfig] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [userConfig, setUserConfigState] = useState(readCachedUserConfig);
+  const [cachedStatus] = useState(readCachedStatus);
+  const [waitedTooLong, setWaitedTooLong] = useState(false);
+  const status = statusState?.status || cachedStatus;
+  const statusReady = !!statusState?.status;
   const instanceIdRef = useRef(null);
-  const hasLoadedOnceRef = useRef(false);
 
   if (!instanceIdRef.current) {
     const randomPart = Math.random().toString(16).slice(2);
     instanceIdRef.current = `sidebar-${Date.now()}-${randomPart}`;
   }
 
+  const setUserConfig = (config) => {
+    setUserConfigState(config);
+    const key = userConfigCacheKey();
+    if (!key) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(config));
+    } catch (_) {
+      // 存不下就算了，只是下次刷新少了缓存
+    }
+  };
+
+  // 两份配置都没有（首次登录、清过缓存）时显示骨架屏，不要先铺出全部菜单
+  const loading = !waitedTooLong && (!status || !userConfig);
+  useEffect(() => {
+    if (!loading) return undefined;
+    const timer = setTimeout(() => setWaitedTooLong(true), CONFIG_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
   // 获取管理员配置
   const adminConfig = useMemo(() => {
-    if (statusState?.status?.SidebarModulesAdmin) {
+    if (status?.SidebarModulesAdmin) {
       try {
-        const config = JSON.parse(statusState.status.SidebarModulesAdmin);
+        const config = JSON.parse(status.SidebarModulesAdmin);
         return mergeAdminConfig(config);
       } catch (error) {
         return mergeAdminConfig(null);
       }
     }
     return mergeAdminConfig(null);
-  }, [statusState?.status?.SidebarModulesAdmin]);
+  }, [status?.SidebarModulesAdmin]);
 
   // 加载用户配置的通用方法
-  const loadUserConfig = async ({ withLoading } = {}) => {
-    const shouldShowLoader =
-      typeof withLoading === 'boolean'
-        ? withLoading
-        : false;
-
+  const loadUserConfig = async () => {
     try {
-      if (shouldShowLoader) {
-        setLoading(true);
-      }
-
       const res = await API.get('/api/user/self');
       if (res.data.success && res.data.data.sidebar_modules) {
         let config;
@@ -167,35 +200,28 @@ export const useSidebar = () => {
         }
       });
       setUserConfig(defaultUserConfig);
-    } finally {
-      if (shouldShowLoader) {
-        setLoading(false);
-      }
-      hasLoadedOnceRef.current = true;
     }
   };
 
   // 刷新用户配置的方法（供外部调用）
   const refreshUserConfig = async () => {
     if (Object.keys(adminConfig).length > 0) {
-      await loadUserConfig({ withLoading: false });
+      await loadUserConfig();
     }
 
     // 触发全局刷新事件，通知所有useSidebar实例更新
     sidebarEventTarget.dispatchEvent(
       new CustomEvent(SIDEBAR_REFRESH_EVENT, {
-        detail: { sourceId: instanceIdRef.current, skipLoader: true },
+        detail: { sourceId: instanceIdRef.current },
       }),
     );
   };
 
   // 加载用户配置
   useEffect(() => {
-    // 只有当管理员配置加载完成后才加载用户配置
-    if (Object.keys(adminConfig).length > 0) {
-      loadUserConfig();
-    }
-  }, [adminConfig]);
+    // 站点配置从接口拿到后才加载用户配置（默认用户配置要按它生成）
+    if (statusReady) loadUserConfig();
+  }, [adminConfig, statusReady]);
 
   // 监听全局刷新事件
   useEffect(() => {
@@ -205,9 +231,7 @@ export const useSidebar = () => {
       }
 
       if (Object.keys(adminConfig).length > 0) {
-        loadUserConfig({
-          withLoading: event?.detail?.skipLoader ? false : undefined,
-        });
+        loadUserConfig();
       }
     };
 
@@ -230,7 +254,7 @@ export const useSidebar = () => {
       return result;
     }
 
-    // 遍历所有区域。用户配置尚未返回时，按管理员配置先展示，避免整栏骨架屏。
+    // 遍历所有区域。
     Object.keys(adminConfig).forEach((sectionKey) => {
       const adminSection = adminConfig[sectionKey];
       const userSection = userConfig?.[sectionKey];

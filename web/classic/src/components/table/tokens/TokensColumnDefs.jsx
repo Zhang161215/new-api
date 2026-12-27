@@ -94,7 +94,7 @@ function relativeTime(ts, t) {
 }
 
 // 相对时间，悬停显示完整时间
-const TimeText = ({ ts, t, className = 'text-semi-color-text-2' }) => {
+export const TimeText = ({ ts, t, className = 'text-semi-color-text-2' }) => {
   if (!ts || ts === -1) {
     return <span className='text-semi-color-text-2'>-</span>;
   }
@@ -160,7 +160,7 @@ const GROUP_TEXT_COLORS = [
   'teal',
   'violet',
 ];
-function groupColor(name) {
+export function groupColor(name) {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
   return `rgba(var(--semi-${GROUP_TEXT_COLORS[h % GROUP_TEXT_COLORS.length]}-6), 1)`;

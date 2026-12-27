@@ -33,7 +33,7 @@ export const TOKEN_STATUS_OPTIONS = [
 const DEBOUNCE_MS = 600;
 
 // 和 Checkbox 长得一样的小方块，放在菜单项里只做显示，点击由菜单项处理
-const CheckMark = ({ checked }) => (
+export const CheckMark = ({ checked }) => (
   <span
     className='flex h-4 w-4 shrink-0 items-center justify-center rounded border'
     style={{

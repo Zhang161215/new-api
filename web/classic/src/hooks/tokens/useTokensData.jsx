@@ -723,7 +723,13 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
   // 没在用的令牌（禁用 / 过期 / 耗尽）整行淡一点
   const handleRow = (record, index) => {
     if (record.status !== 1) {
-      return { style: { background: 'var(--semi-color-fill-0)' } };
+      return {
+        style: {
+          background:
+            'linear-gradient(var(--semi-color-fill-0), var(--semi-color-fill-0)) var(--semi-color-bg-1)',
+          '--row-tint': 'var(--semi-color-fill-0)',
+        },
+      };
     }
     return {};
   };

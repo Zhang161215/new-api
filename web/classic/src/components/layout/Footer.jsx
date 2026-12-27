@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useState, useMemo, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Typography } from '@douyinfe/semi-ui';
 import { getFooterHTML, getLogo, getSystemName } from '../../helpers';
 import { StatusContext } from '../../context/Status';
 
@@ -42,10 +41,9 @@ const FooterBar = () => {
 
   const customFooter = useMemo(
     () => (
-      <footer className='relative h-auto py-16 px-6 md:px-24 w-full flex flex-col items-center justify-between overflow-hidden'>
-        <div className='absolute hidden md:block top-[204px] left-[-100px] w-[151px] h-[151px] rounded-full bg-[#FFD166]'></div>
-        <div className='absolute md:hidden bottom-[20px] left-[-50px] w-[80px] h-[80px] rounded-full bg-[#FFD166] opacity-60'></div>
-
+      <footer
+        className={`relative h-auto w-full flex flex-col items-center px-6 md:px-24 ${isDemoSiteMode ? 'py-16' : 'py-3'}`}
+      >
         {isDemoSiteMode && (
           <div className='flex flex-col md:flex-row justify-between w-full max-w-[1110px] mb-10 gap-8'>
             <div className='flex-shrink-0'>
@@ -190,17 +188,12 @@ const FooterBar = () => {
           </div>
         )}
 
-        <div className='flex flex-col md:flex-row items-center justify-between w-full max-w-[1110px] gap-6'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Typography.Text className='text-sm !text-semi-color-text-1'>
-              © {currentYear} {systemName}. {t('版权所有')}
-            </Typography.Text>
-          </div>
-
-          <div className='text-sm'>
-            <span className='!text-semi-color-text-1'>
-              {t('设计与开发由')}{' '}
-            </span>
+        <div className='flex flex-wrap items-center justify-center gap-x-3 text-xs leading-5 text-semi-color-text-2'>
+          <span>
+            © {currentYear} {systemName}. {t('版权所有')}
+          </span>
+          <span>
+            {t('设计与开发由')}{' '}
             <a
               href='https://github.com/QuantumNous/new-api'
               target='_blank'
@@ -209,7 +202,7 @@ const FooterBar = () => {
             >
               New API
             </a>
-          </div>
+          </span>
         </div>
       </footer>
     ),
