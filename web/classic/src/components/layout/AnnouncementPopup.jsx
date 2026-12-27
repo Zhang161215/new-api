@@ -24,6 +24,8 @@ import { useIsMobile } from '../../hooks/common/useIsMobile';
 import './notice-modal.css';
 import './announcement-popup.css';
 
+// 标题区和重点文字的颜色跟着公告类型走，其余类型用默认蓝色
+const TONES = ['success', 'warning', 'error'];
 const DISMISSED_KEY = 'announcement_popup_dismissed';
 
 export const AnnouncementDialog = ({
@@ -67,7 +69,11 @@ export const AnnouncementDialog = ({
       maskClassName='sx-notice-mask'
       bodyStyle={{ padding: 0 }}
     >
-      <div className='ann-popup-root' ref={rootRef} tabIndex={-1}>
+      <div
+        className={`ann-popup-root tone-${TONES.includes(item.type) ? item.type : 'default'}`}
+        ref={rootRef}
+        tabIndex={-1}
+      >
         <div className='ann-popup-head'>
           <div className='ann-popup-heading'>
             <div className='ann-popup-title'>

@@ -10,6 +10,54 @@
 }
 
 .ann-popup-root {
+  --ann-band: #e4efff;
+  --ann-title: #0a3a8c;
+  --ann-accent: #1456d9;
+}
+
+.ann-popup-root.tone-success {
+  --ann-band: #e2f5e9;
+  --ann-title: #0d5730;
+  --ann-accent: #12783f;
+}
+
+.ann-popup-root.tone-warning {
+  --ann-band: #ffefd9;
+  --ann-title: #753b00;
+  --ann-accent: #ad5600;
+}
+
+.ann-popup-root.tone-error {
+  --ann-band: #ffe6e3;
+  --ann-title: #8a1c14;
+  --ann-accent: #c62a1e;
+}
+
+body[theme-mode='dark'] .ann-popup-root {
+  --ann-band: #1c3357;
+  --ann-title: #dbe9ff;
+  --ann-accent: #85b8ff;
+}
+
+body[theme-mode='dark'] .ann-popup-root.tone-success {
+  --ann-band: #1b3d2b;
+  --ann-title: #d0f3de;
+  --ann-accent: #74d69e;
+}
+
+body[theme-mode='dark'] .ann-popup-root.tone-warning {
+  --ann-band: #493116;
+  --ann-title: #ffe6c6;
+  --ann-accent: #ffb861;
+}
+
+body[theme-mode='dark'] .ann-popup-root.tone-error {
+  --ann-band: #4b2422;
+  --ann-title: #ffdcd8;
+  --ann-accent: #ff9a90;
+}
+
+.ann-popup-root {
   outline: none;
   color: var(--nm-ink);
 }
@@ -19,7 +67,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 24px 24px 0;
+  padding: 22px 24px 18px;
+  background: var(--ann-band);
 }
 
 .ann-popup-heading {
@@ -27,16 +76,18 @@
 }
 
 .ann-popup-title {
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.45;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ann-title);
   overflow-wrap: anywhere;
 }
 
 .ann-popup-meta {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 12.5px;
-  color: var(--nm-muted);
+  color: var(--ann-title);
+  opacity: 0.72;
   font-variant-numeric: tabular-nums;
 }
 
@@ -50,20 +101,19 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--nm-muted);
+  color: var(--ann-title);
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .ann-popup-close:hover {
-  background: var(--nm-soft-hover);
-  color: var(--nm-ink);
+  background: var(--semi-color-fill-1);
 }
 
 .ann-popup-body {
   max-height: min(54vh, 480px);
   overflow-y: auto;
-  padding: 16px 24px 4px;
+  padding: 20px 24px 4px;
   text-wrap: pretty;
   font-size: 14px;
   line-height: 1.75;
@@ -96,7 +146,12 @@
 }
 
 .ann-popup-body .sx-notice-md li::marker {
-  color: var(--nm-muted);
+  color: var(--ann-accent);
+}
+
+.ann-popup-body .sx-notice-md strong {
+  color: var(--ann-accent);
+  font-weight: 700;
 }
 
 .ann-popup-extra {
@@ -174,10 +229,10 @@
 
 @media (max-width: 480px) {
   .ann-popup-head {
-    padding: 20px 20px 0;
+    padding: 18px 20px 16px;
   }
   .ann-popup-body {
-    padding: 14px 20px 4px;
+    padding: 16px 20px 4px;
   }
   .ann-popup-foot {
     flex-direction: column-reverse;
