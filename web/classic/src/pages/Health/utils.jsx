@@ -1,5 +1,16 @@
 import React from 'react';
-import * as LobeIcons from '@lobehub/icons';
+import {
+  Azure,
+  Claude,
+  DeepSeek,
+  Gemini,
+  Minimax,
+  Moonshot,
+  OpenAI,
+  Qwen,
+  XAI,
+  Zhipu,
+} from '@lobehub/icons';
 import { Server } from 'lucide-react';
 
 export const PLATFORM_ORDER = [
@@ -29,25 +40,25 @@ export function renderPlatformIcon(platformKey, size = 18) {
 
   switch (platformKey) {
     case 'anthropic':
-      return pick(LobeIcons.Claude, true);
+      return pick(Claude, true);
     case 'openai':
-      return pick(LobeIcons.OpenAI, false);
+      return pick(OpenAI, false);
     case 'gemini':
-      return pick(LobeIcons.Gemini, true);
+      return pick(Gemini, true);
     case 'zhipu':
-      return pick(LobeIcons.Zhipu, true);
+      return pick(Zhipu, true);
     case 'deepseek':
-      return pick(LobeIcons.DeepSeek, true);
+      return pick(DeepSeek, true);
     case 'moonshot':
-      return pick(LobeIcons.Moonshot, false);
+      return pick(Moonshot, false);
     case 'xai':
-      return pick(LobeIcons.XAI, false);
+      return pick(XAI, false);
     case 'qwen':
-      return pick(LobeIcons.Qwen, true);
+      return pick(Qwen, true);
     case 'azure':
-      return pick(LobeIcons.Azure, true) || <Server size={size} />;
+      return pick(Azure, true) || <Server size={size} />;
     case 'minimax':
-      return pick(LobeIcons.Minimax, true);
+      return pick(Minimax, true);
     default:
       return <Server size={size} />;
   }

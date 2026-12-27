@@ -17,58 +17,62 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { lazy, Suspense, useContext, useMemo } from 'react';
+import React, { Suspense, useContext, useEffect, useMemo } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import Loading from './components/common/ui/Loading';
-import User from './pages/User';
 import { AuthRedirect, PrivateRoute, AdminRoute } from './helpers';
-import RegisterForm from './components/auth/RegisterForm';
-import LoginForm from './components/auth/LoginForm';
-import NotFound from './pages/NotFound';
-import Forbidden from './pages/Forbidden';
-import Setting from './pages/Setting';
+import { lazyPage, preloadPages } from './helpers/lazyPage';
 import { StatusContext } from './context/Status';
 
-import PasswordResetForm from './components/auth/PasswordResetForm';
-import PasswordResetConfirm from './components/auth/PasswordResetConfirm';
-import Channel from './pages/Channel';
-import Token from './pages/Token';
-import Redemption from './pages/Redemption';
 import {
   LotteryAdminLaunchPage,
   LotteryLaunchPage,
 } from './pages/Lottery/EmbedPage';
-import TopUp from './pages/TopUp';
-import Log from './pages/Log';
-import Chat from './pages/Chat';
-import Chat2Link from './pages/Chat2Link';
-import MjProxy from './pages/Midjourney';
-import Pricing from './pages/Pricing';
-import Task from './pages/Task';
-import ModelPage from './pages/Model';
-import ModelDeploymentPage from './pages/ModelDeployment';
-import Playground from './pages/Playground';
-import Subscription from './pages/Subscription';
 import OAuth2Callback from './components/auth/OAuth2Callback';
-import PersonalSetting from './components/settings/PersonalSetting';
-import Setup from './pages/Setup';
 import SetupCheck from './components/layout/SetupCheck';
-import DailyRanking from './pages/DailyRanking';
 
-const Home = lazy(() => import('./pages/Home'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Overview = lazy(() => import('./pages/Overview'));
-const PromptAudit = lazy(() => import('./pages/PromptAudit'));
-const About = lazy(() => import('./pages/About'));
-const UserAgreement = lazy(() => import('./pages/UserAgreement'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
-const Invite = lazy(() => import('./pages/Invite'));
-const UserTicketList = lazy(() => import('./pages/Ticket/UserTicketList'));
-const AdminTicketList = lazy(() => import('./pages/Ticket/AdminTicketList'));
-const TicketChatDetail = lazy(() => import('./pages/Ticket/TicketChatDetail'));
-const Health = lazy(() => import('./pages/Health'));
-const InvoiceCenter = lazy(() => import('./pages/Invoice'));
-const AdminInvoicePage = lazy(() => import('./pages/Invoice/AdminInvoicePage'));
+const User = lazyPage(() => import('./pages/User'));
+const NotFound = lazyPage(() => import('./pages/NotFound'));
+const Forbidden = lazyPage(() => import('./pages/Forbidden'));
+const Setting = lazyPage(() => import('./pages/Setting'));
+const Channel = lazyPage(() => import('./pages/Channel'));
+const Token = lazyPage(() => import('./pages/Token'));
+const Redemption = lazyPage(() => import('./pages/Redemption'));
+const TopUp = lazyPage(() => import('./pages/TopUp'));
+const Log = lazyPage(() => import('./pages/Log'));
+const Chat = lazyPage(() => import('./pages/Chat'));
+const Chat2Link = lazyPage(() => import('./pages/Chat2Link'));
+const MjProxy = lazyPage(() => import('./pages/Midjourney'));
+const Pricing = lazyPage(() => import('./pages/Pricing'));
+const Task = lazyPage(() => import('./pages/Task'));
+const ModelPage = lazyPage(() => import('./pages/Model'));
+const ModelDeploymentPage = lazyPage(() => import('./pages/ModelDeployment'));
+const Playground = lazyPage(() => import('./pages/Playground'));
+const Subscription = lazyPage(() => import('./pages/Subscription'));
+const Setup = lazyPage(() => import('./pages/Setup'));
+const DailyRanking = lazyPage(() => import('./pages/DailyRanking'));
+const RegisterForm = lazyPage(() => import('./components/auth/RegisterForm'));
+const LoginForm = lazyPage(() => import('./components/auth/LoginForm'));
+const PasswordResetForm = lazyPage(() => import('./components/auth/PasswordResetForm'));
+const PasswordResetConfirm = lazyPage(() => import('./components/auth/PasswordResetConfirm'));
+const PersonalSetting = lazyPage(() => import('./components/settings/PersonalSetting'));
+const Home = lazyPage(() => import('./pages/Home'));
+const Dashboard = lazyPage(() => import('./pages/Dashboard'));
+const Overview = lazyPage(() => import('./pages/Overview'));
+const PromptAudit = lazyPage(() => import('./pages/PromptAudit'));
+const About = lazyPage(() => import('./pages/About'));
+const UserAgreement = lazyPage(() => import('./pages/UserAgreement'));
+const PrivacyPolicy = lazyPage(() => import('./pages/PrivacyPolicy'));
+const Invite = lazyPage(() => import('./pages/Invite'));
+const UserTicketList = lazyPage(() => import('./pages/Ticket/UserTicketList'));
+const AdminTicketList = lazyPage(() => import('./pages/Ticket/AdminTicketList'));
+const TicketChatDetail = lazyPage(() => import('./pages/Ticket/TicketChatDetail'));
+const Health = lazyPage(() => import('./pages/Health'));
+const InvoiceCenter = lazyPage(() => import('./pages/Invoice'));
+const AdminInvoicePage = lazyPage(() => import('./pages/Invoice/AdminInvoicePage'));
+
+// 控制台里最常点的几页
+const CONSOLE_PAGES = [Token, Log, Dashboard, TopUp];
 
 function DynamicOAuth2Callback() {
   const { provider } = useParams();
@@ -78,6 +82,12 @@ function DynamicOAuth2Callback() {
 function App() {
   const location = useLocation();
   const [statusState] = useContext(StatusContext);
+
+  const inConsole = location.pathname.startsWith('/console');
+  useEffect(
+    () => (inConsole ? preloadPages(CONSOLE_PAGES) : undefined),
+    [inConsole],
+  );
 
   // 获取模型广场权限配置
   const pricingRequireAuth = useMemo(() => {
@@ -137,12 +147,21 @@ function App() {
             </Suspense>
           }
         />
-        <Route path='/forbidden' element={<Forbidden />} />
+        <Route
+          path='/forbidden'
+          element={
+            <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+              <Forbidden />
+            </Suspense>
+          }
+        />
         <Route
           path='/console/models'
           element={
             <AdminRoute>
-              <ModelPage />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <ModelPage />
+              </Suspense>
             </AdminRoute>
           }
         />
@@ -150,7 +169,9 @@ function App() {
           path='/console/deployment'
           element={
             <AdminRoute>
-              <ModelDeploymentPage />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <ModelDeploymentPage />
+              </Suspense>
             </AdminRoute>
           }
         />
@@ -158,7 +179,9 @@ function App() {
           path='/console/subscription'
           element={
             <AdminRoute>
-              <Subscription />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Subscription />
+              </Suspense>
             </AdminRoute>
           }
         />
@@ -166,7 +189,9 @@ function App() {
           path='/console/channel'
           element={
             <AdminRoute>
-              <Channel />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Channel />
+              </Suspense>
             </AdminRoute>
           }
         />
@@ -174,7 +199,9 @@ function App() {
           path='/console/token'
           element={
             <PrivateRoute>
-              <Token />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Token />
+              </Suspense>
             </PrivateRoute>
           }
         />
@@ -182,7 +209,9 @@ function App() {
           path='/console/playground'
           element={
             <PrivateRoute>
-              <Playground />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Playground />
+              </Suspense>
             </PrivateRoute>
           }
         />
@@ -190,7 +219,9 @@ function App() {
           path='/console/redemption'
           element={
             <AdminRoute>
-              <Redemption />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Redemption />
+              </Suspense>
             </AdminRoute>
           }
         />
@@ -214,7 +245,9 @@ function App() {
           path='/console/user'
           element={
             <AdminRoute>
-              <User />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <User />
+              </Suspense>
             </AdminRoute>
           }
         />
@@ -412,7 +445,9 @@ function App() {
           path='/console/log'
           element={
             <PrivateRoute>
-              <Log />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <Log />
+              </Suspense>
             </PrivateRoute>
           }
         />
@@ -430,7 +465,9 @@ function App() {
           path='/console/daily-ranking'
           element={
             <AdminRoute>
-              <DailyRanking />
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <DailyRanking />
+              </Suspense>
             </AdminRoute>
           }
         />
@@ -555,7 +592,14 @@ function App() {
             </PrivateRoute>
           }
         />
-        <Route path='*' element={<NotFound />} />
+        <Route
+          path='*'
+          element={
+            <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+              <NotFound />
+            </Suspense>
+          }
+        />
       </Routes>
     </SetupCheck>
   );

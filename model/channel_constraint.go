@@ -95,6 +95,11 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		if filter.RequestPath == "" {
 			return true
 		}
+		// 本站：绝大多数渠道不支持 Codex 的独立搜索接口，选渠道时就排除，
+		// 否则会挨个渠道重试后才报 500。
+		if filter.RequestPath == constant.AlphaSearchPath && !constant.ChannelTypeServesAlphaSearch(ch.Type) {
+			return false
+		}
 		if !constant.IsAdvancedCustomChannel(ch.Type) {
 			return true
 		}

@@ -121,6 +121,11 @@ func Distribute() func(c *gin.Context) {
 					logTaskPluginChannelDecision(c, selectErr.Channel, modelRequest.Model, "channel_rejected", "identity_mismatch")
 				}
 				message := selectErr.Message
+				// 本站：没有渠道支持搜索接口是固定结果，直接返回 400，避免客户端反复重试。
+				if c.Request.URL.Path == constant.AlphaSearchPath && (selectErr.NoAvailableChannel || selectErr.FilterKind == taskdto.FilterRequestPath) {
+					abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorAlphaSearchUnsupported, map[string]any{"Group": usingGroup}), types.ErrorCodeInvalidRequest)
+					return
+				}
 				if selectErr.NoAvailableChannel {
 					message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model)
 				} else if selectErr.MessageID != "" {

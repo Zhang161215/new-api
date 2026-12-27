@@ -84,6 +84,17 @@ func TestProcessChannelErrorUsesSnapshotWithoutLeakingChannelMetadata(t *testing
 	require.True(t, ok)
 	assert.Equal(t, []any{"101"}, adminInfo["use_channel"])
 
+	hidden, hiddenTotal, err := model.GetUserLogs(7, model.LogFilter{}, 0, 10)
+	require.NoError(t, err)
+	assert.Zero(t, hiddenTotal)
+	assert.Empty(t, hidden)
+	byToken, err := model.GetLogByTokenId(stored.TokenId)
+	require.NoError(t, err)
+	assert.Empty(t, byToken)
+
+	previousVisible := constant.ErrorLogUserVisible
+	constant.ErrorLogUserVisible = true
+	t.Cleanup(func() { constant.ErrorLogUserVisible = previousVisible })
 	logs, total, err := model.GetUserLogs(7, model.LogFilter{Type: model.LogTypeError}, 0, 10)
 	require.NoError(t, err)
 	require.Equal(t, int64(1), total)

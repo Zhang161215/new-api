@@ -183,14 +183,14 @@ const LogsFilters = ({
       { value: '0', label: t('所有类型') },
       { value: '2', label: t('消耗') },
       { value: '1', label: t('充值') },
-      { value: '5', label: t('错误') },
+      ...(isAdminUser ? [{ value: '5', label: t('错误') }] : []),
       { value: '6', label: t('退款') },
       { value: '3', label: t('管理') },
       { value: '4', label: t('系统') },
       { value: '7', label: t('邀请返利') },
       { value: '9', label: t('登录') },
     ],
-    [t],
+    [t, isAdminUser],
   );
 
   const metricsBlock = (

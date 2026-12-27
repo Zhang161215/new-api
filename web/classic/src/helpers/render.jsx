@@ -27,7 +27,11 @@ import {
   BILLING_VAR_REGEX,
 } from '../constants';
 import { visit } from 'unist-util-visit';
-import * as LobeIcons from '@lobehub/icons';
+import {
+  RemoteLobeIcon,
+  bundledLobeIcons,
+  resolveLobeIcon,
+} from './lobeIcons';
 import {
   OpenAI,
   Claude,
@@ -459,32 +463,7 @@ export function getLobeHubIcon(iconName, size = 14) {
 
   // 解析组件路径与点号链式属性
   const segments = String(iconName).split('.');
-  const baseKey = segments[0];
-  const BaseIcon = LobeIcons[baseKey];
-
-  let IconComponent = undefined;
-  let propStartIndex = 1;
-
-  if (BaseIcon && segments.length > 1 && BaseIcon[segments[1]]) {
-    IconComponent = BaseIcon[segments[1]];
-    propStartIndex = 2;
-  } else {
-    IconComponent = LobeIcons[baseKey];
-    propStartIndex = 1;
-  }
-
-  // 失败兜底
-  if (
-      !IconComponent ||
-      (typeof IconComponent !== 'function' && typeof IconComponent !== 'object')
-  ) {
-    const firstLetter = String(iconName).charAt(0).toUpperCase();
-    return <Avatar size='extra-extra-small'>{firstLetter}</Avatar>;
-  }
-
   // 解析点号链式属性，形如：key={...}、key='...'、key="..."、key=123、key、key=true/false
-  const props = {};
-
   const parseValue = (raw) => {
     if (raw == null) return true;
     let v = String(raw).trim();
@@ -508,23 +487,35 @@ export function getLobeHubIcon(iconName, size = 14) {
     return v;
   };
 
-  for (let i = propStartIndex; i < segments.length; i++) {
-    const seg = segments[i];
-    if (!seg) continue;
-    const eqIdx = seg.indexOf('=');
-    if (eqIdx === -1) {
-      props[seg.trim()] = true;
-      continue;
+  const parseProps = (start) => {
+    const props = {};
+    for (let i = start; i < segments.length; i++) {
+      const seg = segments[i];
+      if (!seg) continue;
+      const eqIdx = seg.indexOf('=');
+      if (eqIdx === -1) {
+        props[seg.trim()] = true;
+        continue;
+      }
+      props[seg.slice(0, eqIdx).trim()] = parseValue(
+        seg.slice(eqIdx + 1).trim(),
+      );
     }
-    const key = seg.slice(0, eqIdx).trim();
-    const valRaw = seg.slice(eqIdx + 1).trim();
-    props[key] = parseValue(valRaw);
-  }
+    // 兼容第二参数 size，若字符串中未显式指定 size，则使用函数入参
+    if (props.size == null && size != null) props.size = size;
+    return props;
+  };
 
-  // 兼容第二参数 size，若字符串中未显式指定 size，则使用函数入参
-  if (props.size == null && size != null) props.size = size;
-
-  return <IconComponent {...props} />;
+  const { Icon, next } = resolveLobeIcon(bundledLobeIcons, segments);
+  if (Icon) return <Icon {...parseProps(next)} />;
+  // 不在常用图标里：按需加载完整图标库，加载前和找不到时显示首字母
+  return (
+    <RemoteLobeIcon
+      name={iconName}
+      segments={segments}
+      parseProps={parseProps}
+    />
+  );
 }
 
 const oauthProviderIconMap = {

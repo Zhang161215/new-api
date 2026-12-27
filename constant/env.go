@@ -21,6 +21,10 @@ var NotifyLimitCount int
 var NotificationLimitDurationMinute int
 var GenerateDefaultToken bool
 var ErrorLogEnabled bool
+
+// ErrorLogUserVisible lets users see error logs in their own usage logs. Off by
+// default: error logs carry upstream messages meant for administrators.
+var ErrorLogUserVisible bool
 var TaskQueryLimit int
 var TaskTimeoutMinutes int
 var TaskPollMaxFailures = 20
