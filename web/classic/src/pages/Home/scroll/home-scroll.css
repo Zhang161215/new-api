@@ -220,7 +220,7 @@ html.sx-home-page {
 .sx-home .brand-logo-img {
   width: 32px;
   height: 32px;
-  border-radius: 10px;
+  border-radius: 28%;
   object-fit: cover;
   display: block;
   box-shadow: 0 0 22px rgba(56, 189, 248, 0.28);

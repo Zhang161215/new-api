@@ -22,7 +22,7 @@ export const SCROLL_HOME_MARKUP = `
       <div class="sx-container nav-inner">
         <div class="nav-brand-group">
           <a href="#sx-sec-0" class="brand-link">
-            <img id="sx-brand-logo" class="brand-logo-img" src="/synai-logo.png" alt="Synai996" />
+            <img id="sx-brand-logo" class="brand-logo-img" src="/synai-logo.png?v=20261227" alt="Synai996" />
             <span id="sx-brand-name" class="brand-name">Synai996</span>
           </a>
           <span class="uptime-pill mono">

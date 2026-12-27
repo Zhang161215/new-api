@@ -57,7 +57,7 @@ export function getSystemName() {
 }
 
 export function getLogo() {
-  return '/synai-logo.png';
+  return '/synai-logo.png?v=20261227';
 }
 
 export function getUserIdFromLocalStorage() {

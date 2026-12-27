@@ -31,7 +31,7 @@ const ScrollHome = ({ docsUrl, siteUrl, systemName }) => {
           subscriptionUrl: '/console/topup',
           pricingUrl: '/pricing',
           tutorialUrl: docsUrl || 'https://doc.synai996.space/',
-          logo: '/synai-logo.png',
+          logo: '/synai-logo.png?v=20261227',
           systemName: displayName === 'New API' ? 'Synai996' : displayName,
           showDemoSettings: false,
           navigate: (url) => navigate(url),
