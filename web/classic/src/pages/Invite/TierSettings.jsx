@@ -1,15 +1,17 @@
 /* 本站：奖励规则（仅超级管理员）。编辑阶梯比例、试算，并预览保存后各邀请人的比例变化 */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
+  Input,
   InputNumber,
-  Radio,
-  RadioGroup,
+  Modal,
+  Select,
   Switch,
   Table,
   Tag,
+  Tooltip,
 } from '@douyinfe/semi-ui';
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, showError, showSuccess } from '../../helpers';
 import { buildSteps, formatMoney, formatPercent, stepIndexFor } from './tiers';
@@ -19,7 +21,6 @@ const MAX_TIERS = 10;
 const serialize = (draft) =>
   JSON.stringify({
     enabled: draft.enabled,
-    basis: draft.basis,
     tiers: draft.tiers.map((tier) => ({
       min_topup: Number(tier.min_topup),
       percent: Number(tier.percent),
@@ -32,10 +33,16 @@ const TierSettings = ({ onSaved }) => {
   const [draft, setDraft] = useState(null);
   const [inviters, setInviters] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [rateForm, setRateForm] = useState(null);
+  const [rateSaving, setRateSaving] = useState(false);
+  const [userOptions, setUserOptions] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const searchSeq = useRef(0);
   const [trialTotal, setTrialTotal] = useState(1000);
   const [trialMoney, setTrialMoney] = useState(100);
 
-  const load = useCallback(async () => {
+  // 手动比例改完只刷新列表，不丢正在编辑的档位
+  const load = useCallback(async (keepDraft = false) => {
     try {
       const res = await API.get('/api/affiliate-rebates/tiers');
       const { success, message, data } = res.data;
@@ -46,11 +53,10 @@ const TierSettings = ({ onSaved }) => {
       const loaded = {
         basePercent: Number(data.base_percent || 0),
         enabled: Boolean(data.config?.enabled),
-        basis: data.config?.basis || 'invitees',
         tiers: data.config?.tiers || [],
       };
       setSaved(loaded);
-      setDraft(loaded);
+      if (!keepDraft) setDraft(loaded);
       setInviters(data.inviters || []);
     } catch {
       showError(t('加载失败'));
@@ -153,12 +159,95 @@ const TierSettings = ({ onSaved }) => {
     }
   };
 
+  const openRate = (form) => {
+    setUserOptions([]);
+    setRateForm(form);
+  };
+
+  const searchUsers = async (keyword) => {
+    const seq = ++searchSeq.current;
+    // 选中后搜索框会清空，这时保留选项，否则只能显示用户编号
+    if (!keyword.trim()) {
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    try {
+      const res = await API.get('/api/user/search', {
+        params: { keyword: keyword.trim(), p: 1, page_size: 20 },
+      });
+      if (seq !== searchSeq.current) return;
+      if (res.data.success) {
+        setUserOptions(
+          (res.data.data?.items || []).map((user) => ({
+            value: user.id,
+            label: `${user.username} #${user.id}`,
+          })),
+        );
+      }
+    } finally {
+      if (seq === searchSeq.current) setSearching(false);
+    }
+  };
+
+  const saveRate = async () => {
+    setRateSaving(true);
+    try {
+      const res = await API.put(
+        `/api/affiliate-rebates/rates/${rateForm.user_id}`,
+        { percent: Number(rateForm.percent), remark: rateForm.remark },
+      );
+      if (!res.data.success) {
+        showError(res.data.message);
+        return;
+      }
+      showSuccess(t('保存成功'));
+      setRateForm(null);
+      onSaved?.();
+      await load(true);
+    } catch {
+      showError(t('保存失败，请重试'));
+    } finally {
+      setRateSaving(false);
+    }
+  };
+
+  const clearRate = (row) => {
+    Modal.confirm({
+      title: t('{{name}} 恢复按规则算？', {
+        name: row.username || `#${row.inviter_id}`,
+      }),
+      content: t('手动设置的比例会取消，之后的充值按基础比例和阶梯算。'),
+      onOk: async () => {
+        try {
+          const res = await API.delete(
+            `/api/affiliate-rebates/rates/${row.inviter_id}`,
+          );
+          if (!res.data.success) {
+            showError(res.data.message);
+            return;
+          }
+          showSuccess(t('已恢复按规则算'));
+          onSaved?.();
+          await load(true);
+        } catch {
+          showError(t('操作失败'));
+        }
+      },
+    });
+  };
+
+  const rateFormValid =
+    rateForm?.user_id > 0 &&
+    rateForm.percent !== '' &&
+    Number(rateForm.percent) >= 0 &&
+    Number(rateForm.percent) <= 100;
+
   const stepsOf = (config) =>
     buildSteps(config.basePercent, config.enabled ? config.tiers : []);
   const draftSteps = stepsOf(draft);
   const savedSteps = stepsOf(saved);
-  const totalOf = (row, basis) =>
-    basis === 'self' ? row.self_topup : row.invitee_topup;
+  const isCustom = (row) => row.custom_percent != null;
   const percentOf = (steps, total) => steps[stepIndexFor(steps, total)].percent;
 
   // 每档现在有多少邀请人（没启用时也按草稿的档位数，方便定门槛）
@@ -171,7 +260,8 @@ const TierSettings = ({ onSaved }) => {
   ];
   const counts = allSteps.map(() => 0);
   inviters.forEach((row) => {
-    counts[stepIndexFor(allSteps, totalOf(row, draft.basis))] += 1;
+    if (isCustom(row)) return;
+    counts[stepIndexFor(allSteps, row.self_topup)] += 1;
   });
 
   const trialPercent = percentOf(draftSteps, trialTotal);
@@ -210,8 +300,20 @@ const TierSettings = ({ onSaved }) => {
       title: t('奖励比例'),
       dataIndex: 'percent',
       render: (_, row) => {
-        const now = percentOf(savedSteps, totalOf(row, saved.basis));
-        const after = percentOf(draftSteps, totalOf(row, draft.basis));
+        if (isCustom(row)) {
+          const tag = (
+            <Tag color='violet'>
+              {formatPercent(row.custom_percent)} · {t('手动')}
+            </Tag>
+          );
+          return row.custom_remark ? (
+            <Tooltip content={row.custom_remark}>{tag}</Tooltip>
+          ) : (
+            tag
+          );
+        }
+        const now = percentOf(savedSteps, row.self_topup);
+        const after = percentOf(draftSteps, row.self_topup);
         return (
           <span className='inv-mono'>
             <Tag color={now > saved.basePercent ? 'blue' : 'grey'}>
@@ -229,6 +331,41 @@ const TierSettings = ({ onSaved }) => {
         );
       },
     },
+    {
+      title: t('操作'),
+      dataIndex: 'op',
+      render: (_, row) => (
+        <span className='inv-rate-ops'>
+          <Button
+            size='small'
+            theme='light'
+            icon={<Pencil size={12} />}
+            onClick={() =>
+              openRate({
+                user_id: row.inviter_id,
+                username: row.username,
+                percent: isCustom(row)
+                  ? row.custom_percent
+                  : percentOf(savedSteps, row.self_topup),
+                remark: row.custom_remark || '',
+              })
+            }
+          >
+            {isCustom(row) ? t('修改') : t('手动设置')}
+          </Button>
+          {isCustom(row) && (
+            <Button
+              size='small'
+              theme='light'
+              type='tertiary'
+              onClick={() => clearRate(row)}
+            >
+              {t('恢复按规则')}
+            </Button>
+          )}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -239,7 +376,7 @@ const TierSettings = ({ onSaved }) => {
             <div>
               <div className='inv-card-title'>{t('累计充值阶梯')}</div>
               <div className='inv-card-desc'>
-                {t('累计充值越多，奖励比例越高。关闭时所有人都按基础比例。')}
+                {t('邀请人自己的钱包充值越多，奖励比例越高（不含买订阅）。关闭时按基础比例。')}
               </div>
             </div>
             <Switch
@@ -247,25 +384,6 @@ const TierSettings = ({ onSaved }) => {
               onChange={(enabled) => update({ enabled })}
               aria-label={t('启用累计充值阶梯')}
             />
-          </div>
-
-          <div className='inv-field-group'>
-            <span className='inv-field-label'>{t('累计充值怎么算')}</span>
-            <RadioGroup
-              value={draft.basis}
-              onChange={(e) => update({ basis: e.target.value })}
-              direction='vertical'
-            >
-              <Radio
-                value='invitees'
-                extra={t('同 IP 不计奖励的和已撤销的不算')}
-              >
-                {t('邀请来的好友一共充了多少')}
-              </Radio>
-              <Radio value='self' extra={t('只算钱包充值，不含买订阅')}>
-                {t('邀请人自己一共充了多少')}
-              </Radio>
-            </RadioGroup>
           </div>
 
           <div className='inv-tier-rows'>
@@ -333,7 +451,7 @@ const TierSettings = ({ onSaved }) => {
 
           <div className='inv-rules-foot'>
             <span className={problem ? 'inv-rules-problem' : 'inv-muted-text'}>
-              {problem || t('达到新一档后，从下一笔充值起按新比例；以前的奖励不变')}
+              {problem || t('达到新一档后，好友之后的充值按新比例奖励；以前的奖励不变')}
             </span>
             <div className='inv-rules-actions'>
               <Button disabled={!dirty || saving} onClick={() => setDraft(saved)}>
@@ -355,13 +473,13 @@ const TierSettings = ({ onSaved }) => {
           <div className='inv-card inv-trial'>
             <div className='inv-card-title'>{t('试算')}</div>
             <div className='inv-field-group'>
-              <label className='inv-field-label'>{t('已经累计充值')}</label>
+              <label className='inv-field-label'>{t('邀请人已充值')}</label>
               <InputNumber
                 value={trialTotal}
                 min={0}
                 step={100}
                 prefix='$'
-                aria-label={t('已经累计充值')}
+                aria-label={t('邀请人已充值')}
                 onChange={(v) => setTrialTotal(Number(v || 0))}
               />
             </div>
@@ -389,16 +507,27 @@ const TierSettings = ({ onSaved }) => {
       </section>
 
       <section className='inv-card inv-bill-card'>
-        <div>
-          <div className='inv-card-title'>{t('各邀请人现在的比例')}</div>
-          <div className='inv-card-desc'>
-            {dirty
-              ? t('箭头后面是保存后的比例')
-              : t('改上面的档位，这里会先显示保存后的变化')}
+        <div className='inv-rules-switch'>
+          <div>
+            <div className='inv-card-title'>{t('各邀请人现在的比例')}</div>
+            <div className='inv-card-desc'>
+              {dirty
+                ? t('箭头后面是保存后的比例')
+                : t('手动设置的比例优先，不受上面的档位影响')}
+            </div>
           </div>
+          <Button
+            theme='light'
+            icon={<Plus size={14} />}
+            onClick={() =>
+              openRate({ user_id: undefined, percent: '', remark: '' })
+            }
+          >
+            {t('手动设置比例')}
+          </Button>
         </div>
         <Table
-          className='inv-bill-table'
+          className='inv-bill-table inv-rate-table'
           size='small'
           rowKey='inviter_id'
           columns={columns}
@@ -407,6 +536,70 @@ const TierSettings = ({ onSaved }) => {
           empty={<div className='inv-empty-box'>{t('还没有邀请奖励记录')}</div>}
         />
       </section>
+
+      <Modal
+        title={
+          rateForm?.username
+            ? t('设置 {{name}} 的奖励比例', { name: rateForm.username })
+            : t('手动设置比例')
+        }
+        visible={Boolean(rateForm)}
+        onCancel={() => setRateForm(null)}
+        onOk={saveRate}
+        okText={t('保存')}
+        cancelText={t('取消')}
+        confirmLoading={rateSaving}
+        okButtonProps={{ disabled: !rateFormValid }}
+        width={440}
+        style={{ maxWidth: '92vw' }}
+      >
+        {rateForm && (
+          <div className='inv-rate-form'>
+            {!rateForm.username && (
+              <div className='inv-field-group'>
+                <span className='inv-field-label'>{t('邀请人')}</span>
+                <Select
+                  filter
+                  remote
+                  loading={searching}
+                  value={rateForm.user_id}
+                  optionList={userOptions}
+                  onSearch={searchUsers}
+                  onChange={(v) => setRateForm((f) => ({ ...f, user_id: v }))}
+                  placeholder={t('输入用户名或 ID 搜索')}
+                  emptyContent={t('输入用户名或 ID 搜索')}
+                  aria-label={t('邀请人')}
+                  style={{ width: '100%' }}
+                />
+              </div>
+            )}
+            <div className='inv-field-group'>
+              <span className='inv-field-label'>{t('奖励比例')}</span>
+              <InputNumber
+                value={rateForm.percent}
+                min={0}
+                max={100}
+                step={0.5}
+                suffix='%'
+                aria-label={t('手动奖励比例')}
+                style={{ width: '100%' }}
+                onChange={(v) => setRateForm((f) => ({ ...f, percent: v }))}
+              />
+            </div>
+            <div className='inv-field-group'>
+              <span className='inv-field-label'>{t('备注（用户看不到）')}</span>
+              <Input
+                value={rateForm.remark}
+                maxLength={100}
+                onChange={(v) => setRateForm((f) => ({ ...f, remark: v }))}
+              />
+            </div>
+            <div className='inv-muted-text'>
+              {t('只影响之后的充值。填 0 表示不给奖励。')}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

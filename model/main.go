@@ -372,6 +372,7 @@ func migrateDB() error {
 		&CustomOAuthProvider{},
 		&UserOAuthBinding{},
 		&AffRebate{},
+		&AffCustomRate{},
 		&AffInviteCode{},
 		&PromptAuditLog{},
 		&LotteryConfig{},

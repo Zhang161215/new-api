@@ -302,6 +302,8 @@ func SetApiRouter(router *gin.Engine) {
 		{
 			affiliateRebateRoute.GET("", controller.AdminListAffiliateRebates)
 			affiliateRebateRoute.GET("/tiers", controller.AdminGetAffiliateTiers)
+			affiliateRebateRoute.PUT("/rates/:user_id", middleware.RootAuth(), controller.AdminSetAffiliateRate)
+			affiliateRebateRoute.DELETE("/rates/:user_id", middleware.RootAuth(), controller.AdminDeleteAffiliateRate)
 			affiliateRebateRoute.POST("/:id/release", controller.AdminReleaseAffiliateRebate)
 			affiliateRebateRoute.POST("/:id/revoke", controller.AdminRevokeAffiliateRebate)
 			affiliateRebateRoute.POST("/:id/approve", controller.AdminApproveAffiliateRebate)

@@ -158,13 +158,13 @@ func TriggerAffiliateRebate(topUp *model.TopUp) error {
 		return nil
 	}
 
-	// 5. 计算返利。比例按这笔之前的累计充值定档，达到新档后从下一笔起生效，和用户页面上看到的一致
-	percent, _, err := model.AffRebatePercentFor(inviter.Id)
+	// 5. 计算返利：手动比例 > 按邀请人自己累计充值定的阶梯 > 基础比例
+	rate, err := model.AffRateFor(inviter.Id)
 	if err != nil {
-		// 查累计失败时按基础比例发，不能因此漏发
-		common.SysError(fmt.Sprintf("affiliate rebate tier lookup failed (inviter #%d topup #%d), use base percent: %v", inviter.Id, topUp.Id, err))
+		// 查询失败时按基础比例发，不能因此漏发
+		common.SysError(fmt.Sprintf("affiliate rebate rate lookup failed (inviter #%d topup #%d), use base percent: %v", inviter.Id, topUp.Id, err))
 	}
-	rebateMoney := CalculateRebateMoney(topUp.Money, percent)
+	rebateMoney := CalculateRebateMoney(topUp.Money, rate.Percent)
 	if rebateMoney <= 0 {
 		return nil
 	}
@@ -181,7 +181,7 @@ func TriggerAffiliateRebate(topUp *model.TopUp) error {
 		TopUpMoney:    topUp.Money,
 		RebateAmount:  rebateQuota,
 		RebateMoney:   rebateMoney,
-		RebatePercent: percent,
+		RebatePercent: rate.Percent,
 		CreatedAt:     now,
 	}
 

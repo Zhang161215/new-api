@@ -16,15 +16,13 @@ const TierLadder = ({ tier, basePercent }) => {
   const progress = next
     ? Math.min(100, Math.max(0, ((total - from) / (next.min_topup - from)) * 100))
     : 100;
-  const basisText =
-    tier.basis === 'self' ? t('我的累计充值') : t('好友累计充值');
 
   return (
     <div className='inv-tier'>
       <div className='inv-tier-head'>
         <span className='inv-tier-title'>{t('奖励等级')}</span>
         <span className='inv-muted-text inv-mono'>
-          {basisText} {formatMoney(total)}
+          {t('我的累计充值')} {formatMoney(total)}
         </span>
       </div>
       <ol className='inv-tier-steps'>
@@ -50,7 +48,7 @@ const TierLadder = ({ tier, basePercent }) => {
       </div>
       <div className='inv-muted-text inv-mono'>
         {next
-          ? t('再累计 {{amount}} 升到 {{p}}，达到后从下一笔充值起生效', {
+          ? t('自己再充 {{amount}} 升到 {{p}}，之后好友的充值按新比例奖励', {
               amount: formatMoney(next.min_topup - total),
               p: formatPercent(next.percent),
             })

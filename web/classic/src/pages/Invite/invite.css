@@ -920,6 +920,27 @@ body[theme-mode='dark'] .inv-invitee-code {
   color: var(--inv-muted);
 }
 
+.inv-rate-table table {
+  min-width: 960px;
+}
+
+.inv-rate-ops {
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.inv-rate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 4px;
+}
+
+.inv-rate-form .inv-field-group + .inv-field-group {
+  margin-top: 0;
+}
+
 @media (max-width: 600px) {
   .inv-rules-foot {
     flex-direction: column;

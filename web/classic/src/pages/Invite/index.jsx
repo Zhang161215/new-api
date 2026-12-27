@@ -363,7 +363,7 @@ const Invite = () => {
 
   const tierSteps = useMemo(
     () =>
-      overview?.tier?.enabled
+      overview?.tier?.enabled && !overview.percent_custom
         ? buildSteps(overview.base_percent, overview.tier.tiers)
         : [],
     [overview],
@@ -385,7 +385,7 @@ const Invite = () => {
     ];
     if (tierSteps.length > 1) {
       list.push(
-        t('累计充值越多比例越高，最高 {{p}}', {
+        t('自己充值越多比例越高，最高 {{p}}', {
           p: formatPercent(tierSteps[tierSteps.length - 1].percent),
         }),
       );
@@ -506,7 +506,9 @@ const Invite = () => {
       icon: <Gift size={14} />,
       label: t('返利比例'),
       value: percentText,
-      sub: t('当前账号生效比例'),
+      sub: overview?.percent_custom
+        ? t('你的专属比例')
+        : t('当前账号生效比例'),
     },
     {
       key: 'invitees',
@@ -744,7 +746,7 @@ const Invite = () => {
               ))}
             </div>
             <TierLadder
-              tier={overview?.tier}
+              tier={overview?.percent_custom ? null : overview?.tier}
               basePercent={overview?.base_percent}
             />
             {extraRuleLines.length > 0 && (

@@ -7,6 +7,7 @@ package controller
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -37,14 +38,14 @@ func GetUserAffiliateSummary(c *gin.Context) {
 
 // GetUserAffiliateConfig 给前端展示活动规则。
 func GetUserAffiliateConfig(c *gin.Context) {
-	percent, _, err := model.AffRebatePercentFor(c.GetInt("id"))
+	rate, err := model.AffRateFor(c.GetInt("id"))
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	common.ApiSuccess(c, gin.H{
 		"enabled":           common.AffiliateRebateEnabled,
-		"percent":           percent, // 当前账号生效的比例（含阶梯）
+		"percent":           rate.Percent, // 当前账号生效的比例
 		"min_threshold_usd": common.AffiliateRebateMinThresholdUSD,
 		"bonus_usd":         common.AffiliateRebateBonusUSD,
 		"delay_days":        common.AffiliateRebateDelayDays,
@@ -203,6 +204,52 @@ func AdminGetAffiliateTiers(c *gin.Context) {
 		"config":       model.GetAffRebateTierConfig(),
 		"inviters":     inviters,
 	})
+}
+
+type affCustomRateReq struct {
+	Percent *float64 `json:"percent"`
+	Remark  string   `json:"remark"`
+}
+
+// AdminSetAffiliateRate 手动设置某个邀请人的比例。只影响以后的充值。
+func AdminSetAffiliateRate(c *gin.Context) {
+	userId, err := strconv.Atoi(c.Param("user_id"))
+	if err != nil || userId <= 0 {
+		common.ApiErrorMsg(c, "无效的用户 ID")
+		return
+	}
+	var req affCustomRateReq
+	if err := c.ShouldBindJSON(&req); err != nil || req.Percent == nil {
+		common.ApiErrorMsg(c, "请填写比例")
+		return
+	}
+	rate := &model.AffCustomRate{
+		UserId: userId, Percent: *req.Percent, Remark: strings.TrimSpace(req.Remark), OperatorId: c.GetInt("id"),
+	}
+	if err := model.SetAffCustomRate(rate); err != nil {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
+	recordManageAuditFor(c, userId, "affiliate.rate_set", map[string]any{"percent": rate.Percent, "remark": rate.Remark})
+	common.ApiSuccess(c, nil)
+}
+
+// AdminDeleteAffiliateRate 取消手动比例，恢复按规则算。
+func AdminDeleteAffiliateRate(c *gin.Context) {
+	userId, err := strconv.Atoi(c.Param("user_id"))
+	if err != nil || userId <= 0 {
+		common.ApiErrorMsg(c, "无效的用户 ID")
+		return
+	}
+	removed, err := model.DeleteAffCustomRate(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if removed {
+		recordManageAuditFor(c, userId, "affiliate.rate_clear", nil)
+	}
+	common.ApiSuccess(c, nil)
 }
 
 // AdminReleaseAffiliateRebate 管理员提前到账。

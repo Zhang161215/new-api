@@ -1,9 +1,4 @@
 // 奖励阶梯的前端计算，规则和后端 model/aff_tier.go 的 PercentFor 一致
-export const TIER_BASIS = {
-  invitees: '好友累计充值',
-  self: '我的累计充值',
-};
-
 export const formatPercent = (p) => {
   const n = Number(p || 0);
   return `${Number(n.toFixed(2))}%`;

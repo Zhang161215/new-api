@@ -10,7 +10,7 @@ import (
 
 func setupAffRebateTest(t *testing.T) {
 	t.Helper()
-	require.NoError(t, model.DB.AutoMigrate(&model.AffRebate{}, &model.AffInviteCode{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.AffRebate{}, &model.AffInviteCode{}, &model.AffCustomRate{}))
 	saved := []any{common.AffiliateRebateEnabled, common.AffiliateRebatePercent, common.AffiliateRebateEveryTopUp,
 		common.AffiliateRebateMinThresholdUSD, common.AffiliateRebateBonusUSD, common.AffiliateRebateDelayDays,
 		common.AffiliateRebateSameIPCheck, common.AffiliateRebateSharedIPs}

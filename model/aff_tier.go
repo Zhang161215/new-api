@@ -7,20 +7,14 @@ import (
 	"math"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 )
 
-const (
-	// AffTierBasisInvitees 按「邀请来的用户累计充值」定档（推广业绩），默认。
-	AffTierBasisInvitees = "invitees"
-	// AffTierBasisSelf 按「邀请人自己累计充值」定档。
-	AffTierBasisSelf = "self"
+const affTierMaxCount = 10
 
-	affTierMaxCount = 10
-)
-
-// AffRebateTier 累计充值达到 MinTopUp 后，下一笔起按 Percent 返。
+// AffRebateTier 邀请人自己的累计钱包充值达到 MinTopUp 后，下一笔起按 Percent 返。
 type AffRebateTier struct {
 	MinTopUp float64 `json:"min_topup"`
 	Percent  float64 `json:"percent"`
@@ -29,7 +23,6 @@ type AffRebateTier struct {
 // AffRebateTierConfig 选项 AffiliateRebateTiers 的内容。没配置或没启用时，一律按 AffiliateRebatePercent 返。
 type AffRebateTierConfig struct {
 	Enabled bool            `json:"enabled"`
-	Basis   string          `json:"basis"`
 	Tiers   []AffRebateTier `json:"tiers"`
 }
 
@@ -42,12 +35,6 @@ func ParseAffRebateTierConfig(raw string) (*AffRebateTierConfig, error) {
 		if err := common.UnmarshalJsonStr(raw, cfg); err != nil {
 			return nil, errors.New("阶梯比例格式不正确")
 		}
-	}
-	if cfg.Basis == "" {
-		cfg.Basis = AffTierBasisInvitees
-	}
-	if cfg.Basis != AffTierBasisInvitees && cfg.Basis != AffTierBasisSelf {
-		return nil, errors.New("累计充值的统计口径不正确")
 	}
 	if cfg.Tiers == nil {
 		cfg.Tiers = []AffRebateTier{}
@@ -80,7 +67,7 @@ func SetAffRebateTierConfig(raw string) {
 	cfg, err := ParseAffRebateTierConfig(raw)
 	if err != nil {
 		common.SysError("invalid AffiliateRebateTiers, tiers disabled: " + err.Error())
-		cfg = &AffRebateTierConfig{Basis: AffTierBasisInvitees, Tiers: []AffRebateTier{}}
+		cfg = &AffRebateTierConfig{Tiers: []AffRebateTier{}}
 	}
 	affRebateTierConfig.Store(cfg)
 }
@@ -90,7 +77,7 @@ func GetAffRebateTierConfig() *AffRebateTierConfig {
 	if cfg := affRebateTierConfig.Load(); cfg != nil {
 		return cfg
 	}
-	return &AffRebateTierConfig{Basis: AffTierBasisInvitees, Tiers: []AffRebateTier{}}
+	return &AffRebateTierConfig{Tiers: []AffRebateTier{}}
 }
 
 // PercentFor 累计充值 total 对应的比例；比例不会低于基础比例 base。
@@ -108,14 +95,6 @@ func (cfg *AffRebateTierConfig) PercentFor(total, base float64) float64 {
 	return percent
 }
 
-// SumAffInviteeTopUps 邀请人名下计入奖励的累计充值：同 IP 不计和已撤销的都不算。
-func SumAffInviteeTopUps(inviterId int) (float64, error) {
-	var total float64
-	err := DB.Model(&AffRebate{}).Select("COALESCE(SUM(top_up_money), 0)").
-		Where("inviter_id = ? AND status IN ?", inviterId, affRebateCountedStatuses).Scan(&total).Error
-	return total, err
-}
-
 // SumSelfTopUps 用户自己的累计钱包充值（实付金额）。买订阅也会留一条 top_ups 记录，但 amount 为 0，不算。
 func SumSelfTopUps(userId int) (float64, error) {
 	var total float64
@@ -124,54 +103,146 @@ func SumSelfTopUps(userId int) (float64, error) {
 	return total, err
 }
 
-// AffRebatePercentFor 邀请人现在生效的比例和对应的累计充值。没启用阶梯时不查库，累计返回 0。
-func AffRebatePercentFor(inviterId int) (percent float64, total float64, err error) {
-	base := common.AffiliateRebatePercent
-	cfg := GetAffRebateTierConfig()
-	if !cfg.Enabled {
-		return base, 0, nil
-	}
-	if cfg.Basis == AffTierBasisSelf {
-		total, err = SumSelfTopUps(inviterId)
-	} else {
-		total, err = SumAffInviteeTopUps(inviterId)
-	}
-	if err != nil {
-		return base, 0, err
-	}
-	return cfg.PercentFor(total, base), total, nil
+// AffCustomRate 手动给某个邀请人设的固定比例，优先于基础比例和阶梯；0 表示不给奖励。
+type AffCustomRate struct {
+	UserId     int     `json:"user_id" gorm:"primaryKey;autoIncrement:false"`
+	Percent    float64 `json:"percent"`
+	Remark     string  `json:"remark" gorm:"type:varchar(255)"`
+	OperatorId int     `json:"operator_id"`
+	UpdatedAt  int64   `json:"updated_at"`
 }
 
-// AffInviterStat 管理端「各邀请人等级」一行。
+func (AffCustomRate) TableName() string {
+	return "aff_custom_rates"
+}
+
+// GetAffCustomRate 没设置过返回 nil。
+func GetAffCustomRate(userId int) (*AffCustomRate, error) {
+	var rows []AffCustomRate
+	if err := DB.Where("user_id = ?", userId).Limit(1).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return &rows[0], nil
+}
+
+// SetAffCustomRate 新增或覆盖。
+func SetAffCustomRate(rate *AffCustomRate) error {
+	if !(rate.Percent >= 0 && rate.Percent <= 100) {
+		return errors.New("比例必须在 0 到 100 之间")
+	}
+	if utf8.RuneCountInString(rate.Remark) > 100 {
+		return errors.New("备注最多 100 个字")
+	}
+	var count int64
+	if err := DB.Model(&User{}).Where("id = ?", rate.UserId).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return errors.New("用户不存在")
+	}
+	rate.UpdatedAt = common.GetTimestamp()
+	return DB.Save(rate).Error
+}
+
+// DeleteAffCustomRate 取消手动比例，恢复按规则算。返回是否真的删了。
+func DeleteAffCustomRate(userId int) (bool, error) {
+	res := DB.Where("user_id = ?", userId).Delete(&AffCustomRate{})
+	return res.RowsAffected > 0, res.Error
+}
+
+// AffRate 邀请人现在生效的比例。
+type AffRate struct {
+	Percent float64
+	Total   float64 // 自己的累计钱包充值；手动比例或没启用阶梯时不查，为 0
+	Custom  bool    // 手动设置的
+}
+
+// AffRateFor 优先级：手动设置 > 阶梯 > 基础比例。出错时 Percent 仍是基础比例。
+func AffRateFor(inviterId int) (AffRate, error) {
+	rate := AffRate{Percent: common.AffiliateRebatePercent}
+	custom, err := GetAffCustomRate(inviterId)
+	if err != nil {
+		return rate, err
+	}
+	if custom != nil {
+		return AffRate{Percent: custom.Percent, Custom: true}, nil
+	}
+	cfg := GetAffRebateTierConfig()
+	if !cfg.Enabled {
+		return rate, nil
+	}
+	total, err := SumSelfTopUps(inviterId)
+	if err != nil {
+		return rate, err
+	}
+	rate.Total = total
+	rate.Percent = cfg.PercentFor(total, rate.Percent)
+	return rate, nil
+}
+
+// AffInviterStat 管理端「各邀请人的比例」一行。
 type AffInviterStat struct {
-	InviterId    int     `json:"inviter_id"`
-	Username     string  `json:"username" gorm:"-"`
-	InviteeCount int64   `json:"invitee_count"`
-	InviteeTopUp float64 `json:"invitee_topup" gorm:"column:invitee_topup"`
-	RebateMoney  float64 `json:"rebate_money"`
-	SelfTopUp    float64 `json:"self_topup" gorm:"-"`
+	InviterId     int      `json:"inviter_id"`
+	Username      string   `json:"username" gorm:"-"`
+	InviteeCount  int64    `json:"invitee_count"`
+	InviteeTopUp  float64  `json:"invitee_topup" gorm:"column:invitee_topup"`
+	RebateMoney   float64  `json:"rebate_money"`
+	SelfTopUp     float64  `json:"self_topup" gorm:"-"`
+	CustomPercent *float64 `json:"custom_percent" gorm:"-"` // nil = 按规则
+	CustomRemark  string   `json:"custom_remark" gorm:"-"`
 }
 
 const affInviterStatLimit = 500
 
-// ListAffInviterStats 有过奖励记录的邀请人，按名下累计充值从高到低，最多 500 人。
+// ListAffInviterStats 手动设过比例的人排最前，其余是有过奖励记录的邀请人（按好友累计充值从高到低，最多 500 人）。
 func ListAffInviterStats() ([]*AffInviterStat, error) {
-	rows := make([]*AffInviterStat, 0)
+	var customs []AffCustomRate
+	if err := DB.Order("updated_at DESC").Find(&customs).Error; err != nil {
+		return nil, err
+	}
+	var stats []*AffInviterStat
 	if err := DB.Model(&AffRebate{}).
 		Select("inviter_id, COUNT(DISTINCT invitee_id) AS invitee_count, COALESCE(SUM(top_up_money), 0) AS invitee_topup, COALESCE(SUM(rebate_money), 0) AS rebate_money").
 		Where("status IN ?", affRebateCountedStatuses).
-		Group("inviter_id").Order("invitee_topup DESC").Limit(affInviterStatLimit).
-		Scan(&rows).Error; err != nil {
+		Group("inviter_id").Order("invitee_topup DESC").Scan(&stats).Error; err != nil {
 		return nil, err
+	}
+	statBy := make(map[int]*AffInviterStat, len(stats))
+	for _, stat := range stats {
+		statBy[stat.InviterId] = stat
+	}
+	rows := make([]*AffInviterStat, 0, len(stats)+len(customs))
+	byId := make(map[int]*AffInviterStat, len(stats)+len(customs))
+	add := func(row *AffInviterStat) {
+		rows = append(rows, row)
+		byId[row.InviterId] = row
+	}
+	for i := range customs {
+		row := statBy[customs[i].UserId]
+		if row == nil {
+			row = &AffInviterStat{InviterId: customs[i].UserId}
+		}
+		row.CustomPercent = &customs[i].Percent
+		row.CustomRemark = customs[i].Remark
+		add(row)
+	}
+	for _, stat := range stats {
+		if len(rows) >= affInviterStatLimit {
+			break
+		}
+		if stat.CustomPercent == nil {
+			add(stat)
+		}
 	}
 	if len(rows) == 0 {
 		return rows, nil
 	}
 	ids := make([]int, 0, len(rows))
-	byId := make(map[int]*AffInviterStat, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.InviterId)
-		byId[row.InviterId] = row
 	}
 	var users []User
 	if err := DB.Unscoped().Model(&User{}).Select("id, username").Where("id IN ?", ids).Find(&users).Error; err != nil {
