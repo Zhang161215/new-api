@@ -45,8 +45,23 @@ import {
   formatDateTimeString,
 } from '../../../helpers';
 import { useTranslation } from 'react-i18next';
+import { AnnouncementDialog } from '../../../components/layout/AnnouncementPopup';
+import { ANNOUNCEMENT_MENUS } from '../../../constants/consoleMenus';
+import {
+  ANNOUNCEMENT_FRESH_DAYS,
+  getAnnouncementMenu,
+} from '../../../helpers/announcements';
 
 const { Text } = Typography;
+
+const EMPTY_FORM = {
+  title: '',
+  content: '',
+  type: 'default',
+  extra: '',
+  popup: false,
+  menu: '',
+};
 
 const SettingsAnnouncements = ({ options, refresh }) => {
   const { t } = useTranslation();
@@ -61,11 +76,10 @@ const SettingsAnnouncements = ({ options, refresh }) => {
   const [loading, setLoading] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [announcementForm, setAnnouncementForm] = useState({
-    content: '',
+    ...EMPTY_FORM,
     publishDate: new Date(),
-    type: 'default',
-    extra: '',
   });
+  const [previewing, setPreviewing] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
@@ -99,7 +113,7 @@ const SettingsAnnouncements = ({ options, refresh }) => {
       title: t('内容'),
       dataIndex: 'content',
       key: 'content',
-      render: (text) => (
+      render: (text, record) => (
         <Tooltip content={text} position='topLeft' showArrow>
           <div
             style={{
@@ -109,6 +123,7 @@ const SettingsAnnouncements = ({ options, refresh }) => {
               whiteSpace: 'nowrap',
             }}
           >
+            {record.title ? <Text strong>{record.title} </Text> : null}
             {text}
           </div>
         </Tooltip>
@@ -146,6 +161,24 @@ const SettingsAnnouncements = ({ options, refresh }) => {
           {typeOptions.find((opt) => opt.value === type)?.label || type}
         </Tag>
       ),
+    },
+    {
+      title: t('提醒方式'),
+      key: 'remind',
+      render: (_, record) => {
+        const menu = getAnnouncementMenu(record.menu);
+        if (!record.popup && !menu) return '-';
+        return (
+          <Space spacing={4}>
+            {record.popup && <Tag color='blue'>{t('弹窗')}</Tag>}
+            {menu && (
+              <Tag color='red'>
+                {t('红点')} · {t(menu.label)}
+              </Tag>
+            )}
+          </Space>
+        );
+      },
     },
     {
       title: t('说明'),
@@ -227,18 +260,16 @@ const SettingsAnnouncements = ({ options, refresh }) => {
 
   const handleAddAnnouncement = () => {
     setEditingAnnouncement(null);
-    setAnnouncementForm({
-      content: '',
-      publishDate: new Date(),
-      type: 'default',
-      extra: '',
-    });
+    setAnnouncementForm({ ...EMPTY_FORM, publishDate: new Date() });
     setShowAnnouncementModal(true);
   };
 
   const handleEditAnnouncement = (announcement) => {
     setEditingAnnouncement(announcement);
     setAnnouncementForm({
+      title: announcement.title || '',
+      popup: announcement.popup === true,
+      menu: announcement.menu || '',
       content: announcement.content,
       publishDate: announcement.publishDate
         ? new Date(announcement.publishDate)
@@ -280,6 +311,9 @@ const SettingsAnnouncements = ({ options, refresh }) => {
       const formData = {
         ...announcementForm,
         publishDate: announcementForm.publishDate.toISOString(),
+        title: announcementForm.title.trim(),
+        menu: announcementForm.menu || undefined,
+        popup: announcementForm.popup || undefined,
       };
 
       let newList;
@@ -532,6 +566,15 @@ const SettingsAnnouncements = ({ options, refresh }) => {
           key={editingAnnouncement ? editingAnnouncement.id : 'new'}
           getFormApi={(api) => (formApiRef.current = api)}
         >
+          <Form.Input
+            field='title'
+            label={t('公告标题')}
+            placeholder={t('可选，弹窗里显示为大标题')}
+            maxLength={60}
+            onChange={(value) =>
+              setAnnouncementForm((prev) => ({ ...prev, title: value }))
+            }
+          />
           <Form.TextArea
             field='content'
             label={t('公告内容')}
@@ -540,7 +583,7 @@ const SettingsAnnouncements = ({ options, refresh }) => {
             rows={3}
             rules={[{ required: true, message: t('请输入公告内容') }]}
             onChange={(value) =>
-              setAnnouncementForm({ ...announcementForm, content: value })
+              setAnnouncementForm((prev) => ({ ...prev, content: value }))
             }
           />
           <Button
@@ -559,7 +602,7 @@ const SettingsAnnouncements = ({ options, refresh }) => {
             type='dateTime'
             rules={[{ required: true, message: t('请选择发布日期') }]}
             onChange={(value) =>
-              setAnnouncementForm({ ...announcementForm, publishDate: value })
+              setAnnouncementForm((prev) => ({ ...prev, publishDate: value }))
             }
           />
           <Form.Select
@@ -567,7 +610,7 @@ const SettingsAnnouncements = ({ options, refresh }) => {
             label={t('公告类型')}
             optionList={typeOptions}
             onChange={(value) =>
-              setAnnouncementForm({ ...announcementForm, type: value })
+              setAnnouncementForm((prev) => ({ ...prev, type: value }))
             }
           />
           <Form.Input
@@ -575,11 +618,56 @@ const SettingsAnnouncements = ({ options, refresh }) => {
             label={t('说明信息')}
             placeholder={t('可选，公告的补充说明')}
             onChange={(value) =>
-              setAnnouncementForm({ ...announcementForm, extra: value })
+              setAnnouncementForm((prev) => ({ ...prev, extra: value }))
             }
           />
+          <Form.Select
+            field='menu'
+            label={t('左侧菜单红点')}
+            placeholder={t('不显示红点')}
+            showClear
+            style={{ width: '100%' }}
+            optionList={ANNOUNCEMENT_MENUS.map((menu) => ({
+              value: menu.key,
+              label:
+                t(menu.label) + (menu.role ? ` (${t('仅管理员可见')})` : ''),
+            }))}
+            extraText={t(
+              '在选中的菜单上显示红点，用户打开过这个页面后消失；弹窗里会多一个「去看看」按钮',
+            )}
+            onChange={(value) =>
+              setAnnouncementForm((prev) => ({ ...prev, menu: value || '' }))
+            }
+          />
+          <Form.Switch
+            field='popup'
+            label={t('弹窗提醒')}
+            extraText={t(
+              '用户进入控制台时弹出，点「我已阅读」后不再弹。弹窗和红点只在发布后 {{d}} 天内有效',
+              { d: ANNOUNCEMENT_FRESH_DAYS },
+            )}
+            onChange={(value) =>
+              setAnnouncementForm((prev) => ({ ...prev, popup: value }))
+            }
+          />
+          <Button
+            theme='light'
+            size='small'
+            disabled={!announcementForm.content}
+            onClick={() => setPreviewing(true)}
+          >
+            {t('预览弹窗')}
+          </Button>
         </Form>
       </Modal>
+
+      <AnnouncementDialog
+        items={[announcementForm]}
+        visible={previewing}
+        onRead={() => setPreviewing(false)}
+        onGo={() => setPreviewing(false)}
+        onClose={() => setPreviewing(false)}
+      />
 
       <Modal
         title={t('确认删除')}
@@ -623,7 +711,7 @@ const SettingsAnnouncements = ({ options, refresh }) => {
           rows={15}
           style={{ width: '100%' }}
           onChange={(value) =>
-            setAnnouncementForm({ ...announcementForm, content: value })
+            setAnnouncementForm((prev) => ({ ...prev, content: value }))
           }
         />
       </Modal>

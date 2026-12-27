@@ -38,6 +38,12 @@ func GetUserAffiliateOverview(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	percent, tierTotal, err := model.AffRebatePercentFor(id)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	tierConfig := model.GetAffRebateTierConfig()
 	statOf := func(codeId int) model.InviteCodeStat {
 		if s := stats[codeId]; s != nil {
 			return *s
@@ -58,8 +64,15 @@ func GetUserAffiliateOverview(c *gin.Context) {
 		})
 	}
 	common.ApiSuccess(c, gin.H{
-		"enabled":           common.AffiliateRebateEnabled,
-		"percent":           common.AffiliateRebatePercent,
+		"enabled":      common.AffiliateRebateEnabled,
+		"percent":      percent, // 当前账号生效的比例（含阶梯）
+		"base_percent": common.AffiliateRebatePercent,
+		"tier": gin.H{
+			"enabled": tierConfig.Enabled,
+			"basis":   tierConfig.Basis,
+			"tiers":   tierConfig.Tiers,
+			"total":   tierTotal,
+		},
 		"every_top_up":      common.AffiliateRebateEveryTopUp,
 		"min_threshold_usd": common.AffiliateRebateMinThresholdUSD,
 		"bonus_usd":         common.AffiliateRebateBonusUSD,

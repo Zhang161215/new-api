@@ -214,7 +214,16 @@ const AffiliateRebatesTable = () => {
     {
       title: t('返利金额'),
       dataIndex: 'rebate_money',
-      render: (v) => <Text strong>{`$${(v || 0).toFixed(2)}`}</Text>,
+      render: (v, r) => (
+        <Space spacing={6}>
+          <Text strong>{`$${(v || 0).toFixed(2)}`}</Text>
+          {r.rebate_percent > 0 && (
+            <Text type='tertiary' size='small'>
+              {`${Number(r.rebate_percent.toFixed(2))}%`}
+            </Text>
+          )}
+        </Space>
+      ),
     },
     {
       title: t('状态'),

@@ -137,6 +137,7 @@ const NoticeModal = ({
         key: getKeyForItem(item),
         type: item.type || 'default',
         time: absoluteTime,
+        title: item.title,
         content: item.content,
         extra: item.extra,
         relative: getRelativeTime(item.publishDate),
@@ -430,6 +431,9 @@ const NoticeModal = ({
                     <span className='sx-notice-unread-tag'>{t('未读')}</span>
                   ) : null}
                 </div>
+                {item.title ? (
+                  <div className='sx-notice-tl-title'>{item.title}</div>
+                ) : null}
                 <div
                   className='sx-notice-md is-compact'
                   dangerouslySetInnerHTML={{ __html: htmlContent }}

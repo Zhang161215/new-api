@@ -432,6 +432,11 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+	case "AffiliateRebateTiers":
+		if _, err = model.ParseAffRebateTierConfig(option.Value.(string)); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	case "console_setting.announcements":
 		err = console_setting.ValidateConsoleSettings(option.Value.(string), "Announcements")
 		if err != nil {

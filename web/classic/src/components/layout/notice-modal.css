@@ -1058,3 +1058,10 @@ body[theme-mode="dark"]:not(.sx-home-active) .sx-notice-md p[style*="#a458b0"] {
 .sx-support-copy.is-copied strong {
   color: var(--nm-ok);
 }
+
+.sx-notice-tl-title {
+  margin: 2px 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--nm-ink);
+}

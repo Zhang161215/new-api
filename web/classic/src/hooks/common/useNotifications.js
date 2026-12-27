@@ -17,70 +17,42 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ANNOUNCEMENT_CHANGE_EVENT,
+  getAnnouncementKey,
+  markAnnouncementsRead,
+  readAnnouncementKeys,
+} from '../../helpers/announcements';
+
+const NO_ANNOUNCEMENTS = [];
 
 export const useNotifications = (statusState) => {
   const [noticeVisible, setNoticeVisible] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const announcements = statusState?.status?.announcements || [];
+  const announcements = statusState?.status?.announcements || NO_ANNOUNCEMENTS;
 
-  // Helper functions
-  const getAnnouncementKey = (a) =>
-    `${a?.publishDate || ''}-${(a?.content || '').slice(0, 30)}`;
-
-  const calculateUnreadCount = () => {
-    if (!announcements.length) return 0;
-    let readKeys = [];
-    try {
-      readKeys = JSON.parse(localStorage.getItem('notice_read_keys')) || [];
-    } catch (_) {
-      readKeys = [];
-    }
-    const readSet = new Set(readKeys);
-    return announcements.filter((a) => !readSet.has(getAnnouncementKey(a)))
-      .length;
-  };
-
-  const getUnreadKeys = () => {
-    if (!announcements.length) return [];
-    let readKeys = [];
-    try {
-      readKeys = JSON.parse(localStorage.getItem('notice_read_keys')) || [];
-    } catch (_) {
-      readKeys = [];
-    }
-    const readSet = new Set(readKeys);
-    return announcements
-      .filter((a) => !readSet.has(getAnnouncementKey(a)))
-      .map(getAnnouncementKey);
-  };
-
-  // Effects
-  useEffect(() => {
-    setUnreadCount(calculateUnreadCount());
+  const getUnreadKeys = useCallback(() => {
+    const read = readAnnouncementKeys();
+    return announcements.map(getAnnouncementKey).filter((key) => !read.has(key));
   }, [announcements]);
 
-  // Actions
+  // 弹窗里点「我已阅读」也会改已读记录，铃铛数字跟着变
+  useEffect(() => {
+    const sync = () => setUnreadCount(getUnreadKeys().length);
+    sync();
+    window.addEventListener(ANNOUNCEMENT_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(ANNOUNCEMENT_CHANGE_EVENT, sync);
+  }, [getUnreadKeys]);
+
   const handleNoticeOpen = () => {
     setNoticeVisible(true);
   };
 
   const handleNoticeClose = () => {
     setNoticeVisible(false);
-    if (announcements.length) {
-      let readKeys = [];
-      try {
-        readKeys = JSON.parse(localStorage.getItem('notice_read_keys')) || [];
-      } catch (_) {
-        readKeys = [];
-      }
-      const mergedKeys = Array.from(
-        new Set([...readKeys, ...announcements.map(getAnnouncementKey)]),
-      );
-      localStorage.setItem('notice_read_keys', JSON.stringify(mergedKeys));
-    }
-    setUnreadCount(0);
+    markAnnouncementsRead(announcements);
   };
 
   return {

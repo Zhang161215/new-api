@@ -301,6 +301,7 @@ func SetApiRouter(router *gin.Engine) {
 		affiliateRebateRoute.Use(middleware.AdminAuth())
 		{
 			affiliateRebateRoute.GET("", controller.AdminListAffiliateRebates)
+			affiliateRebateRoute.GET("/tiers", controller.AdminGetAffiliateTiers)
 			affiliateRebateRoute.POST("/:id/release", controller.AdminReleaseAffiliateRebate)
 			affiliateRebateRoute.POST("/:id/revoke", controller.AdminRevokeAffiliateRebate)
 			affiliateRebateRoute.POST("/:id/approve", controller.AdminApproveAffiliateRebate)

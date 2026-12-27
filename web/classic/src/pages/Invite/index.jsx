@@ -39,6 +39,7 @@ import {
   copy,
   getQuotaPerUnit,
   isAdmin,
+  isRoot,
   renderQuota,
   showError,
   showSuccess,
@@ -46,6 +47,9 @@ import {
 } from '../../helpers';
 import { UserContext } from '../../context/User';
 import AffiliateRebatesTable from '../../components/table/affiliate-rebates/AffiliateRebatesTable';
+import TierLadder from './TierLadder';
+import TierSettings from './TierSettings';
+import { buildSteps, formatPercent } from './tiers';
 import './invite.css';
 
 const { Text } = Typography;
@@ -56,11 +60,6 @@ const HISTORY_PAGE_SIZE = 10;
 
 const inviteLink = (code) =>
   `${window.location.origin}/register?aff=${encodeURIComponent(code)}`;
-
-const formatPercent = (p) => {
-  const n = Number(p || 0);
-  return `${Number.isInteger(n) ? n : n.toFixed(2).replace(/0+$/, '')}%`;
-};
 
 const HISTORY_STATUS_MAP = {
   pending: { color: 'orange', label: '待到账' },
@@ -75,8 +74,13 @@ const Invite = () => {
   // 管理员多一个「全部邀请记录」标签（原侧边栏「邀请奖励管理」页面并到这里）；?tab=records 直达
   const adminView = isAdmin();
   const [searchParams, setSearchParams] = useSearchParams();
+  // 「奖励规则」改的是全站设置，和系统设置一样只给超级管理员
+  const rootView = isRoot();
+  const tab = searchParams.get('tab');
   const view =
-    adminView && searchParams.get('tab') === 'records' ? 'records' : 'mine';
+    (adminView && tab === 'records') || (rootView && tab === 'rules')
+      ? tab
+      : 'mine';
   // 切走后保留表格（筛选条件和页码不丢），第一次打开时才加载
   const [recordsMounted, setRecordsMounted] = useState(view === 'records');
   useEffect(() => {
@@ -84,7 +88,7 @@ const Invite = () => {
   }, [view]);
   const switchView = (key) => {
     if (key === view) return;
-    setSearchParams(key === 'records' ? { tab: 'records' } : {}, {
+    setSearchParams(key === 'mine' ? {} : { tab: key }, {
       replace: true,
     });
   };
@@ -357,6 +361,14 @@ const Invite = () => {
     }
   };
 
+  const tierSteps = useMemo(
+    () =>
+      overview?.tier?.enabled
+        ? buildSteps(overview.base_percent, overview.tier.tiers)
+        : [],
+    [overview],
+  );
+
   const rulePills = useMemo(() => {
     const list = [
       overview?.every_top_up
@@ -371,6 +383,13 @@ const Invite = () => {
         ? t('累计消费满 {{min}} 后可转入余额', { min: renderQuota(claimMinUsed) })
         : t('可随时转入平台余额'),
     ];
+    if (tierSteps.length > 1) {
+      list.push(
+        t('累计充值越多比例越高，最高 {{p}}', {
+          p: formatPercent(tierSteps[tierSteps.length - 1].percent),
+        }),
+      );
+    }
     if (overview?.min_threshold_usd > 0) {
       list.push(
         t('单笔满 ${{n}} 起返', { n: overview.min_threshold_usd }),
@@ -380,7 +399,7 @@ const Invite = () => {
       list.push(t('同网络注册不计返利'));
     }
     return list;
-  }, [overview, percentText, claimMinUsed, t]);
+  }, [overview, percentText, claimMinUsed, tierSteps, t]);
 
   const extraRuleLines = useMemo(
     () =>
@@ -422,9 +441,12 @@ const Invite = () => {
     {
       title: t('返利金额'),
       dataIndex: 'rebate_money',
-      render: (v) => (
+      render: (v, r) => (
         <span className='inv-mono inv-cell-strong'>
           +${Number(v || 0).toFixed(4).replace(/\.?0+$/, (m) => (m === '.' ? '' : m))}
+          {r.rebate_percent > 0 && (
+            <span className='inv-rate-tag'>{formatPercent(r.rebate_percent)}</span>
+          )}
         </span>
       ),
     },
@@ -721,6 +743,10 @@ const Invite = () => {
                 </span>
               ))}
             </div>
+            <TierLadder
+              tier={overview?.tier}
+              basePercent={overview?.base_percent}
+            />
             {extraRuleLines.length > 0 && (
               <ul className='inv-extra-rules'>
                 {extraRuleLines.map((line, i) => (
@@ -931,6 +957,7 @@ const Invite = () => {
           {[
             { key: 'mine', label: t('我的邀请') },
             { key: 'records', label: t('全部邀请记录') },
+            ...(rootView ? [{ key: 'rules', label: t('奖励规则') }] : []),
           ].map((tab) => (
             <button
               key={tab.key}
@@ -952,6 +979,8 @@ const Invite = () => {
         ) : (
           mineView
         ))}
+
+      {view === 'rules' && <TierSettings onSaved={loadOverview} />}
 
       {recordsMounted && (
         <div className='inv-records-view' hidden={view !== 'records'}>

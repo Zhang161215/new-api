@@ -97,6 +97,9 @@ const AnnouncementsPanel = ({
                   }
                 >
                   <div>
+                    {item.title ? (
+                      <div className='font-semibold'>{item.title}</div>
+                    ) : null}
                     <div
                       dangerouslySetInnerHTML={{
                         __html: marked.parse(item.content || ''),

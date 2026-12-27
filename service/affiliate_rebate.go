@@ -16,12 +16,12 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// CalculateRebateMoney 给定充值金额，返回返利美元金额（按当前全局配置）。
+// CalculateRebateMoney 给定充值金额和该邀请人当前的比例（%），返回返利美元金额。
 // 每笔返利模式：money * Percent / 100。
 // 首充模式额外保底：若 money * Percent / 100 < MinThresholdUSD，再加 BonusUSD（阈值或奖励为 0 即不生效）。
-func CalculateRebateMoney(money float64) float64 {
+func CalculateRebateMoney(money, percent float64) float64 {
 	dMoney := decimal.NewFromFloat(money)
-	dPercent := decimal.NewFromFloat(common.AffiliateRebatePercent).Div(decimal.NewFromInt(100))
+	dPercent := decimal.NewFromFloat(percent).Div(decimal.NewFromInt(100))
 	rebate := dMoney.Mul(dPercent)
 	if common.AffiliateRebateEveryTopUp {
 		return rebate.InexactFloat64()
@@ -158,8 +158,13 @@ func TriggerAffiliateRebate(topUp *model.TopUp) error {
 		return nil
 	}
 
-	// 5. 计算返利
-	rebateMoney := CalculateRebateMoney(topUp.Money)
+	// 5. 计算返利。比例按这笔之前的累计充值定档，达到新档后从下一笔起生效，和用户页面上看到的一致
+	percent, _, err := model.AffRebatePercentFor(inviter.Id)
+	if err != nil {
+		// 查累计失败时按基础比例发，不能因此漏发
+		common.SysError(fmt.Sprintf("affiliate rebate tier lookup failed (inviter #%d topup #%d), use base percent: %v", inviter.Id, topUp.Id, err))
+	}
+	rebateMoney := CalculateRebateMoney(topUp.Money, percent)
 	if rebateMoney <= 0 {
 		return nil
 	}
@@ -170,13 +175,14 @@ func TriggerAffiliateRebate(topUp *model.TopUp) error {
 
 	now := time.Now().Unix()
 	rebate := &model.AffRebate{
-		InviterId:    invitee.InviterId,
-		InviteeId:    invitee.Id,
-		TopUpId:      topUp.Id,
-		TopUpMoney:   topUp.Money,
-		RebateAmount: rebateQuota,
-		RebateMoney:  rebateMoney,
-		CreatedAt:    now,
+		InviterId:     invitee.InviterId,
+		InviteeId:     invitee.Id,
+		TopUpId:       topUp.Id,
+		TopUpMoney:    topUp.Money,
+		RebateAmount:  rebateQuota,
+		RebateMoney:   rebateMoney,
+		RebatePercent: percent,
+		CreatedAt:     now,
 	}
 
 	// 6. 同 IP（注册或登录）：判为非真实邀请，留痕不发

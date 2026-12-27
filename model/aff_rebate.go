@@ -30,22 +30,23 @@ const AffRebateSameIPReason = "与邀请人同 IP（注册或登录），非真�
 // AffRebate 表示一条邀请充值返利记录。
 // 每一笔触发返利的被邀人充值（默认每笔，首充模式下只有首笔）生成且仅生成一条。
 type AffRebate struct {
-	Id           int     `json:"id" gorm:"primaryKey"`
-	InviterId    int     `json:"inviter_id" gorm:"index;not null"`
-	InviteeId    int     `json:"invitee_id" gorm:"index;not null"`
-	TopUpId      int     `json:"topup_id" gorm:"uniqueIndex;not null"` // 防重
-	TopUpMoney   float64 `json:"topup_money"`                          // 充值美元（展示用）
-	RebateAmount int     `json:"rebate_amount"`                        // 返利 quota（内部单位）
-	RebateMoney  float64 `json:"rebate_money"`                         // 返利美元（展示用）
-	Status       string  `json:"status" gorm:"type:varchar(20);index;default:'pending'"`
-	CreatedAt    int64   `json:"created_at" gorm:"index"`
-	ReleaseAt    int64   `json:"release_at" gorm:"index"` // 预计到账时间
-	ReleasedAt   int64   `json:"released_at"`             // 实际到账时间（手动或定时）
-	RevokedAt    int64   `json:"revoked_at"`
-	RevokeReason string  `json:"revoke_reason" gorm:"type:varchar(255)"`
-	OperatorId   int     `json:"operator_id"`                         // 管理员操作时记录
-	SkipReason   string  `json:"skip_reason" gorm:"type:varchar(32)"` // 系统判定不返利的原因（same_ip）；管理员撤销的为空
-	SkipIP       string  `json:"-" gorm:"type:varchar(64)"`           // 同 IP 跳过时命中的 IP，只给管理员看
+	Id            int     `json:"id" gorm:"primaryKey"`
+	InviterId     int     `json:"inviter_id" gorm:"index;not null"`
+	InviteeId     int     `json:"invitee_id" gorm:"index;not null"`
+	TopUpId       int     `json:"topup_id" gorm:"uniqueIndex;not null"` // 防重
+	TopUpMoney    float64 `json:"topup_money"`                          // 充值美元（展示用）
+	RebateAmount  int     `json:"rebate_amount"`                        // 返利 quota（内部单位）
+	RebateMoney   float64 `json:"rebate_money"`                         // 返利美元（展示用）
+	RebatePercent float64 `json:"rebate_percent" gorm:"default:0"`      // 这笔实际用的比例（%）；加阶梯比例之前的记录为 0
+	Status        string  `json:"status" gorm:"type:varchar(20);index;default:'pending'"`
+	CreatedAt     int64   `json:"created_at" gorm:"index"`
+	ReleaseAt     int64   `json:"release_at" gorm:"index"` // 预计到账时间
+	ReleasedAt    int64   `json:"released_at"`             // 实际到账时间（手动或定时）
+	RevokedAt     int64   `json:"revoked_at"`
+	RevokeReason  string  `json:"revoke_reason" gorm:"type:varchar(255)"`
+	OperatorId    int     `json:"operator_id"`                         // 管理员操作时记录
+	SkipReason    string  `json:"skip_reason" gorm:"type:varchar(32)"` // 系统判定不返利的原因（same_ip）；管理员撤销的为空
+	SkipIP        string  `json:"-" gorm:"type:varchar(64)"`           // 同 IP 跳过时命中的 IP，只给管理员看
 }
 
 func (AffRebate) TableName() string {

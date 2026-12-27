@@ -201,6 +201,22 @@ func validateAnnouncements(announcementsStr string) error {
 		if exceedsMaxCharacters(content, 500) {
 			return common.NewMessage("Announcement #{{index}} content cannot exceed 500 characters", map[string]any{"index": i + 1})
 		}
+		// 本站：标题、关联菜单（左侧红点）、是否弹窗，都是可选的
+		if title, exists := ann["title"]; exists {
+			if titleStr, ok := title.(string); !ok || exceedsMaxCharacters(titleStr, 60) {
+				return common.NewMessage("Announcement #{{index}} title cannot exceed 60 characters", map[string]any{"index": i + 1})
+			}
+		}
+		if menu, exists := ann["menu"]; exists {
+			if menuStr, ok := menu.(string); !ok || !slugRegex.MatchString(menuStr) {
+				return common.NewMessage("Announcement #{{index}} has an invalid menu value", map[string]any{"index": i + 1})
+			}
+		}
+		if popup, exists := ann["popup"]; exists {
+			if _, ok := popup.(bool); !ok {
+				return common.NewMessage("Announcement #{{index}} has an invalid popup value", map[string]any{"index": i + 1})
+			}
+		}
 		if extra, exists := ann["extra"]; exists {
 			if extraStr, ok := extra.(string); ok && exceedsMaxCharacters(extraStr, 100) {
 				return common.NewMessage("Announcement #{{index}} note cannot exceed 100 characters", map[string]any{"index": i + 1})

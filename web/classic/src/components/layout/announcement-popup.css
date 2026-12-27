@@ -1,0 +1,174 @@
+/* 新功能 / 重要公告弹窗：配色变量沿用 notice-modal.css 的 .sx-notice-modal */
+.ann-popup-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 20px 14px;
+}
+
+.ann-popup-icon {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--nm-accent-soft);
+  color: var(--nm-accent);
+  flex-shrink: 0;
+}
+
+.ann-popup-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.ann-popup-title {
+  font-size: 17px;
+  font-weight: 680;
+  line-height: 1.4;
+  color: var(--nm-ink);
+  overflow-wrap: anywhere;
+}
+
+.ann-popup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--nm-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ann-popup-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--nm-accent-soft);
+  color: var(--nm-accent);
+  font-weight: 600;
+}
+
+.ann-popup-body {
+  padding: 0 20px;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.ann-popup-card {
+  max-height: min(52vh, 460px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--nm-line);
+  border-left: 3px solid var(--nm-accent);
+  border-radius: 10px;
+  background: var(--nm-card-bg);
+  overflow-wrap: anywhere;
+}
+
+.ann-popup-card img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* 全局样式重置去掉了列表符号，公告里要能看出是列表 */
+.ann-popup-card ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.ann-popup-card ol {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.ann-popup-extra {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--nm-muted);
+}
+
+.ann-popup-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+
+.ann-popup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ann-popup-link {
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--nm-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ann-popup-link:hover {
+  color: var(--nm-ink);
+}
+
+.ann-popup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--nm-line);
+  border-radius: 10px;
+  background: var(--nm-soft);
+  color: var(--nm-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.ann-popup-btn:hover {
+  background: var(--nm-soft-hover);
+}
+
+.ann-popup-btn.is-primary {
+  border-color: transparent;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.ann-popup-btn.is-primary:hover {
+  background: #1d4ed8;
+}
+
+.ann-popup button:focus-visible {
+  outline: 2px solid var(--nm-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .ann-popup-head {
+    padding: 16px 16px 12px;
+  }
+  .ann-popup-body {
+    padding: 0 16px;
+  }
+  .ann-popup-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+    padding: 14px 16px 16px;
+  }
+  .ann-popup-btn {
+    flex: 1;
+    height: 40px;
+  }
+}

@@ -31,41 +31,13 @@ import { StatusContext } from '../../context/Status';
 import { TICKET_BADGE_EVENT } from '../../pages/Ticket/ticketUtils';
 import { INVOICE_BADGE_EVENT } from '../../pages/Invoice/invoiceUtils';
 import { prefetchLotteryWheel } from '../../constants/lottery.constants';
+import { CONSOLE_ROUTER_MAP } from '../../constants/consoleMenus';
+import { useMenuDots } from '../../hooks/common/useMenuDots';
 import SkeletonWrapper from './components/SkeletonWrapper';
 
 import { Nav, Divider, Tooltip } from '@douyinfe/semi-ui';
 
-const routerMap = {
-  home: '/',
-  channel: '/console/channel',
-  token: '/console/token',
-  redemption: '/console/redemption',
-  lottery: '/console/lottery-admin',
-  luckyDraw: '/console/lottery',
-  topup: '/console/topup',
-  invite: '/console/invite',
-  invoice: '/console/invoice',
-  invoiceAdmin: '/console/invoice-admin',
-  ticket: '/console/ticket',
-  ticketAdmin: '/console/ticket-admin',
-  user: '/console/user',
-  dailyRanking: '/console/daily-ranking',
-  subscription: '/console/subscription',
-  log: '/console/log',
-  health: '/console/health',
-  midjourney: '/console/midjourney',
-  promptAudit: '/console/prompt-audit',
-  setting: '/console/setting',
-  about: '/about',
-  overview: '/console',
-  detail: '/console/dashboard',
-  pricing: '/pricing',
-  task: '/console/task',
-  models: '/console/models',
-  deployment: '/console/deployment',
-  playground: '/console/playground',
-  personal: '/console/personal',
-};
+const routerMap = CONSOLE_ROUTER_MAP;
 
 const SiderBar = ({ onNavigate = () => {} }) => {
   const { t } = useTranslation();
@@ -95,6 +67,15 @@ const SiderBar = ({ onNavigate = () => {} }) => {
   const [ticketUnread, setTicketUnread] = useState(0);
   const [adminTicketPending, setAdminTicketPending] = useState(0);
   const [adminInvoicePending, setAdminInvoicePending] = useState(0);
+  const { dots: menuDots, markMenuSeen } = useMenuDots();
+
+  // 打开过对应页面，菜单上的新功能红点就消失
+  useEffect(() => {
+    const key = Object.keys(routerMap).find(
+      (k) => routerMap[k] === location.pathname,
+    );
+    if (key) markMenuSeen(key);
+  }, [location.pathname, markMenuSeen]);
 
   const fetchTicketBadges = useCallback(async () => {
     const loggedIn = Boolean(localStorage.getItem('user'));
@@ -510,6 +491,13 @@ const SiderBar = ({ onNavigate = () => {} }) => {
             >
               {item.text}
             </span>
+            {!collapsed && menuDots.has(item.itemKey) && !(item.badge > 0) && (
+              <span
+                className='sidebar-new-dot'
+                role='img'
+                aria-label={t('有新功能')}
+              />
+            )}
             {!collapsed && item.badge > 0 && (
               <span
                 className='tk-sidebar-badge'
@@ -537,6 +525,9 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         icon={
           <div className='sidebar-icon-container flex-shrink-0'>
             {getLucideIcon(item.itemKey, isSelected)}
+            {collapsed && menuDots.has(item.itemKey) && (
+              <span className='sidebar-new-dot is-corner' aria-hidden='true' />
+            )}
           </div>
         }
         className={item.className}

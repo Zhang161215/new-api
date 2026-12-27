@@ -148,6 +148,7 @@ func InitOptionMap() {
 	common.OptionMap["QuotaForInvitee"] = strconv.Itoa(common.QuotaForInvitee)
 	common.OptionMap["AffiliateRebateEnabled"] = strconv.FormatBool(common.AffiliateRebateEnabled)
 	common.OptionMap["AffiliateRebatePercent"] = strconv.FormatFloat(common.AffiliateRebatePercent, 'f', -1, 64)
+	common.OptionMap["AffiliateRebateTiers"] = ""
 	common.OptionMap["AffiliateRebateMinThresholdUSD"] = strconv.FormatFloat(common.AffiliateRebateMinThresholdUSD, 'f', -1, 64)
 	common.OptionMap["AffiliateRebateBonusUSD"] = strconv.FormatFloat(common.AffiliateRebateBonusUSD, 'f', -1, 64)
 	common.OptionMap["AffiliateRebateDelayDays"] = strconv.Itoa(common.AffiliateRebateDelayDays)
@@ -663,6 +664,8 @@ func updateOptionMap(key string, value string) (err error) {
 		common.AffiliateRebateEnabled, _ = strconv.ParseBool(value)
 	case "AffiliateRebatePercent":
 		common.AffiliateRebatePercent, _ = strconv.ParseFloat(value, 64)
+	case "AffiliateRebateTiers":
+		SetAffRebateTierConfig(value)
 	case "AffiliateRebateMinThresholdUSD":
 		common.AffiliateRebateMinThresholdUSD, _ = strconv.ParseFloat(value, 64)
 	case "AffiliateRebateBonusUSD":

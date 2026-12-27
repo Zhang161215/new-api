@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { IconClose, IconMenu } from '@douyinfe/semi-icons';
+import { useMenuDots } from '../../../hooks/common/useMenuDots';
 
 const MobileMenuButton = ({
   isConsoleRoute,
@@ -29,6 +30,7 @@ const MobileMenuButton = ({
   onToggle,
   t,
 }) => {
+  const { dots } = useMenuDots();
   if (!isConsoleRoute || !isMobile) {
     return null;
   }
@@ -39,7 +41,12 @@ const MobileMenuButton = ({
         (isMobile ? drawerOpen : collapsed) ? (
           <IconClose className='text-lg' />
         ) : (
-          <IconMenu className='text-lg' />
+          <span className='relative inline-flex'>
+            <IconMenu className='text-lg' />
+            {dots.size > 0 && (
+              <span className='sidebar-new-dot is-corner' aria-hidden='true' />
+            )}
+          </span>
         )
       }
       aria-label={

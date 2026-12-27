@@ -324,7 +324,24 @@ html.dark .brand-wordmark,
 }
 
 /* 图标容器样式 */
+.sidebar-new-dot {
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+}
+
+.sidebar-new-dot.is-corner {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  margin: 0;
+}
+
 .sidebar-icon-container {
+  position: relative;
   width: 22px;
   height: 22px;
   display: flex;

@@ -37,9 +37,14 @@ func GetUserAffiliateSummary(c *gin.Context) {
 
 // GetUserAffiliateConfig 给前端展示活动规则。
 func GetUserAffiliateConfig(c *gin.Context) {
+	percent, _, err := model.AffRebatePercentFor(c.GetInt("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	common.ApiSuccess(c, gin.H{
 		"enabled":           common.AffiliateRebateEnabled,
-		"percent":           common.AffiliateRebatePercent,
+		"percent":           percent, // 当前账号生效的比例（含阶梯）
 		"min_threshold_usd": common.AffiliateRebateMinThresholdUSD,
 		"bonus_usd":         common.AffiliateRebateBonusUSD,
 		"delay_days":        common.AffiliateRebateDelayDays,
@@ -71,19 +76,20 @@ func GetUserAffiliateHistory(c *gin.Context) {
 	enriched := make([]map[string]interface{}, 0, len(items))
 	for _, r := range items {
 		entry := map[string]interface{}{
-			"id":            r.Id,
-			"invitee_id":    r.InviteeId,
-			"topup_id":      r.TopUpId,
-			"topup_money":   r.TopUpMoney,
-			"rebate_amount": r.RebateAmount,
-			"rebate_money":  r.RebateMoney,
-			"status":        r.Status,
-			"created_at":    r.CreatedAt,
-			"release_at":    r.ReleaseAt,
-			"released_at":   r.ReleasedAt,
-			"revoked_at":    r.RevokedAt,
-			"revoke_reason": r.RevokeReason,
-			"skip_reason":   r.SkipReason,
+			"id":             r.Id,
+			"invitee_id":     r.InviteeId,
+			"topup_id":       r.TopUpId,
+			"topup_money":    r.TopUpMoney,
+			"rebate_amount":  r.RebateAmount,
+			"rebate_money":   r.RebateMoney,
+			"rebate_percent": r.RebatePercent,
+			"status":         r.Status,
+			"created_at":     r.CreatedAt,
+			"release_at":     r.ReleaseAt,
+			"released_at":    r.ReleasedAt,
+			"revoked_at":     r.RevokedAt,
+			"revoke_reason":  r.RevokeReason,
+			"skip_reason":    r.SkipReason,
 		}
 		if username, _ := model.GetUsernameById(r.InviteeId, false); username != "" {
 			entry["invitee_username"] = maskInviteeUsername(username)
@@ -143,21 +149,22 @@ func AdminListAffiliateRebates(c *gin.Context) {
 	enriched := make([]map[string]interface{}, 0, len(items))
 	for _, r := range items {
 		entry := map[string]interface{}{
-			"id":            r.Id,
-			"inviter_id":    r.InviterId,
-			"invitee_id":    r.InviteeId,
-			"topup_id":      r.TopUpId,
-			"topup_money":   r.TopUpMoney,
-			"rebate_amount": r.RebateAmount,
-			"rebate_money":  r.RebateMoney,
-			"status":        r.Status,
-			"created_at":    r.CreatedAt,
-			"release_at":    r.ReleaseAt,
-			"released_at":   r.ReleasedAt,
-			"revoked_at":    r.RevokedAt,
-			"revoke_reason": r.RevokeReason,
-			"operator_id":   r.OperatorId,
-			"skip_reason":   r.SkipReason,
+			"id":             r.Id,
+			"inviter_id":     r.InviterId,
+			"invitee_id":     r.InviteeId,
+			"topup_id":       r.TopUpId,
+			"topup_money":    r.TopUpMoney,
+			"rebate_amount":  r.RebateAmount,
+			"rebate_money":   r.RebateMoney,
+			"rebate_percent": r.RebatePercent,
+			"status":         r.Status,
+			"created_at":     r.CreatedAt,
+			"release_at":     r.ReleaseAt,
+			"released_at":    r.ReleasedAt,
+			"revoked_at":     r.RevokedAt,
+			"revoke_reason":  r.RevokeReason,
+			"operator_id":    r.OperatorId,
+			"skip_reason":    r.SkipReason,
 		}
 		if inviterName, _ := model.GetUsernameById(r.InviterId, false); inviterName != "" {
 			entry["inviter_username"] = inviterName
@@ -181,6 +188,20 @@ func AdminListAffiliateRebates(c *gin.Context) {
 		"total":     total,
 		"page":      page,
 		"page_size": pageSize,
+	})
+}
+
+// AdminGetAffiliateTiers 奖励阶梯：当前配置 + 各邀请人的累计，供管理页编辑和预估影响。
+func AdminGetAffiliateTiers(c *gin.Context) {
+	inviters, err := model.ListAffInviterStats()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{
+		"base_percent": common.AffiliateRebatePercent,
+		"config":       model.GetAffRebateTierConfig(),
+		"inviters":     inviters,
 	})
 }
 

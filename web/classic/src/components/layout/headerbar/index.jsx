@@ -23,6 +23,7 @@ import { useHeaderBar } from '../../../hooks/common/useHeaderBar';
 import { useNotifications } from '../../../hooks/common/useNotifications';
 import { useNavigation } from '../../../hooks/common/useNavigation';
 import NoticeModal from '../NoticeModal';
+import AnnouncementPopup from '../AnnouncementPopup';
 import MobileMenuButton from './MobileMenuButton';
 import HeaderLogo from './HeaderLogo';
 import Navigation from './Navigation';
@@ -102,6 +103,7 @@ const HeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
         defaultTab={unreadCount > 0 ? 'system' : 'inApp'}
         unreadKeys={getUnreadKeys()}
       />
+      {isConsoleRoute && <AnnouncementPopup status={statusState?.status} />}
 
       <div className={isPublic ? 'pub-hdr-container' : 'w-full px-2'}>
         <div
