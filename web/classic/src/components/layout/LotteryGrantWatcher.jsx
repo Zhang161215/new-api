@@ -21,7 +21,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { createPortal } from 'react-dom';
 import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { UserContext } from '../../context/User';
 import { API } from '../../helpers';
 import {
@@ -32,7 +32,7 @@ import {
   isLotteryGiftPreview,
   isLotteryGrantMuted,
   lotteryGiftPeriod,
-  openLotteryWindow,
+  lotteryEntryRoute,
   readLotteryGiftNoticeSeen,
   readLotteryGrantSeen,
   shouldSkipLotteryGiftPath,
@@ -55,6 +55,7 @@ const latestPaymentGrant = (logs) => {
 const LotteryGrantWatcher = () => {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const [userState] = useContext(UserContext);
   const userId = userState?.user?.id;
   const [grant, setGrant] = useState(null);
@@ -215,7 +216,7 @@ const LotteryGrantWatcher = () => {
       return;
     }
     view.close();
-    openLotteryWindow();
+    navigate(lotteryEntryRoute());
   };
 
   if (!view) {

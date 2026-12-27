@@ -18,14 +18,17 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Tooltip } from '@douyinfe/semi-ui';
 import {
   LOTTERY_MACHINE_SRC,
   LOTTERY_REEL_SRC,
-  openLotteryWindow,
+  lotteryEntryRoute,
 } from '../../../constants/lottery.constants';
 
 const LotteryHeaderButton = ({ t }) => {
+  const navigate = useNavigate();
+
   return (
     <Tooltip content={t('幸运抽奖')} position='bottom'>
       <button
@@ -33,7 +36,7 @@ const LotteryHeaderButton = ({ t }) => {
         aria-label={t('幸运抽奖')}
         className='lz-hdr-btn'
         onClick={() => {
-          openLotteryWindow();
+          navigate(lotteryEntryRoute());
         }}
       >
         <span className='lz-hdr-machine'>

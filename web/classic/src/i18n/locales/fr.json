@@ -3690,6 +3690,9 @@
     "默认测试模型": "Modèle de test par défaut",
     "默认用户消息": "Bonjour",
     "默认补全倍率": "Taux de complétion par défaut",
-    "导航菜单": "Menu de navigation"
+    "导航菜单": "Menu de navigation",
+    "幸运抽奖": "Tirage au sort",
+    "抽奖管理": "Gestion du tirage",
+    "抽奖页面与抽奖记录": "Page du tirage et historique"
   }
 }

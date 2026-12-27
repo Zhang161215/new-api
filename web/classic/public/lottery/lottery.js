@@ -759,13 +759,77 @@ async function waitForParentLotteryRequest(ms = 2000) {
   return parentLotteryRequest();
 }
 
+// 页面在控制台 iframe 里时，抽奖各页和控制台链接都交给控制台路由跳转
+function embedRoute(url) {
+  if (url.origin !== location.origin) return '';
+  const page = url.pathname.startsWith('/lottery/') ? url.pathname.split('/').pop() : '';
+  if (page === 'admin.html') return `/console/lottery-admin${url.search}`;
+  if (page === 'wheel.html') return '/console/lottery';
+  if (page === 'history.html') return '/console/lottery?view=history';
+  return page ? '' : url.pathname + url.search;
+}
+
 function applyEmbedChrome() {
-  if (!new URLSearchParams(location.search).has('embed')) return;
-  document.querySelectorAll('a[href]').forEach((a) => {
-    const href = a.getAttribute('href') || '';
-    if (href.startsWith('/console') || href === '/' || href.startsWith('/login')) {
-      a.setAttribute('target', '_parent');
+  if (!inConsoleIframe()) return;
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest?.('a[href]');
+    if (!link || event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if ((link.getAttribute('href') || '').startsWith('#')) return;
+    const to = embedRoute(new URL(link.href, location.href));
+    if (!to) return;
+    event.preventDefault();
+    if (typeof window.parent.__newapiLotteryNavigate === 'function') {
+      window.parent.__newapiLotteryNavigate(to);
+    } else {
+      window.parent.location.assign(to);
     }
+  });
+  try {
+    new MutationObserver(syncTheme).observe(window.parent.document.body, {
+      attributes: true,
+      attributeFilter: ['theme-mode', 'class', 'style'],
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+// 控制台配色 -> 抽奖管理配色，明暗和主题色都跟控制台一致
+const CONSOLE_COLOR_VARS = {
+  '--ad-bg': '--semi-color-bg-0',
+  '--ad-side': '--semi-color-bg-0',
+  '--ad-card': '--semi-color-bg-1',
+  '--ad-text': '--semi-color-text-0',
+  '--ad-muted': '--semi-color-text-2',
+  '--ad-line': '--semi-color-border',
+  '--ad-accent': '--semi-color-primary',
+};
+
+function syncConsoleColors() {
+  const style = window.parent.getComputedStyle(window.parent.document.body);
+  Object.entries(CONSOLE_COLOR_VARS).forEach(([name, from]) => {
+    const value = style.getPropertyValue(from).trim();
+    if (value) document.body.style.setProperty(name, value);
+  });
+}
+
+// 手机版表格显示成卡片，字段名从表头带到每个单元格
+function labelTableCells() {
+  document.querySelectorAll('.lz-ad-table, .lz-w-table').forEach((table) => {
+    const body = table.tBodies[0];
+    if (!body || !table.tHead || table.classList.contains('lz-ad-tier-table')) return;
+    const names = [...table.tHead.rows[0].cells].map((th) => th.textContent.trim());
+    const paint = () => {
+      [...body.rows].forEach((row) => {
+        if (row.cells.length !== names.length) return;
+        [...row.cells].forEach((cell, i) => {
+          if (names[i]) cell.dataset.label = names[i];
+        });
+      });
+    };
+    paint();
+    new MutationObserver(paint).observe(body, { childList: true });
   });
 }
 
@@ -3578,8 +3642,15 @@ function showAdminView(name) {
     el.hidden = el.id !== `view-${name}`;
   });
   document.querySelectorAll('.lz-ad-nav button').forEach((btn) => {
-    btn.classList.toggle('is-on', btn.dataset.view === name);
+    const on = btn.dataset.view === name;
+    btn.classList.toggle('is-on', on);
+    // 顶部标签可横向滑动，选中的标签滚到可见位置
+    const strip = btn.parentElement;
+    if (on && strip.scrollWidth > strip.clientWidth) {
+      strip.scrollTo({ left: btn.offsetLeft - (strip.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
+    }
   });
+  if (inConsoleIframe()) window.parent.__newapiLotteryView?.(name);
   const titleEl = $('ad-topbar-title');
   if (titleEl && ADMIN_VIEW_TITLES[name]) {
     titleEl.textContent = ADMIN_VIEW_TITLES[name];
@@ -5433,6 +5504,10 @@ async function bootAdmin() {
       }
     });
   });
+  const wantedView = new URLSearchParams(location.search).get('view');
+  if (wantedView && wantedView !== 'overview' && ADMIN_VIEW_TITLES[wantedView]) {
+    document.querySelector(`.lz-ad-nav button[data-view="${wantedView}"]`)?.click();
+  }
   document.querySelectorAll('#dash-period-tabs [data-dash-period]').forEach((btn) => {
     btn.addEventListener('click', () => {
       dashPeriod = btn.dataset.dashPeriod === 'week' || btn.dataset.dashPeriod === 'all'
@@ -5800,23 +5875,24 @@ async function bootAdmin() {
 
 
 
-function lotteryUsesLight() {
-  return document.body.classList.contains('lz-w-app') || document.body.classList.contains('lz-admin');
-}
-
 function syncTheme() {
   try {
-    if (lotteryUsesLight()) {
+    // 用户抽奖页固定浅色；抽奖管理跟随控制台
+    if (document.body.classList.contains('lz-w-app')) {
       document.documentElement.classList.remove('dark');
       document.body.removeAttribute('theme-mode');
       return;
     }
+    const embedded = inConsoleIframe();
     const mode = localStorage.getItem('theme-mode') || 'auto';
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const dark = mode === 'dark' || (mode !== 'light' && systemDark);
+    const dark = embedded
+      ? window.parent.document.body.getAttribute('theme-mode') === 'dark'
+      : mode === 'dark' || (mode !== 'light' && systemDark);
     document.documentElement.classList.toggle('dark', dark);
     if (dark) document.body.setAttribute('theme-mode', 'dark');
     else document.body.removeAttribute('theme-mode');
+    if (embedded && document.body.classList.contains('lz-admin')) syncConsoleColors();
   } catch {
     /* ignore */
   }
@@ -5825,6 +5901,7 @@ function syncTheme() {
 async function boot() {
   applyEmbedChrome();
   syncTheme();
+  labelTableCells();
   applySiteBrand();
   refreshSiteBrand();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme);

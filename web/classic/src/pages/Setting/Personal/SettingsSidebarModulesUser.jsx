@@ -97,6 +97,7 @@ export default function SettingsSidebarModulesUser() {
         enabled: true,
         topup: isSidebarModuleAllowed('personal', 'topup'),
         invite: isSidebarModuleAllowed('personal', 'invite'),
+        luckyDraw: isSidebarModuleAllowed('personal', 'luckyDraw'),
         invoice: isSidebarModuleAllowed('personal', 'invoice'),
         ticket: isSidebarModuleAllowed('personal', 'ticket'),
         personal: isSidebarModuleAllowed('personal', 'personal'),
@@ -348,6 +349,11 @@ export default function SettingsSidebarModulesUser() {
           key: 'invite',
           title: t('邀请返利'),
           description: t('邀请码与返利管理'),
+        },
+        {
+          key: 'luckyDraw',
+          title: t('幸运抽奖'),
+          description: t('抽奖页面与抽奖记录'),
         },
         {
           key: 'invoice',

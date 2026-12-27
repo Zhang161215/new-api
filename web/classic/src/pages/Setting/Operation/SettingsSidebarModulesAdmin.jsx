@@ -187,6 +187,11 @@ export default function SettingsSidebarModulesAdmin(props) {
           description: t('邀请码与返利管理'),
         },
         {
+          key: 'luckyDraw',
+          title: t('幸运抽奖'),
+          description: t('抽奖页面与抽奖记录'),
+        },
+        {
           key: 'invoice',
           title: t('开票中心'),
           description: t('自助申请与下载电子发票'),

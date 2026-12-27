@@ -81,6 +81,7 @@ const NotificationSettings = ({
       enabled: true,
       topup: true,
       invite: true,
+      luckyDraw: true,
       ticket: true,
       personal: true,
     },
@@ -171,6 +172,7 @@ const NotificationSettings = ({
         enabled: true,
         topup: true,
         invite: true,
+        luckyDraw: true,
         ticket: true,
         personal: true,
       },
@@ -291,6 +293,11 @@ const NotificationSettings = ({
           key: 'invite',
           title: t('邀请返利'),
           description: t('邀请码与返利管理'),
+        },
+        {
+          key: 'luckyDraw',
+          title: t('幸运抽奖'),
+          description: t('抽奖页面与抽奖记录'),
         },
         {
           key: 'ticket',

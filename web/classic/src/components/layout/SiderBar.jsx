@@ -40,6 +40,7 @@ const routerMap = {
   token: '/console/token',
   redemption: '/console/redemption',
   lottery: '/console/lottery-admin',
+  luckyDraw: '/console/lottery',
   topup: '/console/topup',
   invite: '/console/invite',
   invoice: '/console/invoice',
@@ -248,6 +249,11 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         text: t('邀请返利'),
         itemKey: 'invite',
         to: '/invite',
+      },
+      {
+        text: t('幸运抽奖'),
+        itemKey: 'luckyDraw',
+        to: '/console/lottery',
       },
       {
         text: t('开票中心'),

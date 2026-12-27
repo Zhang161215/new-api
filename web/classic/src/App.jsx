@@ -25,8 +25,8 @@ import { lazyPage, preloadPages } from './helpers/lazyPage';
 import { StatusContext } from './context/Status';
 
 import {
-  LotteryAdminLaunchPage,
-  LotteryLaunchPage,
+  LotteryAdminPage,
+  LotteryPage,
 } from './pages/Lottery/EmbedPage';
 import OAuth2Callback from './components/auth/OAuth2Callback';
 import SetupCheck from './components/layout/SetupCheck';
@@ -229,7 +229,7 @@ function App() {
           path='/console/lottery'
           element={
             <PrivateRoute>
-              <LotteryLaunchPage />
+              <LotteryPage />
             </PrivateRoute>
           }
         />
@@ -237,7 +237,7 @@ function App() {
           path='/console/lottery-admin'
           element={
             <AdminRoute>
-              <LotteryAdminLaunchPage />
+              <LotteryAdminPage />
             </AdminRoute>
           }
         />

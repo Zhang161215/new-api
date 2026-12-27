@@ -2,45 +2,85 @@
 Copyright (C) 2025 QuantumNous
 */
 
-import React, { useEffect } from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Spin } from '@douyinfe/semi-ui';
 import {
-  openLotteryAdminWindow,
-  openLotteryWindow,
+  LOTTERY_ADMIN_ROUTE,
+  LOTTERY_ADMIN_SRC,
+  LOTTERY_HISTORY_SRC,
+  LOTTERY_WHEEL_SRC,
 } from '../../constants/lottery.constants';
 
-export const LotteryLaunchPage = () => {
+// 抽奖各页是 public/lottery 下的静态页，用同源 iframe 放进控制台内容区。
+// iframe 内的链接通过 window.__newapiLotteryNavigate 交给控制台路由。
+const LotteryFrame = ({ src, title }) => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
-    openLotteryWindow();
-  }, []);
+    window.__newapiLotteryNavigate = (to) => navigate(to);
+    return () => {
+      delete window.__newapiLotteryNavigate;
+    };
+  }, [navigate]);
 
   return (
-    <div className='lz-launch'>
-      <p>抽奖已在新窗口打开。若浏览器拦截了弹窗，请点下面按钮。</p>
-      <Button theme='solid' type='primary' onClick={() => openLotteryWindow()}>
-        打开抽奖窗口
-      </Button>
+    <div className='lz-embed'>
+      {loading && (
+        <div className='lz-embed-loading'>
+          <Spin size='large' />
+        </div>
+      )}
+      <iframe
+        className='lz-embed-frame'
+        src={src}
+        title={title}
+        allow='autoplay; clipboard-write'
+        onLoad={() => setLoading(false)}
+      />
     </div>
   );
 };
 
-export const LotteryAdminLaunchPage = () => {
-  useEffect(() => {
-    openLotteryAdminWindow();
-  }, []);
+export const LotteryPage = () => {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const isHistory =
+    new URLSearchParams(location.search).get('view') === 'history';
 
+  // key 跟随每次跳转：再点一次入口会重新加载，次数保持最新
   return (
-    <div className='lz-launch'>
-      <p>抽奖管理已在新窗口打开。若浏览器拦截了弹窗，请点下面按钮。</p>
-      <Button
-        theme='solid'
-        type='primary'
-        onClick={() => openLotteryAdminWindow()}
-      >
-        打开抽奖管理
-      </Button>
-    </div>
+    <LotteryFrame
+      key={location.key}
+      src={isHistory ? LOTTERY_HISTORY_SRC : LOTTERY_WHEEL_SRC}
+      title={t('幸运抽奖')}
+    />
   );
 };
 
-export default LotteryLaunchPage;
+export const LotteryAdminPage = () => {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // 只在首次进入时读地址里的标签，之后切换标签只改地址、不重载 iframe
+  const [src] = useState(() => `${LOTTERY_ADMIN_SRC}${location.search}`);
+
+  useEffect(() => {
+    window.__newapiLotteryView = (view) =>
+      navigate(
+        view === 'overview'
+          ? LOTTERY_ADMIN_ROUTE
+          : `${LOTTERY_ADMIN_ROUTE}?view=${encodeURIComponent(view)}`,
+        { replace: true },
+      );
+    return () => {
+      delete window.__newapiLotteryView;
+    };
+  }, [navigate]);
+
+  return <LotteryFrame src={src} title={t('抽奖管理')} />;
+};
+
+export default LotteryPage;

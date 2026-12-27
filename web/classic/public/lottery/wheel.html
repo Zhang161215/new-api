@@ -9,17 +9,23 @@
     <script>
       (function () {
         try {
-          if (/[?&]play=1(?:&|$)/.test(location.search)) return;
+          if (window.parent !== window) {
+            document.documentElement.classList.add('is-embed');
+            return;
+          }
+          // 已登录时进控制台里的抽奖页；没登录的访客留在这个公开页
           var user = JSON.parse(localStorage.getItem('user') || 'null');
-          if (user && Number(user.role) >= 10) location.replace('./admin.html');
+          if (!user) return;
+          var play = /[?&]play=1(?:&|$)/.test(location.search);
+          location.replace(Number(user.role) >= 10 && !play ? '/console/lottery-admin' : '/console/lottery');
         } catch (e) {}
       })();
     </script>
-    <link rel="preload" as="style" href="./wheel-v4.css?v=w72" />
-    <link rel="preload" as="script" href="./lottery.js?v=w92" />
+    <link rel="preload" as="style" href="./wheel-v4.css?v=w73" />
+    <link rel="preload" as="script" href="./lottery.js?v=w93" />
     <link rel="preload" as="image" href="./assets/ui/wheel-outer-daytime.webp?v=w71" fetchpriority="high" />
-    <link rel="stylesheet" href="./wheel-v4.css?v=w72" />
-    <script defer src="./lottery.js?v=w92"></script>
+    <link rel="stylesheet" href="./wheel-v4.css?v=w73" />
+    <script defer src="./lottery.js?v=w93"></script>
     <script defer src="./wheel-v4-fx.js?v=w70"></script>
   </head>
   <body class="lz-w-app v4-body" data-page="wheel">

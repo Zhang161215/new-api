@@ -46,6 +46,7 @@ export const DEFAULT_ADMIN_CONFIG = {
     enabled: true,
     topup: true,
     invite: true,
+    luckyDraw: true,
     invoice: true,
     ticket: true,
     personal: true,

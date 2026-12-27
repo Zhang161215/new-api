@@ -1883,3 +1883,44 @@ body.v4-body {
     animation: none !important;
   }
 }
+
+/* ================= 嵌入控制台主框架 ================= */
+html.is-embed .v4-brand,
+html.is-embed .v4-user-chip,
+html.is-embed .v4-login-form {
+  display: none !important;
+}
+html.is-embed .v4-nav {
+  min-height: 0;
+  padding: 14px 24px 0;
+  justify-content: flex-end;
+}
+html.is-embed .v4-main {
+  padding: 0 24px 32px;
+}
+
+/* 控制台左侧菜单占掉一截宽度，1280 屏仍保持三栏 */
+@media (min-width: 941px) and (max-width: 1180px) {
+  html.is-embed .v4-main {
+    grid-template-columns: 224px minmax(0, 1fr) 240px;
+    gap: 16px;
+    max-width: none;
+  }
+  html.is-embed .v4-col-center { order: 0; }
+  html.is-embed .v4-col-left { order: 0; margin-top: 32px; }
+  html.is-embed .v4-col-right { order: 0; margin-top: 32px; }
+  html.is-embed .v4-wheel-stage { width: min(100%, 520px); }
+}
+
+@media (max-width: 560px) {
+  html.is-embed .v4-nav { padding: 10px 14px 0; }
+  .v4-main { padding: 6px 14px 32px; gap: 16px; }
+  html.is-embed .v4-main { padding: 6px 14px 32px; }
+  /* 播报没内容时不留大片空白 */
+  .v4-feed-mask { height: 200px; }
+  .v4-feed-mask:has(.lz-empty) {
+    height: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

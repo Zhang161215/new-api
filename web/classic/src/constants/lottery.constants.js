@@ -17,50 +17,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-export const LOTTERY_WHEEL_PATH = '/lottery/wheel.html';
-export const LOTTERY_ADMIN_PATH = '/lottery/admin.html';
-export const LOTTERY_ADMIN_LAUNCH_PATH = '/console/lottery-admin';
-export const LOTTERY_WHEEL_EMBED_SRC = '/lottery/wheel.html';
-export const LOTTERY_ADMIN_EMBED_SRC = '/lottery/admin.html';
+export const LOTTERY_USER_ROUTE = '/console/lottery';
+export const LOTTERY_ADMIN_ROUTE = '/console/lottery-admin';
+export const LOTTERY_WHEEL_SRC = '/lottery/wheel.html?play=1';
+export const LOTTERY_HISTORY_SRC = '/lottery/history.html';
+export const LOTTERY_ADMIN_SRC = '/lottery/admin.html';
 
-function openNamedPopup(url, name) {
-  const width = Math.min(1440, Math.max(980, window.screen.availWidth - 80));
-  const height = Math.min(920, Math.max(720, window.screen.availHeight - 80));
-  const left = Math.round(window.screenX + (window.outerWidth - width) / 2);
-  const top = Math.round(window.screenY + (window.outerHeight - height) / 2);
-  const feat = `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
-  const win = window.open(url, name, feat);
-  if (!win) {
-    window.open(url, name);
-  } else {
-    try {
-      win.focus();
-    } catch (e) {
-      // ignore
-    }
-  }
-  return win;
-}
-
-function isLotteryAdminUser() {
+// 抽奖入口：管理员进抽奖管理，其他人进抽奖页
+export function lotteryEntryRoute() {
   try {
     const user = JSON.parse(localStorage.getItem('user') || 'null');
-    return Boolean(user && Number(user.role) >= 10);
+    return Number(user?.role) >= 10 ? LOTTERY_ADMIN_ROUTE : LOTTERY_USER_ROUTE;
   } catch (e) {
-    return false;
+    return LOTTERY_USER_ROUTE;
   }
 }
 
-export function openLotteryWindow() {
-  if (isLotteryAdminUser()) {
-    return openLotteryAdminWindow();
-  }
-  return openNamedPopup(LOTTERY_WHEEL_PATH, 'synai996-lottery');
-}
-
-export function openLotteryAdminWindow() {
-  return openNamedPopup(LOTTERY_ADMIN_PATH, 'synai996-lottery-admin');
-}
 export const LOTTERY_MACHINE_SRC = '/lottery/assets/machine.png';
 export const LOTTERY_REEL_SRC = '/lottery/assets/reel.png';
 export const LOTTERY_TICKET_SRC = '/lottery/assets/ticket.png';

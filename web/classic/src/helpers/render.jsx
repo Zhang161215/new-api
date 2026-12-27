@@ -92,6 +92,8 @@ import {
   Activity,
   Receipt,
   FileCheck2,
+  Dices,
+  Ticket,
 } from 'lucide-react';
 import {
   SiAtlassian,
@@ -160,6 +162,10 @@ export function getLucideIcon(key, selected = false) {
       return <LifeBuoy {...commonProps} color={iconColor} />;
     case 'ticketAdmin':
       return <Headphones {...commonProps} color={iconColor} />;
+    case 'luckyDraw':
+      return <Ticket {...commonProps} color={iconColor} />;
+    case 'lottery':
+      return <Dices {...commonProps} color={iconColor} />;
     case 'invoice':
       return <Receipt {...commonProps} color={iconColor} />;
     case 'invoiceAdmin':

@@ -6,8 +6,16 @@
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#eef4ff" />
     <title>抽奖记录 · Synai996</title>
+    <script>
+      (function () {
+        try {
+          if (window.parent !== window) document.documentElement.classList.add('is-embed');
+          else if (localStorage.getItem('user')) location.replace('/console/lottery?view=history');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="stylesheet" href="./lottery.css" />
-    <link rel="stylesheet" href="./wheel.css?v=w61" />
+    <link rel="stylesheet" href="./wheel.css?v=w62" />
   </head>
   <body class="lz-w-app" data-page="history">
     <header class="lz-w-nav">
@@ -137,6 +145,6 @@
       </section>
     </main>
 
-    <script src="./lottery.js?v=w92"></script>
+    <script src="./lottery.js?v=w93"></script>
   </body>
 </html>

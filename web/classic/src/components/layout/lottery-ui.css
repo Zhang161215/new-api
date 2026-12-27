@@ -409,24 +409,30 @@
   flex-shrink: 0;
 }
 
-.lz-launch {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 40vh;
-  padding: 48px 24px;
-  text-align: center;
-  color: var(--semi-color-text-1);
+.lz-embed {
+  position: relative;
+  margin-top: 64px; /* 控制台顶栏是 fixed，占 64px */
+  height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+  overflow: hidden;
+  background: var(--semi-color-bg-0);
 }
 
 .lz-embed-frame {
   display: block;
   width: 100%;
-  height: calc(100vh - 64px);
+  height: 100%;
   border: 0;
-  background: #f4f6fa;
+}
+
+.lz-embed-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--semi-color-bg-0);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,10 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f4f6fa" />
     <title>抽奖管理</title>
-    <link rel="stylesheet" href="./admin.css?v=a26" />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var framed = window.parent !== window;
+        try {
+          // 已登录的管理员单独打开时，转到控制台里的抽奖管理
+          var user = JSON.parse(localStorage.getItem('user') || 'null');
+          if (!framed && user && Number(user.role) >= 10) {
+            location.replace('/console/lottery-admin' + location.search);
+          }
+          var mode = localStorage.getItem('theme-mode') || 'auto';
+          var dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          root.classList.toggle('dark', dark);
+        } catch (e) {}
+        root.classList.toggle('is-embed', framed);
+        var narrow = matchMedia('(max-width: 960px)');
+        var sync = function () { root.classList.toggle('nav-top', framed || narrow.matches); };
+        sync();
+        narrow.addEventListener('change', sync);
+      })();
+    </script>
+    <link rel="stylesheet" href="./admin.css?v=a27" />
   </head>
   <body class="lz-admin" data-page="admin">
     <aside class="lz-ad-side">
@@ -66,6 +87,7 @@
             </select>
           </label>
         </div>
+        <a class="lz-ad-play" href="/lottery/wheel.html?play=1">打开抽奖页</a>
       </div>
 
       <section class="lz-ad-view" id="view-overview">
@@ -649,6 +671,6 @@
       </div>
     </div>
 
-    <script src="./lottery.js?v=w92"></script>
+    <script src="./lottery.js?v=w93"></script>
   </body>
 </html>

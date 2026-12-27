@@ -2739,3 +2739,139 @@ body.lz-w-app .lz-w-dialog {
 body.lz-w-app .lz-w-dialog.is-jackpot {
   background: linear-gradient(180deg, #ffffff 0%, #fff8e1 100%);
 }
+
+/* ================= 嵌入控制台主框架（记录页） ================= */
+html.is-embed .lz-w-logo,
+html.is-embed .lz-w-user,
+html.is-embed .lz-w-kicker {
+  display: none;
+}
+
+html.is-embed .lz-w-nav {
+  position: static;
+  min-height: 0;
+  padding: 16px 24px 0;
+}
+
+html.is-embed .lz-w-page {
+  width: 100%;
+  padding: 16px 24px 40px;
+}
+
+html.is-embed .lz-w-page-hero {
+  margin-bottom: 18px;
+}
+
+html.is-embed .lz-w-page-hero h1 {
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 720px) {
+  .lz-w-nav {
+    flex-wrap: nowrap;
+  }
+
+  .lz-w-nav-end {
+    width: auto;
+    margin-left: auto;
+  }
+
+  .lz-w-page,
+  html.is-embed .lz-w-page {
+    padding: 14px 12px 32px;
+  }
+
+  html.is-embed .lz-w-nav {
+    padding: 12px 12px 0;
+  }
+
+  .lz-w-page-hero {
+    margin-bottom: 14px;
+  }
+
+  .lz-w-page-hero h1 {
+    font-size: 20px;
+    letter-spacing: 0.02em;
+  }
+
+  .lz-w-page-hero p {
+    font-size: 13px;
+  }
+
+  .lz-w-card {
+    margin-bottom: 12px;
+    padding: 14px;
+  }
+
+  .lz-w-filterbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lz-w-filterbar input,
+  .lz-w-filterbar select {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .lz-w-filterbar label:first-of-type:nth-last-of-type(odd),
+  .lz-w-filterbar > button {
+    grid-column: 1 / -1;
+  }
+
+  .lz-w-table,
+  .lz-w-table tbody {
+    display: block;
+  }
+
+  .lz-w-table thead {
+    display: none;
+  }
+
+  .lz-w-table tbody {
+    display: grid;
+    gap: 8px;
+  }
+
+  .lz-w-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--w-line);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.7);
+  }
+
+  .lz-w-table tr:has(td[colspan]) {
+    border: 0;
+    background: transparent;
+  }
+
+  .lz-w-table td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .lz-w-table td[colspan],
+  .lz-w-table td[data-label='兑换码'],
+  .lz-w-table td[data-label='凭证'] {
+    grid-column: 1 / -1;
+  }
+
+  .lz-w-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--w-muted);
+    font-size: 11px;
+  }
+
+  .lz-pager {
+    justify-content: space-between;
+  }
+}
