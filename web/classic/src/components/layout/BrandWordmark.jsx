@@ -60,16 +60,17 @@ const Gradient = ({ id, name, ...box }) => (
 );
 
 // 站点名称：名称是 Synai996 AI 时显示专属字标，后台改成别的名字就退回普通文字。
-export default function BrandWordmark({ name, height = 24, fallback }) {
+export default function BrandWordmark({ name, height = 28, fallback }) {
   const id = `brand-${useId().replace(/[^\w-]/g, '')}`;
   if (name !== BRAND_NAME) return fallback;
 
   return (
     <svg
       className='brand-wordmark'
-      viewBox='0 -2 140 28'
+      // 画布中线对齐大写字母和数字的中线（不算 y 的尾巴），才能和左侧 logo 居中
+      viewBox='0 -6 140 32'
       height={height}
-      width={(height * 140) / 28}
+      width={(height * 140) / 32}
       fill='none'
       strokeWidth='3.7'
       strokeLinejoin='round'

@@ -72,8 +72,6 @@ export function mountScrollHome(root, opts = {}) {
   const apiBase = `https://${apiHost}`;
   const siteDomain = normalizeHost(opts.siteUrl, 'synai996.space');
 
-  const brandEl = q('#sx-brand-name');
-  if (brandEl) brandEl.textContent = brandName;
   const footerBrand = q('#sx-footer-brand');
   if (footerBrand) footerBrand.textContent = brandName;
   const footerDomain = q('#sx-footer-domain');

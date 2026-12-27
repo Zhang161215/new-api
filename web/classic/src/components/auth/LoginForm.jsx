@@ -534,7 +534,7 @@ const LoginForm = () => {
           <div className='synai-auth-brand'>
             <img src={logo} alt='Logo' className='app-logo' width={40} height={40} />
             <Title heading={3} className='synai-auth-brand-title'>
-              <BrandWordmark name={systemName} height={34} fallback={systemName} />
+              <BrandWordmark name={systemName} height={39} fallback={systemName} />
             </Title>
           </div>
 
@@ -753,7 +753,7 @@ const LoginForm = () => {
           <div className='synai-auth-brand'>
             <img src={logo} alt='Logo' className='app-logo' width={40} height={40} />
             <Title heading={3} className='synai-auth-brand-title'>
-              <BrandWordmark name={systemName} height={34} fallback={systemName} />
+              <BrandWordmark name={systemName} height={39} fallback={systemName} />
             </Title>
           </div>
 

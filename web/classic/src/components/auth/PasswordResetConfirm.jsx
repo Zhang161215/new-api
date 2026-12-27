@@ -121,7 +121,7 @@ const PasswordResetConfirm = () => {
             <div className='flex items-center justify-center mb-6 gap-2'>
               <img src={logo} alt='Logo' className='app-logo' width={40} height={40} />
               <Title heading={3} className='!text-gray-800'>
-                <BrandWordmark name={systemName} height={34} fallback={systemName} />
+                <BrandWordmark name={systemName} height={39} fallback={systemName} />
               </Title>
             </div>
 

@@ -2020,6 +2020,8 @@ html.sx-home-page {
   .sx-home #sx-theme-text { display: none; }
   .sx-home .brand-name,
   .sx-home .nav-actions .mag-btn { white-space: nowrap; }
+  .sx-home .brand-link { gap: 7px; }
+  .sx-home .brand-wordmark { width: auto; height: 23px; }
   .sx-home .sf-card { --fw: 38px; --fh: 54px; --fs: 26px; }
   .sx-home .sf-card.is-day { --fw: 44px; --fh: 62px; --fs: 32px; }
   .sx-home .gw-matrix,
@@ -2032,4 +2034,9 @@ html.sx-home-page {
   .sx-home .lottery-showcase,
   .sx-home .uptime-monument,
   .sx-home .gw-panel { padding: 18px; }
+}
+
+/* 极窄屏放不下站名，只留 logo */
+@media (max-width: 345px) {
+  .sx-home .brand-name { display: none; }
 }

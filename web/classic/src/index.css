@@ -169,25 +169,35 @@ header img[alt='logo'] {
 
 /* 站点字标（BrandWordmark.jsx） */
 .brand-wordmark {
+  --brand-digits-from: #8b919c;
+  --brand-digits-to: #23262e;
   display: block;
   flex-shrink: 0;
   color: var(--semi-color-text-0);
 }
 
+/* 首页有自己的深浅色开关（data-theme），不跟 html.dark 走 */
+html.dark .brand-wordmark,
+.sx-home .brand-wordmark {
+  --brand-digits-from: #fff;
+  --brand-digits-to: #8b93a1;
+}
+
+.sx-home .brand-wordmark {
+  color: var(--ink);
+}
+
+.sx-home[data-theme='light'] .brand-wordmark {
+  --brand-digits-from: #8b919c;
+  --brand-digits-to: #23262e;
+}
+
 .brand-wordmark-digits-from {
-  stop-color: #8b919c;
+  stop-color: var(--brand-digits-from);
 }
 
 .brand-wordmark-digits-to {
-  stop-color: #23262e;
-}
-
-html.dark .brand-wordmark-digits-from {
-  stop-color: #fff;
-}
-
-html.dark .brand-wordmark-digits-to {
-  stop-color: #8b93a1;
+  stop-color: var(--brand-digits-to);
 }
 
 .brand-wordmark-badge-from {
