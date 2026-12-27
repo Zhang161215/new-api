@@ -418,6 +418,52 @@
   background: var(--semi-color-bg-0);
 }
 
+/* 抽奖页：画面铺满整个窗口，菜单和顶栏透明 */
+.lz-embed.is-immersive {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  height: auto;
+  margin-top: 0;
+  background: linear-gradient(180deg, #d9efff 0%, #e9f2ff 50%, #f3f6ff 100%);
+}
+
+body[theme-mode='dark'] .lz-embed.is-immersive {
+  background: #0d1328;
+}
+
+.lz-embed.is-immersive .lz-embed-loading {
+  background: transparent;
+}
+
+body.lottery-immersive .semi-layout-header > header {
+  background: transparent !important;
+  backdrop-filter: none;
+}
+
+/* 内容滚到顶栏下面时加一层毛玻璃，避免文字叠在一起 */
+body.lottery-immersive.lottery-scrolled .semi-layout-header > header {
+  background: rgba(233, 242, 255, 0.55) !important;
+  backdrop-filter: blur(16px);
+}
+
+body[theme-mode='dark'].lottery-immersive.lottery-scrolled
+  .semi-layout-header
+  > header {
+  background: rgba(13, 19, 40, 0.55) !important;
+}
+
+/* 手机上菜单是抽屉，保持不透明 */
+@media (min-width: 768px) {
+  body.lottery-immersive .app-sider,
+  body.lottery-immersive .sidebar-container,
+  body.lottery-immersive .sidebar-nav,
+  body.lottery-immersive .sidebar-collapse-button {
+    background: transparent !important;
+    box-shadow: none;
+  }
+}
+
 .lz-embed-frame {
   display: block;
   width: 100%;

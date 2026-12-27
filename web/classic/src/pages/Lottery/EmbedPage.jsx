@@ -2,7 +2,7 @@
 Copyright (C) 2025 QuantumNous
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Spin } from '@douyinfe/semi-ui';
@@ -15,7 +15,7 @@ import {
 
 // 抽奖各页是 public/lottery 下的静态页，用同源 iframe 放进控制台内容区。
 // iframe 内的链接通过 window.__newapiLotteryNavigate 交给控制台路由。
-const LotteryFrame = ({ src, title }) => {
+const LotteryFrame = ({ src, title, immersive = false }) => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
 
@@ -27,7 +27,7 @@ const LotteryFrame = ({ src, title }) => {
   }, [navigate]);
 
   return (
-    <div className='lz-embed'>
+    <div className={`lz-embed${immersive ? ' is-immersive' : ''}`}>
       {loading && (
         <div className='lz-embed-loading'>
           <Spin size='large' />
@@ -50,12 +50,20 @@ export const LotteryPage = () => {
   const isHistory =
     new URLSearchParams(location.search).get('view') === 'history';
 
+  // 画面铺满窗口，左侧菜单和顶栏变透明浮在上面（样式见 lottery-ui.css）
+  useLayoutEffect(() => {
+    document.body.classList.add('lottery-immersive');
+    return () =>
+      document.body.classList.remove('lottery-immersive', 'lottery-scrolled');
+  }, []);
+
   // key 跟随每次跳转：再点一次入口会重新加载，次数保持最新
   return (
     <LotteryFrame
       key={location.key}
       src={isHistory ? LOTTERY_HISTORY_SRC : LOTTERY_WHEEL_SRC}
       title={t('幸运抽奖')}
+      immersive
     />
   );
 };

@@ -1890,6 +1890,17 @@ html.is-embed .v4-user-chip,
 html.is-embed .v4-login-form {
   display: none !important;
 }
+/* 画面铺满整个窗口，内容让开顶栏（64px）和左侧菜单 */
+html.is-embed .v4-stage {
+  padding: 64px 0 0 var(--chrome-left, 0px);
+  transition: padding-left 0.3s ease;
+}
+html.is-embed .v4-modal-backdrop {
+  padding: 80px 16px 16px calc(16px + var(--chrome-left, 0px));
+}
+html.is-embed .v4-toast {
+  left: calc(50% + var(--chrome-left, 0px) / 2);
+}
 html.is-embed .v4-nav {
   min-height: 0;
   padding: 14px 24px 0;
@@ -1899,8 +1910,8 @@ html.is-embed .v4-main {
   padding: 0 24px 32px;
 }
 
-/* 控制台左侧菜单占掉一截宽度，1280 屏仍保持三栏 */
-@media (min-width: 941px) and (max-width: 1180px) {
+/* 左侧菜单占掉约 180px：1120~1400 收窄两侧栏保持三栏，更窄时单栏 */
+@media (min-width: 1120px) and (max-width: 1400px) {
   html.is-embed .v4-main {
     grid-template-columns: 224px minmax(0, 1fr) 240px;
     gap: 16px;
@@ -1909,6 +1920,10 @@ html.is-embed .v4-main {
   html.is-embed .v4-col-center { order: 0; }
   html.is-embed .v4-col-left { order: 0; margin-top: 32px; }
   html.is-embed .v4-col-right { order: 0; margin-top: 32px; }
+  html.is-embed .v4-wheel-stage { width: min(100%, 520px); }
+}
+
+@media (max-width: 1119px) {
   html.is-embed .v4-wheel-stage { width: min(100%, 520px); }
 }
 
@@ -1924,3 +1939,76 @@ html.is-embed .v4-main {
     mask-image: none;
   }
 }
+
+/* ================= 夜空版：控制台深色模式 ================= */
+html.is-night { color-scheme: dark; }
+html.is-night,
+html.is-night body.v4-body { background: #0d1328; color: #e2e8f0; }
+html.is-night .v4-stage {
+  color: #e2e8f0;
+  background:
+    radial-gradient(ellipse 78% 52% at 50% -6%, rgba(37, 99, 235, 0.34), transparent 62%),
+    radial-gradient(ellipse 62% 48% at 14% 86%, rgba(109, 40, 217, 0.24), transparent 60%),
+    radial-gradient(ellipse 60% 46% at 88% 80%, rgba(180, 120, 30, 0.14), transparent 62%),
+    linear-gradient(180deg, #101833 0%, #0d1328 50%, #11142b 100%);
+}
+html.is-night .v4-aurora { opacity: 0.6; }
+html.is-night .v4-grid {
+  background-image:
+    linear-gradient(rgba(148, 180, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 180, 255, 0.05) 1px, transparent 1px);
+}
+html.is-night .v4-hero-sub,
+html.is-night .v4-ticket-k,
+html.is-night .v4-ticket-unit,
+html.is-night .v4-ticket-sub,
+html.is-night .v4-rule-note,
+html.is-night .v4-tier-min,
+html.is-night .v4-stat-k,
+html.is-night .lz-w-empty,
+html.is-night .lz-w-empty-hint,
+html.is-night .v4-feed-list time,
+html.is-night .v4-mine-list time { color: #a3b1cc; }
+html.is-night .v4-panel,
+html.is-night .v4-odds-bar {
+  background: rgba(22, 31, 60, 0.78);
+  border-color: rgba(120, 160, 255, 0.2);
+  box-shadow: 0 18px 42px -16px rgba(0, 0, 0, 0.5);
+}
+html.is-night .v4-panel-head h2,
+html.is-night .v4-rule-head h3,
+html.is-night .v4-mine-head h3,
+html.is-night .lz-w-empty strong,
+html.is-night .v4-feed-list .who,
+html.is-night .v4-mine-list .label,
+html.is-night .v4-tier-val,
+html.is-night .v4-stat-v { color: #eef2ff; }
+html.is-night .v4-pill-btn,
+html.is-night .v4-tier-item,
+html.is-night .v4-stat-tile,
+html.is-night .v4-feed-list li:not(.lz-empty),
+html.is-night .v4-mine-list li:not(.lz-empty) {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(120, 160, 255, 0.18);
+  color: #e2e8f0;
+}
+html.is-night .v4-tier-item.is-top,
+html.is-night .v4-stat-tile.is-gold,
+html.is-night .v4-feed-list li.is-jackpot {
+  background: rgba(245, 158, 11, 0.13);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+html.is-night .v4-tier-item.is-top .v4-tier-min,
+html.is-night .v4-tier-item.is-top .v4-tier-val,
+html.is-night .v4-stat-tile.is-gold .v4-stat-k,
+html.is-night .v4-stat-tile.is-gold .v4-stat-v,
+html.is-night .v4-feed-list li.is-jackpot .prize { color: #fbbf24; }
+html.is-night .v4-tier-item.is-mid .v4-tier-val,
+html.is-night .v4-tier-item.is-high .v4-tier-val,
+html.is-night .v4-ticket-num,
+html.is-night .v4-mine-more,
+html.is-night .v4-admin-link:not(:hover),
+html.is-night .v4-rule-badge,
+html.is-night .v4-odds-rate,
+html.is-night .v4-draw-status,
+html.is-night .v4-feed-list .prize { color: #7db4ff; }

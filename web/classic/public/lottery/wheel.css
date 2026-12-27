@@ -2747,6 +2747,12 @@ html.is-embed .lz-w-kicker {
   display: none;
 }
 
+/* 背景铺满整个窗口，内容让开顶栏和左侧菜单 */
+html.is-embed body.lz-w-app {
+  padding: 64px 0 0 var(--chrome-left, 0px);
+  transition: padding-left 0.3s ease;
+}
+
 html.is-embed .lz-w-nav {
   position: static;
   min-height: 0;
@@ -2873,5 +2879,57 @@ html.is-embed .lz-w-page-hero h1 {
 
   .lz-pager {
     justify-content: space-between;
+  }
+}
+
+/* ================= 夜空版：控制台深色模式 ================= */
+html.is-night {
+  color-scheme: dark;
+}
+
+html.is-night,
+html.is-night body.lz-w-app {
+  --w-void: #0d1328;
+  --w-panel: rgba(22, 31, 60, 0.78);
+  --w-gold: #7db4ff;
+  --w-ink: #e8eeff;
+  --w-muted: #a3b1cc;
+  --w-faint: #93a3c2;
+  --w-line: rgba(120, 160, 255, 0.2);
+  background-color: #0d1328;
+}
+
+html.is-night body.lz-w-app {
+  background-image:
+    linear-gradient(rgba(148, 180, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 180, 255, 0.05) 1px, transparent 1px),
+    radial-gradient(ellipse 70% 40% at 50% -6%, rgba(37, 99, 235, 0.32), transparent 58%),
+    linear-gradient(180deg, #101833 0%, #0d1328 100%);
+}
+
+html.is-night .lz-w-card {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+html.is-night .lz-w-back:not(:hover),
+html.is-night .lz-w-filterbar input,
+html.is-night .lz-w-filterbar select,
+html.is-night .lz-w-ghost,
+html.is-night .lz-pager button,
+html.is-night .lz-w-table .lz-w-empty {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html.is-night .lz-w-filterbar select option {
+  background: #161f3c;
+}
+
+html.is-night .lz-w-empty strong {
+  color: var(--w-ink);
+}
+
+@media (max-width: 720px) {
+  html.is-night .lz-w-table tr:not(:has(td[colspan])) {
+    background: rgba(255, 255, 255, 0.04);
   }
 }

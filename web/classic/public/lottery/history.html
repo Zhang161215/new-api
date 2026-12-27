@@ -9,13 +9,13 @@
     <script>
       (function () {
         try {
-          if (window.parent !== window) document.documentElement.classList.add('is-embed');
-          else if (localStorage.getItem('user')) location.replace('/console/lottery?view=history');
+          if (window.parent === window && localStorage.getItem('user')) location.replace('/console/lottery?view=history');
         } catch (e) {}
       })();
     </script>
+    <script src="./embed.js?v=e1"></script>
     <link rel="stylesheet" href="./lottery.css" />
-    <link rel="stylesheet" href="./wheel.css?v=w62" />
+    <link rel="stylesheet" href="./wheel.css?v=w63" />
   </head>
   <body class="lz-w-app" data-page="history">
     <header class="lz-w-nav">
