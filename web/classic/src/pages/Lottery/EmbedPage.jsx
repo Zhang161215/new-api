@@ -6,6 +6,7 @@ import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Spin } from '@douyinfe/semi-ui';
+import { API } from '../../helpers';
 import {
   LOTTERY_ADMIN_ROUTE,
   LOTTERY_ADMIN_SRC,
@@ -25,6 +26,21 @@ const LotteryFrame = ({ src, title, immersive = false }) => {
       delete window.__newapiLotteryNavigate;
     };
   }, [navigate]);
+
+  // 奖项和次数跟 iframe 同时开始请求，页面脚本就绪后直接取用（lottery.js 用一次就清掉）
+  useEffect(() => {
+    const request = API.get('/api/lottery', {
+      skipErrorHandler: true,
+      disableDuplicate: true,
+    });
+    request.catch(() => {});
+    window.__newapiLotteryPrefetch = request;
+    window.__newapiLotteryReady = () => setLoading(false);
+    return () => {
+      delete window.__newapiLotteryPrefetch;
+      delete window.__newapiLotteryReady;
+    };
+  }, []);
 
   return (
     <div className={`lz-embed${immersive ? ' is-immersive' : ''}`}>

@@ -26,13 +26,14 @@ import { UserContext } from '../../context/User';
 import { API } from '../../helpers';
 import {
   LOTTERY_GRANT_FRESH_MS,
-  LOTTERY_REEL_SRC,
+  LOTTERY_GRANT_REEL_SRC,
   LOTTERY_TICKET_SRC,
   LOTTERY_WHEEL_FRAME_SRC,
   isLotteryGiftPreview,
   isLotteryGrantMuted,
   lotteryGiftPeriod,
   lotteryEntryRoute,
+  prefetchLotteryWheel,
   readLotteryGiftNoticeSeen,
   readLotteryGrantSeen,
   shouldSkipLotteryGiftPath,
@@ -211,6 +212,11 @@ const LotteryGrantWatcher = () => {
       ? { kind: 'gift', delta: gift.delta, close: closeGift }
       : null;
 
+  const hasView = Boolean(view);
+  useEffect(() => {
+    if (hasView) prefetchLotteryWheel();
+  }, [hasView]);
+
   const goDraw = () => {
     if (!view) {
       return;
@@ -245,7 +251,7 @@ const LotteryGrantWatcher = () => {
         </button>
         <div className='lz-grant-hero'>
           <div className='lz-grant-stage'>
-            <img className='lz-grant-wheel' src={LOTTERY_REEL_SRC} alt='' />
+            <img className='lz-grant-wheel' src={LOTTERY_GRANT_REEL_SRC} alt='' />
             <img className='lz-grant-ticket' src={LOTTERY_TICKET_SRC} alt='' />
             <img className='lz-grant-frame' src={LOTTERY_WHEEL_FRAME_SRC} alt='' />
           </div>

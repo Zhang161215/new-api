@@ -24,6 +24,7 @@ import {
   LOTTERY_MACHINE_SRC,
   LOTTERY_REEL_SRC,
   lotteryEntryRoute,
+  prefetchLotteryWheel,
 } from '../../../constants/lottery.constants';
 
 const LotteryHeaderButton = ({ t }) => {
@@ -35,6 +36,7 @@ const LotteryHeaderButton = ({ t }) => {
         type='button'
         aria-label={t('幸运抽奖')}
         className='lz-hdr-btn'
+        onPointerEnter={prefetchLotteryWheel}
         onClick={() => {
           navigate(lotteryEntryRoute());
         }}

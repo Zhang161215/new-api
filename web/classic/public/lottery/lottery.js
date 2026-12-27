@@ -843,7 +843,8 @@ function siteLogo() {
 
 // 页面上的 logo <img> 不写 src，由这里按站点配置填；失败时 onerror 会换成字母徽标
 function setBrandImg(img, logo, name) {
-  if (!img) return;
+  // 嵌在控制台里时品牌区是隐藏的，不下载 logo
+  if (!img || inConsoleIframe()) return;
   img.alt = name;
   if (!logo || img.getAttribute('src') === logo) return;
   img.hidden = false;
@@ -882,6 +883,7 @@ function applySiteBrand(useFallback = false) {
 
 async function refreshSiteBrand() {
   applySiteBrand();
+  if (inConsoleIframe()) return; // 站点信息控制台已经取过
   try {
     const res = await fetch('/api/status', { credentials: 'include' });
     const body = await res.json();
@@ -1011,6 +1013,13 @@ async function parentApiRequest(url, options = {}) {
   const req = parentLotteryRequest() || (await waitForParentLotteryRequest());
   if (typeof req !== 'function') return null;
   const method = (options.method || 'GET').toUpperCase();
+  // 控制台打开本页时已经提前请求了这份数据，首次直接用，失败再正常请求
+  if (url === '/api/lottery' && method === 'GET' && window.parent.__newapiLotteryPrefetch) {
+    const pending = window.parent.__newapiLotteryPrefetch;
+    window.parent.__newapiLotteryPrefetch = null;
+    const early = await pending.catch(() => null);
+    if (early?.data?.success) return { status: early.status || 200, body: early.data };
+  }
   const config = {
     url,
     method,
@@ -3143,6 +3152,11 @@ function bootBgm() {
 }
 
 async function bootWheel() {
+  // 先用上次缓存的奖项把转盘画出来，接口回来后奖项有变化才会重画
+  if (forcePlayWheel() && restorePrizeCatalog()) {
+    buildWheel();
+    if (inConsoleIframe()) window.parent.__newapiLotteryReady?.();
+  }
   await LotteryClient.connect();
   const preview =
     LotteryClient.mode === 'api' && apiState
@@ -3170,6 +3184,7 @@ async function bootWheel() {
   renderHistory(live.history);
   syncAuthUI(live);
   setBusy(false, live.tickets);
+  if (inConsoleIframe()) window.parent.__newapiLotteryReady?.();
 
   on('draw-btn', 'click', onDraw);
   on('stock-stamp', 'click', (event) => {

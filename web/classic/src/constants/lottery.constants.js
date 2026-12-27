@@ -33,12 +33,43 @@ export function lotteryEntryRoute() {
   }
 }
 
-export const LOTTERY_MACHINE_SRC = '/lottery/assets/machine.png';
-export const LOTTERY_REEL_SRC = '/lottery/assets/reel.png';
-export const LOTTERY_TICKET_SRC = '/lottery/assets/ticket.png';
-export const LOTTERY_WHEEL_FRAME_SRC = '/lottery/assets/wheel-frame.png?v=w2';
-export const LOTTERY_WHEEL_RING_SRC = '/lottery/assets/wheel-ring.png?v=w2';
-export const LOTTERY_WHEEL_HUB_SRC = '/lottery/assets/wheel-hub.png?v=w2';
+// 顶栏图标每个控制台页面都要加载，用小尺寸 webp；带 ?v= 的才会被 nginx 长期缓存
+export const LOTTERY_MACHINE_SRC = '/lottery/assets/hdr-machine.webp?v=1';
+export const LOTTERY_REEL_SRC = '/lottery/assets/hdr-reel.webp?v=1';
+// 次数到账弹窗
+export const LOTTERY_GRANT_REEL_SRC = '/lottery/assets/grant-reel.webp?v=1';
+export const LOTTERY_TICKET_SRC = '/lottery/assets/grant-ticket.webp?v=1';
+export const LOTTERY_WHEEL_FRAME_SRC = '/lottery/assets/grant-frame.webp?v=1';
+
+let wheelPrefetched = false;
+
+// 鼠标移到抽奖入口、或弹出到账提醒时，提前下载抽奖页的脚本、样式和转盘图。
+// 文件清单直接从 wheel.html 里读，版本号不用在这里再写一份。
+export async function prefetchLotteryWheel() {
+  if (wheelPrefetched) return;
+  wheelPrefetched = true;
+  try {
+    const base = new URL(LOTTERY_WHEEL_SRC, window.location.origin);
+    const html = await (await fetch(base)).text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const urls = new Set();
+    doc
+      .querySelectorAll('link[rel="preload"][href], script[src]')
+      .forEach((el) => {
+        urls.add(
+          new URL(el.getAttribute('href') || el.getAttribute('src'), base).href,
+        );
+      });
+    urls.forEach((href) => {
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.href = href;
+      document.head.appendChild(link);
+    });
+  } catch (e) {
+    wheelPrefetched = false;
+  }
+}
 
 export const LOTTERY_GRANT_SEEN_PREFIX = 'synai996.lottery.grant.seen.';
 export const LOTTERY_GRANT_MUTE_PREFIX = 'synai996.lottery.grant.mute.';

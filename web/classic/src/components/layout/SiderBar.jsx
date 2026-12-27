@@ -30,6 +30,7 @@ import { API, isAdmin, isRoot, showError } from '../../helpers';
 import { StatusContext } from '../../context/Status';
 import { TICKET_BADGE_EVENT } from '../../pages/Ticket/ticketUtils';
 import { INVOICE_BADGE_EVENT } from '../../pages/Invoice/invoiceUtils';
+import { prefetchLotteryWheel } from '../../constants/lottery.constants';
 import SkeletonWrapper from './components/SkeletonWrapper';
 
 import { Nav, Divider, Tooltip } from '@douyinfe/semi-ui';
@@ -539,6 +540,9 @@ const SiderBar = ({ onNavigate = () => {} }) => {
           </div>
         }
         className={item.className}
+        onMouseEnter={
+          item.itemKey === 'luckyDraw' ? prefetchLotteryWheel : undefined
+        }
       />
     );
   };
