@@ -2343,7 +2343,7 @@ function syncDrawBar(busy, tickets) {
   const ten = $('draw-ten');
   ten.hidden = empty;
   ten.disabled = blocked || remain < TEN_DRAWS;
-  ten.textContent = !busy && remain > 0 && remain < TEN_DRAWS ? `十抽（差 ${TEN_DRAWS - remain} 次）` : '十抽';
+  setText('draw-ten-cost', !busy && remain > 0 && remain < TEN_DRAWS ? `差 ${TEN_DRAWS - remain} 次` : `${TEN_DRAWS} 次`);
   $('bar-topup').hidden = !empty;
 }
 
@@ -2602,7 +2602,7 @@ function tenCard(row, index) {
   li.className = `v4-ten-card is-${row.awardedQuota >= 3 ? kind : row.awardedQuota > 0 ? 'win' : kind}`;
   li.style.setProperty('--i', String(index));
   li.innerHTML = `<span class="v4-ten-inner">
-      <span class="v4-ten-back" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor">${wheelGlyphPath('legend')}</svg></span>
+      <span class="v4-ten-back" aria-hidden="true"></span>
       <span class="v4-ten-face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${wheelGlyphPath(kind)}</svg><b>${escapeHtml(text)}</b></span>
     </span>`;
   return li;

@@ -19,11 +19,12 @@
       })();
     </script>
     <script src="./embed.js?v=e1"></script>
-    <link rel="preload" as="style" href="./wheel-v4.css?v=w78" />
-    <link rel="preload" as="script" href="./lottery.js?v=w99" />
+    <link rel="preload" as="style" href="./wheel-v4.css?v=w80" />
+    <link rel="preload" as="script" href="./lottery.js?v=w100" />
     <link rel="preload" as="image" href="./assets/ui/wheel-outer-daytime.webp?v=w71" fetchpriority="high" />
-    <link rel="stylesheet" href="./wheel-v4.css?v=w78" />
-    <script defer src="./lottery.js?v=w99"></script>
+    <link rel="preload" as="image" href="./assets/ui/card-back.webp?v=c1" fetchpriority="low" />
+    <link rel="stylesheet" href="./wheel-v4.css?v=w80" />
+    <script defer src="./lottery.js?v=w100"></script>
     <script defer src="./wheel-v4-fx.js?v=w74"></script>
   </head>
   <body class="lz-w-app v4-body" data-page="wheel">
@@ -243,9 +244,19 @@
           <!-- 剩余次数 + 单抽 / 十抽 -->
           <div class="v4-draw-bar" id="draw-bar">
             <span class="v4-draw-left">剩余 <strong id="bar-tickets">0</strong> 次</span>
-            <button type="button" class="v4-bar-btn" id="draw-one" disabled>单抽</button>
-            <button type="button" class="v4-bar-btn is-main" id="draw-ten" disabled>十抽</button>
-            <a class="v4-bar-btn is-main" id="bar-topup" href="/console/topup" hidden>充值得次数</a>
+            <button type="button" class="v4-draw-btn is-pearl" id="draw-one" disabled>
+              <span class="v4-draw-face">
+                <b>单抽</b>
+                <span class="v4-draw-cost"><svg viewBox="0 0 22 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 1h16a2 2 0 0 1 2 2v3.2a1.8 1.8 0 0 0 0 3.6V13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9.8a1.8 1.8 0 0 0 0-3.6V3a2 2 0 0 1 2-2Zm8 2.9L9.9 6.7 7 6.9l2.2 1.9-.7 2.9L11 10.1l2.5 1.6-.7-2.9L15 6.9l-2.9-.2Z"/></svg><em id="draw-one-cost">1 次</em></span>
+              </span>
+            </button>
+            <button type="button" class="v4-draw-btn is-crystal" id="draw-ten" disabled>
+              <span class="v4-draw-face">
+                <b>十抽</b>
+                <span class="v4-draw-cost"><svg viewBox="0 0 22 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 1h16a2 2 0 0 1 2 2v3.2a1.8 1.8 0 0 0 0 3.6V13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9.8a1.8 1.8 0 0 0 0-3.6V3a2 2 0 0 1 2-2Zm8 2.9L9.9 6.7 7 6.9l2.2 1.9-.7 2.9L11 10.1l2.5 1.6-.7-2.9L15 6.9l-2.9-.2Z"/></svg><em id="draw-ten-cost">10 次</em></span>
+              </span>
+            </button>
+            <a class="v4-draw-btn is-crystal" id="bar-topup" href="/console/topup" hidden><span class="v4-draw-face"><b>充值得次数</b></span></a>
           </div>
 
           <!-- 盘下超紧凑单行中奖概率条 -->

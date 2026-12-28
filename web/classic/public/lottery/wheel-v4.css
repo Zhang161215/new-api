@@ -1349,10 +1349,10 @@ body.v4-body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 14px;
 }
 .v4-draw-bar[hidden],
-.v4-bar-btn[hidden],
+.v4-draw-btn[hidden],
 .v4-ten-list[hidden] { display: none; }
 .v4-draw-left {
   margin-right: 6px;
@@ -1367,36 +1367,100 @@ body.v4-body {
   color: #1d4ed8;
   font-variant-numeric: tabular-nums;
 }
-.v4-bar-btn {
-  height: 40px;
-  min-width: 104px;
-  padding: 0 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1px solid #2563eb;
-  background: #ffffff;
-  color: #1d4ed8;
+/* 和转盘同一套材质：香槟金包边 + 珍珠面 / 蓝晶面，底边留厚度，按下去会沉 */
+.v4-draw-btn {
+  position: relative;
+  width: 172px;
+  height: 58px;
+  padding: 3px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #fff4d2 0%, #dcae5c 26%, #fbe8b6 48%, #b07c30 76%, #f1d08a 100%);
+  box-shadow:
+    0 5px 0 #8a5f22,
+    0 12px 20px -4px rgba(15, 23, 42, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.12s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.18s ease;
 }
-.v4-bar-btn:hover:not(:disabled) { background: #eff6ff; }
-.v4-bar-btn:active:not(:disabled) { transform: scale(0.98); }
-.v4-bar-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.v4-bar-btn.is-main { background: #2563eb; color: #ffffff; }
-.v4-bar-btn.is-main:hover:not(:disabled) { background: #1d4ed8; }
-.v4-bar-btn:disabled {
-  background: #e8eef7;
-  border-color: #d3deee;
-  color: #7c8ba1;
-  cursor: not-allowed;
+.v4-draw-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  border-radius: 15px;
+  overflow: hidden;
 }
+/* 两侧铆钉，和转盘外圈的金珠呼应 */
+.v4-draw-face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 11px 50%, #fff7dd 0 1px, #e0b050 2px 3px, rgba(74, 49, 12, 0.55) 3.6px 4px, transparent 4.6px),
+    radial-gradient(circle at calc(100% - 11px) 50%, #fff7dd 0 1px, #e0b050 2px 3px, rgba(74, 49, 12, 0.55) 3.6px 4px, transparent 4.6px);
+}
+.v4-draw-btn b {
+  position: relative;
+  font-family: 'Maple Mono NF CN', 'PingFang SC', monospace;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.v4-draw-cost {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.v4-draw-cost svg { width: 19px; height: 14px; transform: rotate(-10deg); }
+.v4-draw-cost em { font-style: normal; }
+.v4-draw-btn.is-pearl .v4-draw-face {
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7fc 46%, #d9e2ef 54%, #eef3fa 100%);
+  box-shadow: inset 0 0 0 1px rgba(138, 95, 34, 0.45), inset 0 -4px 8px rgba(71, 98, 143, 0.18);
+  color: #1e3a8a;
+}
+.v4-draw-btn.is-pearl .v4-draw-cost { color: #a16a1a; }
+.v4-draw-btn.is-crystal .v4-draw-face {
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 118%, rgba(56, 189, 248, 0.85), transparent 70%),
+    linear-gradient(180deg, #5b9bff 0%, #2f6df0 44%, #1c48c8 52%, #1a3fae 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 37, 84, 0.7), inset 0 2px 3px rgba(255, 255, 255, 0.55), inset 0 -5px 10px rgba(15, 23, 42, 0.4);
+  color: #ffffff;
+}
+.v4-draw-btn.is-crystal b { text-shadow: 0 1.5px 0 rgba(23, 37, 84, 0.85), 0 3px 8px rgba(15, 23, 42, 0.45); }
+.v4-draw-btn.is-crystal .v4-draw-cost { color: #ffe08a; text-shadow: 0 1px 0 rgba(23, 37, 84, 0.8); }
+.v4-draw-btn.is-crystal .v4-draw-face::after {
+  content: '';
+  position: absolute;
+  inset: -20% -10%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%);
+  transform: translateX(-115%);
+  animation: v4DrawSheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes v4DrawSheen {
+  0%, 62% { transform: translateX(-115%); }
+  100% { transform: translateX(115%); }
+}
+.v4-draw-btn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.v4-draw-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #8a5f22, 0 4px 8px -2px rgba(15, 23, 42, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.v4-draw-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.v4-draw-btn:disabled { cursor: not-allowed; filter: grayscale(0.75) opacity(0.62); }
+.v4-draw-btn:disabled .v4-draw-face::after { display: none; }
 
 /* ---- 十抽：蓄力 ---- */
 .v4-wheel-stage.is-ten-charge { animation: v4TenSwell 2s cubic-bezier(0.5, 0, 0.7, 1) both; }
@@ -1439,8 +1503,9 @@ body.v4-body {
 }
 .v4-ten-card {
   position: relative;
-  height: 112px;
+  aspect-ratio: 200 / 252;
   perspective: 700px;
+  filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.24));
   animation: v4TenDeal 0.38s cubic-bezier(0.2, 0.8, 0.3, 1.1) calc(var(--i) * 45ms) both;
 }
 @keyframes v4TenDeal {
@@ -1458,7 +1523,7 @@ body.v4-body {
 .v4-ten-face {
   position: absolute;
   inset: 0;
-  border-radius: 10px;
+  border-radius: 10% / 7.9%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1467,16 +1532,11 @@ body.v4-body {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
-.v4-ten-back {
-  background: #1e40af;
-  color: #fcd34d;
-  border: 2px solid #1e3a8a;
-  box-shadow: inset 0 0 0 3px #1e40af, inset 0 0 0 4px rgba(252, 211, 77, 0.6);
-}
-.v4-ten-back svg { width: 28px; height: 28px; }
+.v4-ten-back { background: url('./assets/ui/card-back.webp?v=c1') center / 100% 100% no-repeat; }
 .v4-ten-face {
   transform: rotateY(180deg);
-  border: 1px solid #dbe3ee;
+  border: 2px solid #cbd5e1;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.75);
   background: #f1f5f9;
   color: #64748b;
 }
@@ -1499,7 +1559,7 @@ body.v4-body {
 .v4-ten-card.is-legend .v4-ten-face b { font-size: 17px; }
 /* 大奖翻开前先抖、发光，翻开后光圈留住 */
 .v4-ten-card.is-charging { z-index: 2; animation: v4TenCharge 0.62s ease-in both; }
-.v4-ten-card.is-charging .v4-ten-back { box-shadow: 0 0 0 3px #fbbf24, 0 0 26px 6px rgba(251, 191, 36, 0.85); }
+.v4-ten-card.is-charging .v4-ten-back { box-shadow: 0 0 0 2px #fbbf24, 0 0 26px 6px rgba(251, 191, 36, 0.85); }
 @keyframes v4TenCharge {
   0% { transform: scale(1); }
   20% { transform: scale(1.04) rotate(-2deg); }
@@ -1524,8 +1584,6 @@ body.v4-body {
 @media (max-width: 560px) {
   .v4-modal-card.is-ten { padding: 22px 14px 16px; }
   .v4-ten-list { gap: 6px; }
-  .v4-ten-card { height: 84px; }
-  .v4-ten-back svg,
   .v4-ten-face svg { width: 20px; height: 20px; }
   .v4-ten-face b { font-size: 13px; }
   .v4-ten-card.is-miss .v4-ten-face b,
@@ -1537,7 +1595,8 @@ body.v4-body {
   .v4-wheel-stage.is-ten-charge,
   .v4-ten-card,
   .v4-ten-card.is-open .v4-ten-face { animation: none !important; }
-  .v4-ten-inner { transition: none; }
+  .v4-draw-btn .v4-draw-face::after,
+  .v4-ten-inner { transition: none; animation: none; }
 }
 
 .v4-draw-status {
@@ -2069,7 +2128,8 @@ body.v4-body {
   .v4-odds-rate { width: 100%; padding: 0; border: 0; text-align: center; }
   .v4-draw-bar { width: 100%; flex-wrap: wrap; margin-top: 26px; }
   .v4-draw-left { width: 100%; margin: 0; text-align: center; }
-  .v4-bar-btn { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 10px; }
+  .v4-draw-btn { flex: 1 1 0; min-width: 0; }
+  .v4-draw-face { gap: 7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2129,6 +2189,7 @@ html.is-embed .v4-main {
 /* 矮屏：标题上移到音效按钮那一行，概率条不用滚动就能看到 */
 @media (min-width: 1120px) and (max-height: 900px) {
   html.is-embed .v4-col-center { margin-top: -38px; }
+  html.is-embed .v4-main { padding-bottom: 12px; }
 }
 
 @media (max-width: 1119px) {
@@ -2223,6 +2284,3 @@ html.is-night .v4-feed-list .prize { color: #7db4ff; }
 
 html.is-night .v4-draw-left { color: #a3b1cc; }
 html.is-night .v4-draw-left strong { color: #7db4ff; }
-html.is-night .v4-bar-btn:not(.is-main):not(:disabled) { background: #16213f; border-color: #4f7fd9; color: #a9c8ff; }
-html.is-night .v4-bar-btn:not(.is-main):hover:not(:disabled) { background: #1e2c52; }
-html.is-night .v4-bar-btn:disabled { background: #18213a; border-color: #2a3657; color: #7484a5; }
