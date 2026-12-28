@@ -540,6 +540,10 @@ type LotteryDrawResult struct {
 }
 
 func DrawLottery(userId int, username string) (*LotteryDrawResult, error) {
+	return drawLottery(userId, username, "")
+}
+
+func drawLottery(userId int, username string, batchId string) (*LotteryDrawResult, error) {
 	var result *LotteryDrawResult
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		cfg, err := getLotteryConfig(tx)
@@ -614,6 +618,7 @@ func DrawLottery(userId int, username string) (*LotteryDrawResult, error) {
 			ExtraTicket:    prize.ExtraTicket,
 			IsWin:          prize.ExtraTicket || code != nil,
 			RedemptionName: prize.RedemptionName,
+			BatchId:        batchId,
 			CreatedAt:      now,
 		}
 		if code != nil {
@@ -651,64 +656,56 @@ func DrawLottery(userId int, username string) (*LotteryDrawResult, error) {
 	return result, nil
 }
 
-// LotteryBatchMax 一次连抽最多抽多少次。
-const LotteryBatchMax = 50
+// LotteryTenDraws 十抽的次数。
+const LotteryTenDraws = 10
 
-// 连抽提前停下的原因；空字符串表示正常抽完。
+// 十抽提前停下的原因；空字符串表示抽满了。
 const (
 	LotteryStopSoldOut  = "sold_out"
 	LotteryStopDisabled = "disabled"
 	LotteryStopError    = "error"
 )
 
-type LotteryBatchResult struct {
+type LotteryTenResult struct {
 	Results []*LotteryDrawResult
 	Tickets int
 	Stopped string
 }
 
-// DrawLotteryBatch 连抽：逐次走 DrawLottery，概率、库存、扣次数和入账与单抽完全一样，每一抽各自提交。
-// count > 0 抽指定次数，次数不够就一次都不抽；count <= 0 抽到次数用完（含抽中「再抽一次」返还的），单次上限 LotteryBatchMax。
+// DrawLotteryTen 十抽：逐次走单抽的流程，概率、库存、扣次数和入账完全一样，每一抽各自提交。
+// 次数不够 10 次就一次都不抽；抽中「再抽一次」返还的次数留在钱包里，不接着抽。
 // 中途出错时已抽到的照常返回，原因写在 Stopped；一次都没抽成才返回 error。
-func DrawLotteryBatch(userId int, username string, count int) (*LotteryBatchResult, error) {
-	if count > LotteryBatchMax {
-		return nil, fmt.Errorf("一次最多连抽 %d 次", LotteryBatchMax)
+func DrawLotteryTen(userId int, username string) (*LotteryTenResult, error) {
+	wallet, err := GetLotteryWallet(userId)
+	if err != nil {
+		return nil, err
 	}
-	limit := count
-	if count > 0 {
-		wallet, err := GetLotteryWallet(userId)
-		if err != nil {
-			return nil, err
-		}
-		if wallet.Tickets < count {
-			return nil, ErrLotteryNoTickets
-		}
-	} else {
-		limit = LotteryBatchMax
+	if wallet.Tickets < LotteryTenDraws {
+		return nil, ErrLotteryNoTickets
 	}
-	batch := &LotteryBatchResult{Results: make([]*LotteryDrawResult, 0, limit)}
-	for i := 0; i < limit; i++ {
-		result, err := DrawLottery(userId, username)
+	batchId := common.GetUUID()
+	ten := &LotteryTenResult{Results: make([]*LotteryDrawResult, 0, LotteryTenDraws)}
+	for len(ten.Results) < LotteryTenDraws {
+		result, err := drawLottery(userId, username, batchId)
 		if err != nil {
-			if len(batch.Results) == 0 {
+			if len(ten.Results) == 0 {
 				return nil, err
 			}
 			switch {
-			case errors.Is(err, ErrLotteryNoTickets):
 			case errors.Is(err, ErrLotterySoldOut):
-				batch.Stopped = LotteryStopSoldOut
+				ten.Stopped = LotteryStopSoldOut
 			case errors.Is(err, ErrLotteryDisabled):
-				batch.Stopped = LotteryStopDisabled
+				ten.Stopped = LotteryStopDisabled
 			default:
-				batch.Stopped = LotteryStopError
-				common.SysError(fmt.Sprintf("lottery batch draw stopped (userId=%d, done=%d): %s", userId, len(batch.Results), err.Error()))
+				ten.Stopped = LotteryStopError
+				common.SysError(fmt.Sprintf("lottery ten draws stopped (userId=%d, done=%d): %s", userId, len(ten.Results), err.Error()))
 			}
 			break
 		}
-		batch.Results = append(batch.Results, result)
-		batch.Tickets = result.Wallet.Tickets
+		ten.Results = append(ten.Results, result)
+		ten.Tickets = result.Wallet.Tickets
 	}
-	return batch, nil
+	return ten, nil
 }
 
 type LotteryListFilter struct {

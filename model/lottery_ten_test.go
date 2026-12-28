@@ -40,56 +40,55 @@ func requireLotteryBatchState(t *testing.T, u *User, tickets, draws, won int) {
 	require.Equal(t, 1000+won*lotteryAmountToQuota(1), user.Quota)
 }
 
-func TestDrawLotteryBatchTenAndAll(t *testing.T) {
+func TestDrawLotteryTen(t *testing.T) {
 	u := newLotteryBatchUser(t, "batch-ten", 13)
 	addLotteryBatchPrize(t, 20)
 
-	ten, err := DrawLotteryBatch(u.Id, u.Username, 10)
+	ten, err := DrawLotteryTen(u.Id, u.Username)
 	require.NoError(t, err)
 	require.Len(t, ten.Results, 10)
 	require.Equal(t, 3, ten.Tickets)
 	require.Empty(t, ten.Stopped)
 	requireLotteryBatchState(t, u, 3, 10, 10)
 
-	// 不够 10 次：一次都不抽
-	_, err = DrawLotteryBatch(u.Id, u.Username, 10)
-	require.ErrorIs(t, err, ErrLotteryNoTickets)
-	requireLotteryBatchState(t, u, 3, 10, 10)
-
-	all, err := DrawLotteryBatch(u.Id, u.Username, 0)
+	// 同一次十抽批次号相同，单抽没有批次号
+	batchId := ten.Results[0].Draw.BatchId
+	require.Len(t, batchId, 32)
+	var n int64
+	require.NoError(t, DB.Model(&LotteryDraw{}).Where("batch_id = ?", batchId).Count(&n).Error)
+	require.Equal(t, int64(10), n)
+	single, err := DrawLottery(u.Id, u.Username)
 	require.NoError(t, err)
-	require.Len(t, all.Results, 3)
-	require.Empty(t, all.Stopped)
-	requireLotteryBatchState(t, u, 0, 13, 13)
+	require.Empty(t, single.Draw.BatchId)
 
-	_, err = DrawLotteryBatch(u.Id, u.Username, 0)
+	// 不够 10 次：一次都不抽
+	_, err = DrawLotteryTen(u.Id, u.Username)
 	require.ErrorIs(t, err, ErrLotteryNoTickets)
-	_, err = DrawLotteryBatch(u.Id, u.Username, LotteryBatchMax+1)
-	require.Error(t, err)
+	requireLotteryBatchState(t, u, 2, 11, 11)
 }
 
-func TestDrawLotteryBatchStopsWhenSoldOut(t *testing.T) {
-	u := newLotteryBatchUser(t, "batch-soldout", 10)
+func TestDrawLotteryTenStopsWhenSoldOut(t *testing.T) {
+	u := newLotteryBatchUser(t, "batch-soldout", 14)
 	addLotteryBatchPrize(t, 4)
 
-	batch, err := DrawLotteryBatch(u.Id, u.Username, 10)
+	ten, err := DrawLotteryTen(u.Id, u.Username)
 	require.NoError(t, err)
-	require.Len(t, batch.Results, 4)
-	require.Equal(t, LotteryStopSoldOut, batch.Stopped)
-	require.Equal(t, 6, batch.Tickets)
-	requireLotteryBatchState(t, u, 6, 4, 4)
+	require.Len(t, ten.Results, 4)
+	require.Equal(t, LotteryStopSoldOut, ten.Stopped)
+	require.Equal(t, 10, ten.Tickets)
+	requireLotteryBatchState(t, u, 10, 4, 4)
 
-	_, err = DrawLotteryBatch(u.Id, u.Username, 0)
+	_, err = DrawLotteryTen(u.Id, u.Username)
 	require.ErrorIs(t, err, ErrLotterySoldOut)
-	requireLotteryBatchState(t, u, 6, 4, 4)
+	requireLotteryBatchState(t, u, 10, 4, 4)
 }
 
-// 一直抽中「再抽一次」也不会死循环
-func TestDrawLotteryBatchCapsExtraTickets(t *testing.T) {
-	u := newLotteryBatchUser(t, "batch-again", 1)
+// 返还的次数留在钱包，不会接着抽
+func TestDrawLotteryTenKeepsReturnedTickets(t *testing.T) {
+	u := newLotteryBatchUser(t, "batch-again", 10)
 	require.NoError(t, CreateLotteryPrize(&LotteryPrize{Code: "again", Label: "再抽一次", Weight: 10, ExtraTicket: true, Enabled: true}))
-	batch, err := DrawLotteryBatch(u.Id, u.Username, 0)
+	ten, err := DrawLotteryTen(u.Id, u.Username)
 	require.NoError(t, err)
-	require.Len(t, batch.Results, LotteryBatchMax)
-	require.Equal(t, 1, batch.Tickets)
+	require.Len(t, ten.Results, 10)
+	require.Equal(t, 10, ten.Tickets)
 }

@@ -123,7 +123,9 @@ type LotteryDraw struct {
 	RedemptionId   int     `json:"redemption_id"`
 	RedemptionKey  string  `json:"redemption_key" gorm:"type:varchar(64)"`
 	RedemptionName string  `json:"redemption_name" gorm:"type:varchar(64)"`
-	CreatedAt      int64   `json:"created_at" gorm:"bigint;index"`
+	// BatchId 同一次十抽的记录相同，单抽为空；群播报按它合成一条
+	BatchId   string `json:"batch_id" gorm:"type:varchar(32);index"`
+	CreatedAt int64  `json:"created_at" gorm:"bigint;index"`
 }
 
 func (LotteryDraw) TableName() string { return "lottery_draws" }

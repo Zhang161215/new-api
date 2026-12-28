@@ -1045,10 +1045,17 @@ async function lotteryTransport(url, options = {}) {
     if (bridged) return bridged;
   } catch (err) {
     const status = err?.response?.status || 0;
-    if (status === 401 || embedded) {
+    if (status === 401) {
       const need = new Error('NEED_LOGIN');
-      need.status = status || 401;
+      need.status = 401;
       throw need;
+    }
+    // 断网和服务器报错不能当成没登录
+    if (embedded && status) return { status, body: err.response.data || null };
+    if (embedded) {
+      const offline = new Error('网络连接失败，请稍后再试');
+      offline.status = 0;
+      throw offline;
     }
   }
   const send = async (token) =>
@@ -1242,18 +1249,14 @@ const LotteryClient = {
       drawId: Number(data.draw_id || data.draw?.draw_id) || 0,
     };
   },
-  // count 抽指定次数；all 抽到次数用完（单次最多 DRAW_BATCH_MAX）
-  async drawBatch({ count = 0, all = false }) {
+  // 十抽：次数不够 10 次后端会直接拒绝，一次都不抽
+  async drawTen() {
     if (this.mode !== 'api') {
       const items = [];
-      const limit = all ? DRAW_BATCH_MAX : count;
-      while (items.length < limit && loadState().tickets > 0) items.push(await this.draw());
+      while (items.length < TEN_DRAWS) items.push(await this.draw());
       return { items, tickets: loadState().tickets, stopped: '' };
     }
-    const data = await lotteryRequest('/api/lottery/draw/batch', {
-      method: 'POST',
-      body: JSON.stringify(all ? { all: true } : { count }),
-    });
+    const data = await lotteryRequest('/api/lottery/draw/ten', { method: 'POST' });
     return {
       items: (data.items || []).map((row) => ({
         prizeId: row.prize_code,
@@ -1577,8 +1580,10 @@ const LotteryClient = {
 };
 
 let drawing = false;
-// 一次连抽上限，和后端 LotteryBatchMax 一致
-const DRAW_BATCH_MAX = 50;
+// 十抽的次数，和后端 LotteryTenDraws 一致
+const TEN_DRAWS = 10;
+// 十抽的蓄力时长：和外圈灯珠一圈点满对齐（wheel-v4-fx.js 的 tenCharge）
+const TEN_CHARGE_MS = 2000;
 let wheelAngle = 0;
 let wheelBuiltKey = '';
 // 起转蓄力（先回拉再加速）时长，和 wheel.css 的 lz-w-windup 保持一致
@@ -2321,7 +2326,7 @@ function renderStats(state) {
   syncSoldOutUI(state);
 }
 
-// 转盘下面的剩余次数和连抽按钮
+// 转盘下面的剩余次数和单抽 / 十抽按钮
 function syncDrawBar(busy, tickets) {
   const bar = $('draw-bar');
   if (!bar) return;
@@ -2332,14 +2337,13 @@ function syncDrawBar(busy, tickets) {
   const empty = !guest && !busy && remain < 1;
   bar.hidden = guest;
   setText('bar-tickets', String(remain));
+  const one = $('draw-one');
+  one.hidden = empty;
+  one.disabled = blocked || remain < 1;
   const ten = $('draw-ten');
   ten.hidden = empty;
-  ten.disabled = blocked || remain < 10;
-  ten.title = remain < 10 ? '满 10 次可用' : '';
-  const all = $('draw-all');
-  all.hidden = empty;
-  all.disabled = blocked || remain < 2;
-  all.textContent = remain > 1 ? `一键连抽 ${Math.min(remain, DRAW_BATCH_MAX)} 次` : '一键连抽';
+  ten.disabled = blocked || remain < TEN_DRAWS;
+  ten.textContent = !busy && remain > 0 && remain < TEN_DRAWS ? `十抽（差 ${TEN_DRAWS - remain} 次）` : '十抽';
   $('bar-topup').hidden = !empty;
 }
 
@@ -2422,7 +2426,8 @@ function startWheelSpin() {
   return true;
 }
 
-async function spinTo(prize, { alreadyPlaying = false } = {}) {
+// instant：不演减速，直接停到位（十抽由翻牌揭晓，转盘在弹窗后面摆好即可）
+async function spinTo(prize, { alreadyPlaying = false, instant = false } = {}) {
   const list = prizes();
   const index = Math.max(0, list.findIndex((item) => item.id === prize.id));
   if (!wheelFace()) buildWheel();
@@ -2430,11 +2435,12 @@ async function spinTo(prize, { alreadyPlaying = false } = {}) {
   if (!face) return;
   const n = Math.max(1, list.length);
   const targetMod = ((-((index + 0.5) * (360 / n))) % 360 + 360) % 360;
-  if (prefersReducedMotion()) {
+  if (instant || prefersReducedMotion()) {
     freezeWheelFace();
     wheelAngle = targetMod;
     face.style.setProperty('--from', `${wheelAngle}deg`);
     face.style.transform = `rotate(${wheelAngle}deg)`;
+    window.LotteryFx?.spinEnd();
     return;
   }
   if (!alreadyPlaying) startWheelSpin();
@@ -2548,9 +2554,9 @@ function openResult(prize, result = {}) {
     chip.hidden = !jackpot;
     chip.textContent = Number(prize.quota) >= 10 ? '头奖' : '大奖';
   }
-  const batchList = $('result-batch');
-  if (batchList) batchList.hidden = true;
-  dialog.classList.remove('is-batch');
+  const tenList = $('result-ten');
+  if (tenList) tenList.hidden = true;
+  dialog.classList.remove('is-ten', 'is-revealing');
   const code = result.redemptionKey || '';
   const codeBtn = $('result-code-btn');
   const codeText = $('result-code-text');
@@ -2585,53 +2591,42 @@ function openResult(prize, result = {}) {
   ($('result-redeem')?.hidden === false ? $('result-redeem') : $('result-close')).focus();
 }
 
-// 连抽结果：总额 + 每一抽的明细
-function openBatchResult(batch, title) {
+// 十抽揭晓：先发 10 张牌，再逐张翻开、总额跟着涨；翻完才显示入账和统计
+let skipTenReveal = null;
+let tenRevealedAt = 0;
+
+function tenCard(row, index) {
+  const { kind } = wheelSliceStyle({ quota: row.awardedQuota, extraTicket: row.extraTicket, tier: row.awardedQuota > 0 || row.extraTicket ? '' : 'miss' }, 0);
+  const text = row.awardedQuota > 0 ? formatMoney(row.awardedQuota) : row.extraTicket ? '再来一次' : '未中奖';
+  const li = document.createElement('li');
+  li.className = `v4-ten-card is-${row.awardedQuota >= 3 ? kind : row.awardedQuota > 0 ? 'win' : kind}`;
+  li.style.setProperty('--i', String(index));
+  li.innerHTML = `<span class="v4-ten-inner">
+      <span class="v4-ten-back" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor">${wheelGlyphPath('legend')}</svg></span>
+      <span class="v4-ten-face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${wheelGlyphPath(kind)}</svg><b>${escapeHtml(text)}</b></span>
+    </span>`;
+  return li;
+}
+
+async function openTenResult({ items, stopped }) {
   const modal = $('result-modal');
-  const list = $('result-batch');
+  const list = $('result-ten');
   if (!modal || !list) return;
-  const { items } = batch;
   const sum = (rows) => Number(rows.reduce((n, row) => n + row.awardedQuota, 0).toFixed(2));
   const won = items.filter((row) => row.awardedQuota > 0);
   const again = items.filter((row) => row.extraTicket).length;
-  const miss = items.length - won.length - again;
   const pending = won.filter((row) => row.redemptionKey && !row.redeemed);
-  const total = sum(won);
+  const tone = won.some((row) => row.awardedQuota >= 3) ? 'is-jackpot' : won.length ? 'is-win' : 'is-miss';
   const dialog = modal.querySelector('.lz-dialog');
   dialog.classList.remove('is-win', 'is-miss', 'is-jackpot');
-  dialog.classList.add('is-batch', won.some((row) => row.awardedQuota >= 3) ? 'is-jackpot' : won.length ? 'is-win' : 'is-miss');
-  $('result-kicker').textContent = `${title} · 共 ${items.length} 抽`;
-  $('result-title').textContent = total > 0 ? `+${formatMoney(total)}` : '这次没中额度';
+  dialog.classList.add('is-ten', 'is-revealing');
+  $('result-kicker').textContent = items.length < TEN_DRAWS ? `十抽 · 抽了 ${items.length} 次` : '十抽';
   $('res-icon-wrap').innerHTML = '';
   $('result-chip').hidden = true;
-  // 十抽以内逐抽列出；再多就按奖项汇总，不用滚动也能看全
-  const tiles = items.map((row) => ({
-    rank: drawRank(row),
-    tone: row.awardedQuota >= 3 ? 'is-top' : row.awardedQuota > 0 ? 'is-win' : row.extraTicket ? 'is-again' : 'is-miss',
-    text: row.awardedQuota > 0 ? formatMoney(row.awardedQuota) : row.extraTicket ? '再来一次' : '未中奖',
-    count: 1,
-  }));
-  const grouped = items.length > 10;
-  const groups = new Map();
-  if (grouped) {
-    tiles.forEach((tile) => {
-      const same = groups.get(tile.text);
-      if (same) same.count += 1;
-      else groups.set(tile.text, tile);
-    });
-  }
-  const shown = grouped ? [...groups.values()].sort((x, y) => y.rank - x.rank) : tiles;
-  list.classList.toggle('is-grouped', grouped);
-  list.replaceChildren(
-    ...shown.map((tile) => {
-      const li = document.createElement('li');
-      li.className = tile.tone;
-      li.textContent = grouped ? `${tile.text} × ${tile.count}` : tile.text;
-      return li;
-    }),
-  );
+  const cards = items.map(tenCard);
+  list.replaceChildren(...cards);
   list.hidden = false;
-  list.scrollTop = 0;
+
   const canRedeem = pending.length > 0 && LotteryClient.mode === 'api';
   setResultCodeState({ code: false, credit: won.length > pending.length, redeem: canRedeem });
   $('result-credit-amount').textContent = formatMoney(sum(won) - sum(pending));
@@ -2640,20 +2635,58 @@ function openBatchResult(batch, title) {
   redeemBtn.dataset.drawIds = pending.map((row) => row.drawId).join(',');
   redeemBtn.disabled = false;
   redeemBtn.textContent = `兑换 ${pending.length} 张到余额`;
-  const parts = [`中奖 ${won.length} 次`, `未中奖 ${miss} 次`];
+  const parts = [`中奖 ${won.length} 次`, `未中奖 ${items.length - won.length - again} 次`];
   if (again) parts.push(`返还次数 ${again} 次`);
   const stop = {
     sold_out: '奖品抽空了，没抽的次数还在。',
     disabled: '活动已关闭，没抽的次数还在。',
     error: '中途出错，没抽的次数还在。',
-  }[batch.stopped];
+  }[stopped];
   $('result-desc').textContent = `${parts.join('，')}。${stop || ''}`;
+
+  let skipped = prefersReducedMotion();
+  const skip = new Promise((resolve) => {
+    skipTenReveal = () => {
+      skipped = true;
+      resolve();
+    };
+  });
+  const pause = (ms) => (skipped ? null : Promise.race([wait(ms), skip]));
+  const title = $('result-title');
+  const closeBtn = $('result-close');
+  title.textContent = formatMoney(0);
+  closeBtn.textContent = '全部翻开';
   modal.hidden = false;
-  (canRedeem ? redeemBtn : $('result-close')).focus();
+  closeBtn.focus();
+
+  await pause(380 + cards.length * 45);
+  let total = 0;
+  for (let i = 0; i < cards.length; i += 1) {
+    const big = items[i].awardedQuota >= 3;
+    if (big && !skipped) {
+      cards[i].classList.add('is-charging');
+      await pause(620);
+    }
+    cards[i].classList.remove('is-charging');
+    cards[i].classList.add('is-open');
+    if (!skipped) window.LotteryFx?.tenFlip(i, big ? 'top' : drawRank(items[i]) > 0 ? 'win' : 'miss');
+    total = Number((total + items[i].awardedQuota).toFixed(2));
+    if (total > 0) title.textContent = `+${formatMoney(total)}`;
+    await pause(big ? 620 : 190);
+  }
+  await pause(260);
+  if (!(total > 0)) title.textContent = '这次没中额度';
+  dialog.classList.remove('is-revealing');
+  dialog.classList.add(tone);
+  closeBtn.textContent = '继续抽取';
+  skipTenReveal = null;
+  tenRevealedAt = performance.now();
+  window.LotteryFx?.tenFinish(tone);
+  (canRedeem ? redeemBtn : closeBtn).focus();
 }
 
-// 连抽里没自动入账的码，逐张兑换；失败的留在按钮上可以重试
-async function redeemBatch(btn) {
+// 十抽里没自动入账的码，逐张兑换；失败的留在按钮上可以重试
+async function redeemTen(btn) {
   const ids = btn.dataset.drawIds.split(',').map(Number).filter(Boolean);
   btn.disabled = true;
   const left = [];
@@ -2715,7 +2748,7 @@ function showResultPending(code, canRedeem) {
 async function onResultRedeem() {
   const btn = $('result-redeem');
   if (btn?.dataset.drawIds && !btn.disabled) {
-    await redeemBatch(btn);
+    await redeemTen(btn);
     return;
   }
   const drawId = Number(btn?.dataset.drawId);
@@ -2784,14 +2817,20 @@ async function onCopyClick(event) {
 }
 
 function closeResult() {
+  // 翻牌途中先全部翻开；刚翻完那一下连点不算关闭
+  if (skipTenReveal) {
+    skipTenReveal();
+    return;
+  }
+  if (performance.now() - tenRevealedAt < 500) return;
   const modal = $('result-modal');
   if (modal) modal.hidden = true;
   clearJackpotFx();
   window.LotteryFx?.clearLand?.();
 }
 
-// batch 为空是单抽；{ count: 10 } 或 { all: true } 是连抽，转一次停在这批里最好的奖
-async function onDraw(batch = null) {
+// 单抽看转盘停在哪；十抽转盘只负责蓄力，结果由翻牌揭晓
+async function onDraw(ten = false) {
   if (drawing) return;
   const snapshot = readState();
   if (isActivityClosed(snapshot)) {
@@ -2809,8 +2848,8 @@ async function onDraw(batch = null) {
     setBusy(false, snapshot.tickets);
     return;
   }
-  if (snapshot.tickets < (batch?.count || 1)) {
-    showDrawHint(batch ? `十连抽需要 ${batch.count} 次` : '次数不足，充值可获得抽奖次数');
+  if (snapshot.tickets < (ten ? TEN_DRAWS : 1)) {
+    showDrawHint(ten ? `十抽需要 ${TEN_DRAWS} 次` : '次数不足，充值可获得抽奖次数');
     setBusy(false, snapshot.tickets);
     return;
   }
@@ -2825,15 +2864,31 @@ async function onDraw(batch = null) {
   bumpDrawButton();
   window.LotteryFx?.pulse(1);
   setBusy(true, snapshot.tickets);
-  const cost = batch ? batch.count || Math.min(snapshot.tickets, DRAW_BATCH_MAX) : 1;
+  const cost = ten ? TEN_DRAWS : 1;
   window.LotteryFx?.spend(cost);
   setText('bar-tickets', String(Math.max(0, snapshot.tickets - cost)));
   const spinning = startWheelSpin();
+  const charged = ten && spinning ? wait(TEN_CHARGE_MS) : null;
+  if (ten) window.LotteryFx?.tenCharge(TEN_CHARGE_MS);
   try {
-    const done = batch ? await LotteryClient.drawBatch(batch) : null;
-    const result = done
-      ? done.items.reduce((best, row) => (drawRank(row) > drawRank(best) ? row : best))
-      : await LotteryClient.draw();
+    if (ten) {
+      const done = await LotteryClient.drawTen();
+      // 已经抽完了，状态没刷出来也照样揭晓
+      const fresh = await LotteryClient.getState().catch(() => null);
+      await charged;
+      window.LotteryFx?.tenFlash();
+      const best = done.items.reduce((top, row) => (drawRank(row) > drawRank(top) ? row : top));
+      await spinTo(prizes().find((item) => item.id === best.prizeId) || prizes()[0], { instant: true });
+      syncWheelPrizes();
+      if (fresh) {
+        renderStats(fresh);
+        renderHistory(fresh.history);
+      }
+      await openTenResult(done);
+      setBusy(false, fresh ? fresh.tickets : done.tickets);
+      return;
+    }
+    const result = await LotteryClient.draw();
     const list = prizes();
     const prize = list.find((item) => item.id === result.prizeId);
     if (!prize) throw new Error('NO_PRIZE');
@@ -2851,14 +2906,14 @@ async function onDraw(batch = null) {
     syncWheelPrizes();
     renderStats(fresh);
     renderHistory(fresh.history);
-    if (done) openBatchResult(done, batch.all ? '一键连抽' : '十连抽');
-    else openResult(prize, result);
+    openResult(prize, result);
     setBusy(false, fresh.tickets);
   } catch (err) {
     if (spinning) freezeWheelFace();
     window.LotteryFx?.spinEnd();
-    // 连抽可能已经抽了一部分（比如断网没收到结果），重新拉一次真实次数和记录
-    const fresh = batch ? await LotteryClient.getState().catch(() => null) : null;
+    if (ten) window.LotteryFx?.clearLand();
+    // 十抽可能已经抽了一部分（比如断网没收到结果），重新拉一次真实次数和记录
+    const fresh = ten ? await LotteryClient.getState().catch(() => null) : null;
     if (fresh) {
       renderStats(fresh);
       renderHistory(fresh.history);
@@ -2885,6 +2940,7 @@ async function onDraw(batch = null) {
         hint.hidden = false;
         hint.textContent = '请先登录后再抽奖';
       }
+      showDrawHint('登录已失效，请重新登录');
     } else if (err.message !== 'NO_TICKETS' && err.message !== 'NO_PRIZE') {
       const hint = $('auth-hint');
       if (hint) {
@@ -3365,8 +3421,8 @@ async function bootWheel() {
   if (inConsoleIframe()) window.parent.__newapiLotteryReady?.();
 
   on('draw-btn', 'click', () => onDraw());
-  on('draw-ten', 'click', () => onDraw({ count: 10 }));
-  on('draw-all', 'click', () => onDraw({ all: true }));
+  on('draw-one', 'click', () => onDraw());
+  on('draw-ten', 'click', () => onDraw(true));
   on('stock-stamp', 'click', (event) => {
     if (event.target.closest('a')) return;
     const live = readState();

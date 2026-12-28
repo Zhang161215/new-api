@@ -327,37 +327,23 @@ func DrawLottery(c *gin.Context) {
 	})
 }
 
-// DrawLotteryBatch 连抽：{"count":10} 抽 10 次，{"all":true} 抽到次数用完（单次最多 50）。
-func DrawLotteryBatch(c *gin.Context) {
+// DrawLotteryTen 十抽：次数不够 10 次一次都不抽。
+func DrawLotteryTen(c *gin.Context) {
 	userId := lotteryUserID(c)
 	if userId <= 0 {
 		common.ApiErrorMsg(c, "请先登录")
 		return
 	}
-	var req struct {
-		Count int  `json:"count"`
-		All   bool `json:"all"`
-	}
-	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
-		common.ApiErrorMsg(c, "参数错误")
-		return
-	}
-	if req.All {
-		req.Count = 0
-	} else if req.Count <= 0 {
-		common.ApiErrorMsg(c, "请选择连抽次数")
-		return
-	}
-	batch, err := model.DrawLotteryBatch(userId, lotteryUsername(c), req.Count)
+	ten, err := model.DrawLotteryTen(userId, lotteryUsername(c))
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	items := make([]gin.H, 0, len(batch.Results))
-	for _, result := range batch.Results {
+	items := make([]gin.H, 0, len(ten.Results))
+	for _, result := range ten.Results {
 		items = append(items, drawWithRedeemed(lotteryDrawDTO(*result.Draw, true), result))
 	}
-	common.ApiSuccess(c, gin.H{"items": items, "tickets": batch.Tickets, "stopped": batch.Stopped})
+	common.ApiSuccess(c, gin.H{"items": items, "tickets": ten.Tickets, "stopped": ten.Stopped})
 }
 
 func drawWithRedeemed(item gin.H, result *model.LotteryDrawResult) gin.H {

@@ -274,6 +274,21 @@
     }, interval);
   }
 
+  // 十抽蓄力：金灯从 12 点起一圈点满，点满后整圈闪
+  function chargeBulbs(ms) {
+    window.clearInterval(ledTimer);
+    const bulbs = [...document.querySelectorAll('.v4-bulb')];
+    if (!bulbs.length || reducedMotion()) return;
+    const step = (ms * 0.85) / bulbs.length;
+    let lit = 0;
+    bulbs.forEach((el) => el.classList.remove('is-gold', 'is-cyan'));
+    ledTimer = window.setInterval(() => {
+      lit += 1;
+      if (lit <= bulbs.length) bulbs[lit - 1].classList.add('is-gold');
+      else bulbs.forEach((el) => el.classList.toggle('is-gold', lit % 2 === 0));
+    }, step);
+  }
+
   // ================= 物理拨片 + 撞钉火花 + 速度线与动态模糊 =================
   const spinWatch = {
     raf: 0,
@@ -360,7 +375,7 @@
   }
 
   // ================= 礼花 Canvas =================
-  function burstConfetti(isJackpot) {
+  function burstConfetti(isJackpot, over = false) {
     if (reducedMotion()) return;
     const canvas = document.getElementById('confetti-canvas');
     const host = stage();
@@ -384,7 +399,8 @@
       ? ['#f59e0b', '#fbbf24', '#2563eb', '#06b6d4', '#ec4899', '#8b5cf6']
       : ['#2563eb', '#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b'];
 
-    const count = isJackpot ? 110 : 52;
+    canvas.classList.toggle('is-over', over);
+    const count = (isJackpot ? 110 : 52) + (over ? 40 : 0);
     const parts = Array.from({ length: count }, () => {
       const a = Math.random() * Math.PI * 2;
       const sp = (isJackpot ? 6 : 4) + Math.random() * (isJackpot ? 11 : 7.5);
@@ -402,16 +418,20 @@
       };
     });
 
-    function tick() {
+    // 按时间推进，120Hz 屏上不会快一倍
+    let prev = 0;
+    function tick(now) {
+      const k = prev ? Math.min(3, (now - prev) / 16.7) : 1;
+      prev = now;
       ctx.clearRect(0, 0, w, h);
       let alive = false;
       for (const p of parts) {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.22;
-        p.vx *= 0.986;
-        p.rot += p.vrot;
-        p.life -= isJackpot ? 0.013 : 0.017;
+        p.x += p.vx * k;
+        p.y += p.vy * k;
+        p.vy += 0.22 * k;
+        p.vx *= 0.986 ** k;
+        p.rot += p.vrot * k;
+        p.life -= (isJackpot ? 0.013 : 0.017) * (over ? 0.7 : 1) * k;
         if (p.life > 0) {
           alive = true;
           ctx.save();
@@ -430,7 +450,10 @@
         }
       }
       if (alive) requestAnimationFrame(tick);
-      else ctx.clearRect(0, 0, w, h);
+      else {
+        ctx.clearRect(0, 0, w, h);
+        canvas.classList.remove('is-over');
+      }
     }
     requestAnimationFrame(tick);
   }
@@ -460,6 +483,7 @@
 
   // ================= 暴露标准 LotteryFx API =================
   function clearLand() {
+    endCharge();
     document.getElementById('wheel-spotlight')?.classList.remove('is-on');
     wheelStage()?.classList.remove('is-jackpot', 'is-fast');
     stage()?.classList.remove('is-jackpot-mode');
@@ -531,6 +555,66 @@
     return new Promise((r) => window.setTimeout(r, 420));
   }
 
+  // ================= 十抽 =================
+  function tone(freq, { at = 0, len = 0.3, gain = 0.07, type = 'sine', to = 0 } = {}) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime + at;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (to) osc.frequency.exponentialRampToValueAtTime(to, now + len);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(gain, now + Math.min(0.03, len / 3));
+    g.gain.exponentialRampToValueAtTime(0.0008, now + len);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + len + 0.02);
+  }
+
+  let tenWaves = [];
+  function tenCharge(ms = 2000) {
+    if (reducedMotion()) return;
+    wheelStage()?.classList.add('is-ten-charge');
+    chargeBulbs(ms);
+    // 能量波越来越密
+    tenWaves = [0.2, 0.45, 0.65, 0.8, 0.92].map((k) => window.setTimeout(() => emitShockwave('#f59e0b', 1), ms * k));
+    tone(160, { len: ms / 1000, gain: 0.05, type: 'triangle', to: 900 });
+  }
+
+  function endCharge() {
+    tenWaves.forEach((id) => window.clearTimeout(id));
+    tenWaves = [];
+    wheelStage()?.classList.remove('is-ten-charge');
+  }
+
+  function tenFlash() {
+    endCharge();
+    runBulbs('jackpot');
+    if (reducedMotion()) return;
+    const el = document.createElement('div');
+    el.className = 'v4-ten-flash';
+    el.addEventListener('animationend', () => el.remove());
+    stage()?.append(el);
+    tone(1200, { len: 0.4, gain: 0.05, to: 300 });
+  }
+
+  // 每翻一张音高升一级；大奖用和弦，没中只有一声轻响
+  const TEN_SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98, 1760];
+  function tenFlip(index, kind) {
+    if (kind === 'top') playWinChime(true);
+    else if (kind === 'win') tone(TEN_SCALE[index % TEN_SCALE.length], { len: 0.34 });
+    else tone(300, { len: 0.1, gain: 0.04, type: 'triangle' });
+  }
+
+  function tenFinish(result) {
+    if (result === 'is-miss') return;
+    playWinChime(result === 'is-jackpot');
+    burstConfetti(result === 'is-jackpot', true);
+  }
+
   function pulse(strength = 1) {
     if (strength >= 2) emitShockwave('#f59e0b', 2);
     else if (strength > 0) emitShockwave('#2563eb', 1);
@@ -548,5 +632,5 @@
     boot();
   }
 
-  window.LotteryFx = { pulse, spinStart, spinEnd, landOn, clearLand, spend, unspend, showDelta };
+  window.LotteryFx = { pulse, spinStart, spinEnd, landOn, clearLand, spend, unspend, showDelta, tenCharge, tenFlash, tenFlip, tenFinish };
 })();

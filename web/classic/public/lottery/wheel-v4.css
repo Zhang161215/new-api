@@ -1340,7 +1340,7 @@ body.v4-body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 剩余次数 + 连抽 */
+/* 剩余次数 + 单抽 / 十抽 */
 .v4-draw-bar {
   position: relative;
   z-index: 9;
@@ -1353,7 +1353,7 @@ body.v4-body {
 }
 .v4-draw-bar[hidden],
 .v4-bar-btn[hidden],
-.v4-batch-list[hidden] { display: none; }
+.v4-ten-list[hidden] { display: none; }
 .v4-draw-left {
   margin-right: 6px;
   font-size: 14px;
@@ -1398,37 +1398,147 @@ body.v4-body {
   cursor: not-allowed;
 }
 
-/* 连抽明细 */
-.v4-modal-card.is-batch { max-width: 440px; }
-.v4-modal-card.is-batch .v4-res-icon-wrap { display: none; }
-.v4-batch-list {
+/* ---- 十抽：蓄力 ---- */
+.v4-wheel-stage.is-ten-charge { animation: v4TenSwell 2s cubic-bezier(0.5, 0, 0.7, 1) both; }
+@keyframes v4TenSwell {
+  0% { transform: scale(1); }
+  12% { transform: scale(0.97); }
+  88% { transform: scale(1.03); }
+  100% { transform: scale(1.05); }
+}
+.v4-ten-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #fffbeb;
+  pointer-events: none;
+  animation: v4TenFlash 0.62s ease-out both;
+}
+@keyframes v4TenFlash {
+  0% { opacity: 0; }
+  18% { opacity: 0.96; }
+  100% { opacity: 0; }
+}
+/* 揭晓时礼花要盖在弹窗上面 */
+#confetti-canvas.is-over { z-index: 61; }
+
+/* ---- 十抽：翻牌 ---- */
+.v4-modal-card.is-ten { max-width: 560px; }
+.v4-modal-card.is-ten .v4-res-icon-wrap { display: none; }
+.v4-modal-card.is-ten .v4-res-title { font-size: 42px; }
+.v4-modal-card.is-ten.is-revealing .v4-res-credit,
+.v4-modal-card.is-ten.is-revealing .v4-res-desc,
+.v4-modal-card.is-ten.is-revealing #result-redeem { visibility: hidden; }
+.v4-ten-list {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 18px 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  max-height: 232px;
-  overflow-y: auto;
+  gap: 10px;
 }
-.v4-batch-list li {
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.v4-ten-card {
+  position: relative;
+  height: 112px;
+  perspective: 700px;
+  animation: v4TenDeal 0.38s cubic-bezier(0.2, 0.8, 0.3, 1.1) calc(var(--i) * 45ms) both;
+}
+@keyframes v4TenDeal {
+  from { opacity: 0; transform: translateY(-46px) scale(0.6) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+.v4-ten-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.3, 0.7, 0.3, 1.15);
+}
+.v4-ten-card.is-open .v4-ten-inner { transform: rotateY(180deg); }
+.v4-ten-back,
+.v4-ten-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.v4-ten-back {
+  background: #1e40af;
+  color: #fcd34d;
+  border: 2px solid #1e3a8a;
+  box-shadow: inset 0 0 0 3px #1e40af, inset 0 0 0 4px rgba(252, 211, 77, 0.6);
+}
+.v4-ten-back svg { width: 28px; height: 28px; }
+.v4-ten-face {
+  transform: rotateY(180deg);
+  border: 1px solid #dbe3ee;
   background: #f1f5f9;
   color: #64748b;
 }
-.v4-batch-list.is-grouped { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.v4-batch-list li.is-win { background: #dbeafe; color: #1d4ed8; }
-.v4-batch-list li.is-top { background: #fde68a; color: #92400e; }
-.v4-batch-list li.is-again { background: #d1fae5; color: #047857; }
-.v4-batch-list li.is-miss,
-.v4-batch-list li.is-again { font-size: 12px; font-weight: 600; }
+.v4-ten-face svg { width: 26px; height: 26px; }
+.v4-ten-face b {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.v4-ten-card.is-miss .v4-ten-face b,
+.v4-ten-card.is-bonus .v4-ten-face b { font-size: 13px; font-weight: 700; }
+.v4-ten-card.is-win .v4-ten-face { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; }
+.v4-ten-card.is-bonus .v4-ten-face { background: #d1fae5; border-color: #86efac; color: #047857; }
+.v4-ten-card.is-rare .v4-ten-face { background: #4338ca; border-color: #fcd34d; color: #ffffff; }
+.v4-ten-card.is-legend .v4-ten-face { background: #172554; border-color: #fbbf24; color: #fde047; }
+.v4-ten-card.is-rare .v4-ten-face svg { color: #fde047; }
+.v4-ten-card.is-legend .v4-ten-face svg { fill: currentColor; }
+.v4-ten-card.is-rare .v4-ten-face b,
+.v4-ten-card.is-legend .v4-ten-face b { font-size: 17px; }
+/* 大奖翻开前先抖、发光，翻开后光圈留住 */
+.v4-ten-card.is-charging { z-index: 2; animation: v4TenCharge 0.62s ease-in both; }
+.v4-ten-card.is-charging .v4-ten-back { box-shadow: 0 0 0 3px #fbbf24, 0 0 26px 6px rgba(251, 191, 36, 0.85); }
+@keyframes v4TenCharge {
+  0% { transform: scale(1); }
+  20% { transform: scale(1.04) rotate(-2deg); }
+  40% { transform: scale(1.06) rotate(2.5deg); }
+  60% { transform: scale(1.09) rotate(-3deg); }
+  80% { transform: scale(1.11) rotate(3deg); }
+  100% { transform: scale(1.14); }
+}
+.v4-ten-card.is-open.is-rare,
+.v4-ten-card.is-open.is-legend { z-index: 2; animation: v4TenPop 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes v4TenPop {
+  0% { transform: scale(1.14); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.v4-ten-card.is-open.is-rare .v4-ten-face,
+.v4-ten-card.is-open.is-legend .v4-ten-face { animation: v4TenGlow 1.3s ease-in-out infinite alternate; }
+@keyframes v4TenGlow {
+  from { box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.5), 0 0 8px rgba(251, 191, 36, 0.35); }
+  to { box-shadow: 0 0 0 2px #fbbf24, 0 0 20px rgba(251, 191, 36, 0.8); }
+}
+@media (max-width: 560px) {
+  .v4-modal-card.is-ten { padding: 22px 14px 16px; }
+  .v4-ten-list { gap: 6px; }
+  .v4-ten-card { height: 84px; }
+  .v4-ten-back svg,
+  .v4-ten-face svg { width: 20px; height: 20px; }
+  .v4-ten-face b { font-size: 13px; }
+  .v4-ten-card.is-miss .v4-ten-face b,
+  .v4-ten-card.is-bonus .v4-ten-face b { font-size: 11px; }
+  .v4-ten-card.is-rare .v4-ten-face b,
+  .v4-ten-card.is-legend .v4-ten-face b { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v4-wheel-stage.is-ten-charge,
+  .v4-ten-card,
+  .v4-ten-card.is-open .v4-ten-face { animation: none !important; }
+  .v4-ten-inner { transition: none; }
+}
 
 .v4-draw-status {
   margin: 8px 0 0;

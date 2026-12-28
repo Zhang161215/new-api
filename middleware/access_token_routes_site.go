@@ -11,7 +11,7 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/lottery/history":           accessTokenScopeRule("wallet:read"),
 	"GET /api/lottery/tickets":           accessTokenScopeRule("wallet:read"),
 	"POST /api/lottery/draw":             accessTokenScopeRule("wallet:write"),
-	"POST /api/lottery/draw/batch":       accessTokenScopeRule("wallet:write"),
+	"POST /api/lottery/draw/ten":         accessTokenScopeRule("wallet:write"),
 	"POST /api/lottery/draws/:id/redeem": accessTokenScopeRule("wallet:write"),
 	"POST /api/lottery/notice/ack":       accessTokenScopeRule("wallet:write"),
 
