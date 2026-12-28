@@ -1370,15 +1370,15 @@ body.v4-body {
 /* 和转盘同一套材质：香槟金包边 + 珍珠面 / 蓝晶面，底边留厚度，按下去会沉 */
 .v4-draw-btn {
   position: relative;
-  width: 172px;
-  height: 58px;
-  padding: 3px;
+  width: 130px;
+  height: 42px;
+  padding: 2px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 13px;
   background: linear-gradient(160deg, #fff4d2 0%, #dcae5c 26%, #fbe8b6 48%, #b07c30 76%, #f1d08a 100%);
   box-shadow:
-    0 5px 0 #8a5f22,
-    0 12px 20px -4px rgba(15, 23, 42, 0.38),
+    0 3px 0 #8a5f22,
+    0 8px 14px -4px rgba(15, 23, 42, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
   font: inherit;
   text-decoration: none;
@@ -1390,10 +1390,10 @@ body.v4-body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 7px;
   width: 100%;
   height: 100%;
-  border-radius: 15px;
+  border-radius: 11px;
   overflow: hidden;
 }
 /* 两侧铆钉，和转盘外圈的金珠呼应 */
@@ -1402,13 +1402,13 @@ body.v4-body {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 11px 50%, #fff7dd 0 1px, #e0b050 2px 3px, rgba(74, 49, 12, 0.55) 3.6px 4px, transparent 4.6px),
-    radial-gradient(circle at calc(100% - 11px) 50%, #fff7dd 0 1px, #e0b050 2px 3px, rgba(74, 49, 12, 0.55) 3.6px 4px, transparent 4.6px);
+    radial-gradient(circle at 8px 50%, #fff7dd 0 .6px, #e0b050 1.4px 2px, rgba(74, 49, 12, 0.55) 2.5px 2.8px, transparent 3.3px),
+    radial-gradient(circle at calc(100% - 8px) 50%, #fff7dd 0 .6px, #e0b050 1.4px 2px, rgba(74, 49, 12, 0.55) 2.5px 2.8px, transparent 3.3px);
 }
 .v4-draw-btn b {
   position: relative;
   font-family: 'Maple Mono NF CN', 'PingFang SC', monospace;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.06em;
   white-space: nowrap;
@@ -1417,13 +1417,13 @@ body.v4-body {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
+  gap: 3px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.v4-draw-cost svg { width: 19px; height: 14px; transform: rotate(-10deg); }
+.v4-draw-cost svg { width: 16px; height: 12px; transform: rotate(-10deg); }
 .v4-draw-cost em { font-style: normal; }
 .v4-draw-btn.is-pearl .v4-draw-face {
   background: linear-gradient(180deg, #ffffff 0%, #f4f7fc 46%, #d9e2ef 54%, #eef3fa 100%);
@@ -1455,7 +1455,7 @@ body.v4-body {
 }
 .v4-draw-btn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
 .v4-draw-btn:active:not(:disabled) {
-  transform: translateY(4px);
+  transform: translateY(2px);
   box-shadow: 0 1px 0 #8a5f22, 0 4px 8px -2px rgba(15, 23, 42, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 .v4-draw-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
@@ -1532,7 +1532,7 @@ body.v4-body {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
-.v4-ten-back { background: url('./assets/ui/card-back.webp?v=c1') center / 100% 100% no-repeat; }
+.v4-ten-back { background: url('./assets/ui/card-back.webp?v=c2') center / 100% 100% no-repeat; }
 .v4-ten-face {
   transform: rotateY(180deg);
   border: 2px solid #cbd5e1;
@@ -2128,7 +2128,7 @@ body.v4-body {
   .v4-odds-rate { width: 100%; padding: 0; border: 0; text-align: center; }
   .v4-draw-bar { width: 100%; flex-wrap: wrap; margin-top: 26px; }
   .v4-draw-left { width: 100%; margin: 0; text-align: center; }
-  .v4-draw-btn { flex: 1 1 0; min-width: 0; }
+  .v4-draw-btn { flex: 0 1 150px; min-width: 0; height: 46px; }
   .v4-draw-face { gap: 7px; }
 }
 
