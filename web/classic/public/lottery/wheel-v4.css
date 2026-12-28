@@ -1280,13 +1280,13 @@ body.v4-body {
   position: relative;
   z-index: 9;
   margin-top: 14px;
-  width: 100%;
-  max-width: 560px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   padding: 6px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.84);
@@ -1306,12 +1306,26 @@ body.v4-body {
   list-style: none;
   margin: 0;
   padding: 0;
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 5px;
 }
+/* 两行：左侧中奖率占满高度，右侧奖项平分两排、列对齐 */
+.v4-odds-bar.is-two { border-radius: 16px; }
+.v4-odds-bar.is-two .v4-odds-rate {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-self: stretch;
+  text-align: center;
+  line-height: 1.6;
+}
+.v4-odds-bar.is-two .v4-odds-list {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), auto);
+}
+.v4-odds-bar.is-two .v4-odds-chip { justify-content: center; }
 .v4-odds-chip {
   display: inline-flex;
   align-items: center;
@@ -1345,6 +1359,9 @@ body.v4-body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+
+/* 概率条不换行，别让它把中栏撑宽 */
+.v4-col-center { min-width: 0; }
 
 /* 剩余次数 + 单抽 / 十抽 */
 .v4-draw-bar {
@@ -2117,7 +2134,7 @@ body.v4-body {
 /* ================= 响应式适配 ================= */
 @media (max-width: 1180px) {
   .v4-main {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     max-width: 620px;
     padding: 8px 18px 40px;
   }
@@ -2138,8 +2155,10 @@ body.v4-body {
   .v4-login-form input { flex: 1 1 0; min-width: 0; width: auto; }
   .v4-wordmark-svg { height: 40px; }
   .v4-star { width: 16px; height: 16px; }
-  .v4-odds-bar { border-radius: 16px; }
-  .v4-odds-rate { width: 100%; padding: 0; border: 0; text-align: center; }
+  .v4-odds-bar.is-two { gap: 7px; padding: 7px 8px; }
+  .v4-odds-bar.is-two .v4-odds-rate { padding-right: 7px; }
+  .v4-odds-bar.is-two .v4-odds-list { gap: 5px 4px; }
+  .v4-odds-bar.is-two .v4-odds-chip { gap: 3px; padding: 2px 5px; }
   .v4-draw-bar { width: 100%; flex-wrap: wrap; margin-top: 26px; }
   .v4-draw-left { width: 100%; margin: 0; text-align: center; }
   .v4-draw-btn { flex: 0 1 150px; min-width: 0; height: 46px; }

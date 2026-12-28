@@ -1665,6 +1665,19 @@ function formatPrizeOdds(prize, list) {
   return `${Number.isInteger(pct) ? pct : Number(pct.toFixed(1))}%`;
 }
 
+// 概率条放得下就单行，放不下固定两行（奖项平分成上下两排），不留单独一个掉下去
+function fitOddsBar() {
+  const bar = $('odds-bar');
+  const list = $('prize-odds-strip');
+  const rate = $('odds-win-rate');
+  if (!bar || !list || !rate) return;
+  bar.classList.remove('is-two');
+  list.style.setProperty('--cols', String(Math.ceil(list.children.length / 2)));
+  const css = getComputedStyle(bar);
+  const need = rate.offsetWidth + list.offsetWidth + parseFloat(css.columnGap) + parseFloat(css.paddingLeft) * 2 + 2;
+  bar.classList.toggle('is-two', need > bar.parentElement.clientWidth);
+}
+
 function renderWheelOddsStrip() {
   const strip = $('prize-odds-strip');
   const rateEl = $('odds-win-rate');
@@ -1686,7 +1699,7 @@ function renderWheelOddsStrip() {
   });
   if (rateEl) {
     const rounded = Math.round(winRate * 10) / 10;
-    rateEl.textContent = `中奖率 ${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%`;
+    rateEl.innerHTML = `<span>中奖率</span> <span>${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%</span>`;
   }
 
   const order = { legend: 0, rare: 1, uncommon: 2, common: 3, bonus: 4, miss: 5 };
@@ -1717,6 +1730,7 @@ function renderWheelOddsStrip() {
       return li;
     }),
   );
+  fitOddsBar();
 }
 
 function buildHalo(size) {
@@ -3451,7 +3465,9 @@ async function bootWheel() {
   window.addEventListener('resize', () => {
     window.clearTimeout(scheduleSidePanelSync.tid);
     scheduleSidePanelSync.tid = window.setTimeout(scheduleSidePanelSync, 180);
+    fitOddsBar();
   });
+  document.fonts?.ready.then(fitOddsBar);
   const resultModal = $('result-modal');
   if (resultModal) {
     resultModal.addEventListener('click', (event) => {
