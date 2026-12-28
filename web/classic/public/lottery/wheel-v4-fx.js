@@ -444,12 +444,12 @@
     void slot.offsetWidth;
   }
 
-  function spend() {
+  function spend(n = 1) {
     const el = document.querySelector('#me-stats .v4-ticket-num');
     const val = Number(el?.textContent);
-    if (!el || !Number.isFinite(val) || val < 1) return;
-    el.textContent = String(val - 1);
-    showDelta('-1', false);
+    if (!el || !Number.isFinite(val) || val < n) return;
+    el.textContent = String(val - n);
+    showDelta(`-${n}`, false);
   }
 
   function unspend(tickets) {

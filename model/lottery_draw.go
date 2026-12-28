@@ -651,6 +651,66 @@ func DrawLottery(userId int, username string) (*LotteryDrawResult, error) {
 	return result, nil
 }
 
+// LotteryBatchMax 一次连抽最多抽多少次。
+const LotteryBatchMax = 50
+
+// 连抽提前停下的原因；空字符串表示正常抽完。
+const (
+	LotteryStopSoldOut  = "sold_out"
+	LotteryStopDisabled = "disabled"
+	LotteryStopError    = "error"
+)
+
+type LotteryBatchResult struct {
+	Results []*LotteryDrawResult
+	Tickets int
+	Stopped string
+}
+
+// DrawLotteryBatch 连抽：逐次走 DrawLottery，概率、库存、扣次数和入账与单抽完全一样，每一抽各自提交。
+// count > 0 抽指定次数，次数不够就一次都不抽；count <= 0 抽到次数用完（含抽中「再抽一次」返还的），单次上限 LotteryBatchMax。
+// 中途出错时已抽到的照常返回，原因写在 Stopped；一次都没抽成才返回 error。
+func DrawLotteryBatch(userId int, username string, count int) (*LotteryBatchResult, error) {
+	if count > LotteryBatchMax {
+		return nil, fmt.Errorf("一次最多连抽 %d 次", LotteryBatchMax)
+	}
+	limit := count
+	if count > 0 {
+		wallet, err := GetLotteryWallet(userId)
+		if err != nil {
+			return nil, err
+		}
+		if wallet.Tickets < count {
+			return nil, ErrLotteryNoTickets
+		}
+	} else {
+		limit = LotteryBatchMax
+	}
+	batch := &LotteryBatchResult{Results: make([]*LotteryDrawResult, 0, limit)}
+	for i := 0; i < limit; i++ {
+		result, err := DrawLottery(userId, username)
+		if err != nil {
+			if len(batch.Results) == 0 {
+				return nil, err
+			}
+			switch {
+			case errors.Is(err, ErrLotteryNoTickets):
+			case errors.Is(err, ErrLotterySoldOut):
+				batch.Stopped = LotteryStopSoldOut
+			case errors.Is(err, ErrLotteryDisabled):
+				batch.Stopped = LotteryStopDisabled
+			default:
+				batch.Stopped = LotteryStopError
+				common.SysError(fmt.Sprintf("lottery batch draw stopped (userId=%d, done=%d): %s", userId, len(batch.Results), err.Error()))
+			}
+			break
+		}
+		batch.Results = append(batch.Results, result)
+		batch.Tickets = result.Wallet.Tickets
+	}
+	return batch, nil
+}
+
 type LotteryListFilter struct {
 	UserId  int
 	Keyword string

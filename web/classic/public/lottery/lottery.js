@@ -1242,6 +1242,32 @@ const LotteryClient = {
       drawId: Number(data.draw_id || data.draw?.draw_id) || 0,
     };
   },
+  // count 抽指定次数；all 抽到次数用完（单次最多 DRAW_BATCH_MAX）
+  async drawBatch({ count = 0, all = false }) {
+    if (this.mode !== 'api') {
+      const items = [];
+      const limit = all ? DRAW_BATCH_MAX : count;
+      while (items.length < limit && loadState().tickets > 0) items.push(await this.draw());
+      return { items, tickets: loadState().tickets, stopped: '' };
+    }
+    const data = await lotteryRequest('/api/lottery/draw/batch', {
+      method: 'POST',
+      body: JSON.stringify(all ? { all: true } : { count }),
+    });
+    return {
+      items: (data.items || []).map((row) => ({
+        prizeId: row.prize_code,
+        label: row.prize_label,
+        awardedQuota: Number(row.quota_awarded) || 0,
+        extraTicket: Boolean(row.extra_ticket),
+        redemptionKey: row.redemption_key || '',
+        redeemed: row.redeemed === true,
+        drawId: Number(row.draw_id) || 0,
+      })),
+      tickets: data.tickets,
+      stopped: data.stopped || '',
+    };
+  },
   async redeemDraw(drawId) {
     if (this.mode !== 'api') throw new Error('本地预览不能兑换');
     const data = await lotteryRequest(`/api/lottery/draws/${Number(drawId)}/redeem`, { method: 'POST' });
@@ -1551,6 +1577,8 @@ const LotteryClient = {
 };
 
 let drawing = false;
+// 一次连抽上限，和后端 LotteryBatchMax 一致
+const DRAW_BATCH_MAX = 50;
 let wheelAngle = 0;
 let wheelBuiltKey = '';
 // 起转蓄力（先回拉再加速）时长，和 wheel.css 的 lz-w-windup 保持一致
@@ -2210,7 +2238,7 @@ function renderHistory(history) {
       const li = document.createElement('li');
       const t = new Date(row.at);
       const extra = PAGE === 'wheel'
-        ? `<span class="label">${escapeHtml(row.label)}</span><div class="v4-mine-right">${drawCodeCell(row)}<time datetime="${t.toISOString()}">${clock(row.at).slice(0, 5)}</time></div>`
+        ? `<span class="label">${escapeHtml(row.label)}</span><div class="v4-mine-right">${drawCodeCell(row)}<time datetime="${t.toISOString()}">${shortClock(row.at)}</time></div>`
         : `<span>${escapeHtml(row.label)}</span><time datetime="${t.toISOString()}">${clock(row.at)}</time>`;
       li.innerHTML = extra;
       return li;
@@ -2293,7 +2321,30 @@ function renderStats(state) {
   syncSoldOutUI(state);
 }
 
+// 转盘下面的剩余次数和连抽按钮
+function syncDrawBar(busy, tickets) {
+  const bar = $('draw-bar');
+  if (!bar) return;
+  const live = readState();
+  const guest = LotteryClient.mode === 'api' && live?.loggedIn === false;
+  const blocked = busy || guest || isActivityClosed(live) || isSoldOut(live);
+  const remain = Math.max(0, Number(tickets ?? live?.tickets) || 0);
+  const empty = !guest && !busy && remain < 1;
+  bar.hidden = guest;
+  setText('bar-tickets', String(remain));
+  const ten = $('draw-ten');
+  ten.hidden = empty;
+  ten.disabled = blocked || remain < 10;
+  ten.title = remain < 10 ? '满 10 次可用' : '';
+  const all = $('draw-all');
+  all.hidden = empty;
+  all.disabled = blocked || remain < 2;
+  all.textContent = remain > 1 ? `一键连抽 ${Math.min(remain, DRAW_BATCH_MAX)} 次` : '一键连抽';
+  $('bar-topup').hidden = !empty;
+}
+
 function setBusy(busy, tickets) {
+  syncDrawBar(busy, tickets);
   const btn = $('draw-btn');
   const label = $('draw-label');
   document.querySelector('.lz-w-ornament')?.classList.toggle('is-spinning', busy);
@@ -2497,6 +2548,9 @@ function openResult(prize, result = {}) {
     chip.hidden = !jackpot;
     chip.textContent = Number(prize.quota) >= 10 ? '头奖' : '大奖';
   }
+  const batchList = $('result-batch');
+  if (batchList) batchList.hidden = true;
+  dialog.classList.remove('is-batch');
   const code = result.redemptionKey || '';
   const codeBtn = $('result-code-btn');
   const codeText = $('result-code-text');
@@ -2507,6 +2561,7 @@ function openResult(prize, result = {}) {
   }
   const redeemBtn = $('result-redeem');
   if (redeemBtn) {
+    redeemBtn.dataset.drawIds = '';
     redeemBtn.dataset.drawId = String(result.drawId || '');
     redeemBtn.dataset.amount = String(Number(result.awardedQuota || prize.quota) || 0);
     redeemBtn.disabled = false;
@@ -2528,6 +2583,105 @@ function openResult(prize, result = {}) {
   }
   modal.hidden = false;
   ($('result-redeem')?.hidden === false ? $('result-redeem') : $('result-close')).focus();
+}
+
+// 连抽结果：总额 + 每一抽的明细
+function openBatchResult(batch, title) {
+  const modal = $('result-modal');
+  const list = $('result-batch');
+  if (!modal || !list) return;
+  const { items } = batch;
+  const sum = (rows) => Number(rows.reduce((n, row) => n + row.awardedQuota, 0).toFixed(2));
+  const won = items.filter((row) => row.awardedQuota > 0);
+  const again = items.filter((row) => row.extraTicket).length;
+  const miss = items.length - won.length - again;
+  const pending = won.filter((row) => row.redemptionKey && !row.redeemed);
+  const total = sum(won);
+  const dialog = modal.querySelector('.lz-dialog');
+  dialog.classList.remove('is-win', 'is-miss', 'is-jackpot');
+  dialog.classList.add('is-batch', won.some((row) => row.awardedQuota >= 3) ? 'is-jackpot' : won.length ? 'is-win' : 'is-miss');
+  $('result-kicker').textContent = `${title} · 共 ${items.length} 抽`;
+  $('result-title').textContent = total > 0 ? `+${formatMoney(total)}` : '这次没中额度';
+  $('res-icon-wrap').innerHTML = '';
+  $('result-chip').hidden = true;
+  // 十抽以内逐抽列出；再多就按奖项汇总，不用滚动也能看全
+  const tiles = items.map((row) => ({
+    rank: drawRank(row),
+    tone: row.awardedQuota >= 3 ? 'is-top' : row.awardedQuota > 0 ? 'is-win' : row.extraTicket ? 'is-again' : 'is-miss',
+    text: row.awardedQuota > 0 ? formatMoney(row.awardedQuota) : row.extraTicket ? '再来一次' : '未中奖',
+    count: 1,
+  }));
+  const grouped = items.length > 10;
+  const groups = new Map();
+  if (grouped) {
+    tiles.forEach((tile) => {
+      const same = groups.get(tile.text);
+      if (same) same.count += 1;
+      else groups.set(tile.text, tile);
+    });
+  }
+  const shown = grouped ? [...groups.values()].sort((x, y) => y.rank - x.rank) : tiles;
+  list.classList.toggle('is-grouped', grouped);
+  list.replaceChildren(
+    ...shown.map((tile) => {
+      const li = document.createElement('li');
+      li.className = tile.tone;
+      li.textContent = grouped ? `${tile.text} × ${tile.count}` : tile.text;
+      return li;
+    }),
+  );
+  list.hidden = false;
+  list.scrollTop = 0;
+  const canRedeem = pending.length > 0 && LotteryClient.mode === 'api';
+  setResultCodeState({ code: false, credit: won.length > pending.length, redeem: canRedeem });
+  $('result-credit-amount').textContent = formatMoney(sum(won) - sum(pending));
+  const redeemBtn = $('result-redeem');
+  redeemBtn.dataset.drawId = '';
+  redeemBtn.dataset.drawIds = pending.map((row) => row.drawId).join(',');
+  redeemBtn.disabled = false;
+  redeemBtn.textContent = `兑换 ${pending.length} 张到余额`;
+  const parts = [`中奖 ${won.length} 次`, `未中奖 ${miss} 次`];
+  if (again) parts.push(`返还次数 ${again} 次`);
+  const stop = {
+    sold_out: '奖品抽空了，没抽的次数还在。',
+    disabled: '活动已关闭，没抽的次数还在。',
+    error: '中途出错，没抽的次数还在。',
+  }[batch.stopped];
+  $('result-desc').textContent = `${parts.join('，')}。${stop || ''}`;
+  modal.hidden = false;
+  (canRedeem ? redeemBtn : $('result-close')).focus();
+}
+
+// 连抽里没自动入账的码，逐张兑换；失败的留在按钮上可以重试
+async function redeemBatch(btn) {
+  const ids = btn.dataset.drawIds.split(',').map(Number).filter(Boolean);
+  btn.disabled = true;
+  const left = [];
+  let done = 0;
+  let reason = '';
+  for (let i = 0; i < ids.length; i += 1) {
+    btn.textContent = `兑换中 ${i + 1}/${ids.length}`;
+    try {
+      done += (await LotteryClient.redeemDraw(ids[i])).quota;
+    } catch (err) {
+      left.push(ids[i]);
+      reason = err.message;
+    }
+  }
+  const desc = $('result-desc');
+  desc.classList.toggle('is-error', left.length > 0);
+  desc.textContent = left.length
+    ? `已入账 ${formatMoney(done)}，还有 ${left.length} 张没兑换成功：${reason || '请稍后再试'}`
+    : `${formatMoney(done)} 已加到账户余额，可以直接使用。`;
+  btn.dataset.drawIds = left.join(',');
+  btn.disabled = false;
+  btn.hidden = !left.length;
+  btn.textContent = `重试兑换 ${left.length} 张`;
+  const fresh = await LotteryClient.getState().catch(() => null);
+  if (fresh) {
+    renderStats(fresh);
+    renderHistory(fresh.history);
+  }
 }
 
 function setResultCodeState({ code, credit, redeem, creditLabel = '已自动入账' }) {
@@ -2560,6 +2714,10 @@ function showResultPending(code, canRedeem) {
 
 async function onResultRedeem() {
   const btn = $('result-redeem');
+  if (btn?.dataset.drawIds && !btn.disabled) {
+    await redeemBatch(btn);
+    return;
+  }
   const drawId = Number(btn?.dataset.drawId);
   if (!btn || !drawId || btn.disabled) return;
   btn.disabled = true;
@@ -2632,7 +2790,8 @@ function closeResult() {
   window.LotteryFx?.clearLand?.();
 }
 
-async function onDraw() {
+// batch 为空是单抽；{ count: 10 } 或 { all: true } 是连抽，转一次停在这批里最好的奖
+async function onDraw(batch = null) {
   if (drawing) return;
   const snapshot = readState();
   if (isActivityClosed(snapshot)) {
@@ -2650,8 +2809,8 @@ async function onDraw() {
     setBusy(false, snapshot.tickets);
     return;
   }
-  if (snapshot.tickets < 1) {
-    showDrawHint('次数不足');
+  if (snapshot.tickets < (batch?.count || 1)) {
+    showDrawHint(batch ? `十连抽需要 ${batch.count} 次` : '次数不足，充值可获得抽奖次数');
     setBusy(false, snapshot.tickets);
     return;
   }
@@ -2666,10 +2825,15 @@ async function onDraw() {
   bumpDrawButton();
   window.LotteryFx?.pulse(1);
   setBusy(true, snapshot.tickets);
-  window.LotteryFx?.spend();
+  const cost = batch ? batch.count || Math.min(snapshot.tickets, DRAW_BATCH_MAX) : 1;
+  window.LotteryFx?.spend(cost);
+  setText('bar-tickets', String(Math.max(0, snapshot.tickets - cost)));
   const spinning = startWheelSpin();
   try {
-    const result = await LotteryClient.draw();
+    const done = batch ? await LotteryClient.drawBatch(batch) : null;
+    const result = done
+      ? done.items.reduce((best, row) => (drawRank(row) > drawRank(best) ? row : best))
+      : await LotteryClient.draw();
     const list = prizes();
     const prize = list.find((item) => item.id === result.prizeId);
     if (!prize) throw new Error('NO_PRIZE');
@@ -2687,11 +2851,20 @@ async function onDraw() {
     syncWheelPrizes();
     renderStats(fresh);
     renderHistory(fresh.history);
-    openResult(prize, result);
+    if (done) openBatchResult(done, batch.all ? '一键连抽' : '十连抽');
+    else openResult(prize, result);
     setBusy(false, fresh.tickets);
   } catch (err) {
     if (spinning) freezeWheelFace();
     window.LotteryFx?.spinEnd();
+    // 连抽可能已经抽了一部分（比如断网没收到结果），重新拉一次真实次数和记录
+    const fresh = batch ? await LotteryClient.getState().catch(() => null) : null;
+    if (fresh) {
+      renderStats(fresh);
+      renderHistory(fresh.history);
+    }
+    const partial = Boolean(fresh) && fresh.tickets !== snapshot.tickets;
+    if (partial) showDrawHint('没收到抽奖结果，请看「最近抽取」');
     window.LotteryFx?.unspend(readState().tickets);
     setBusy(false, readState().tickets);
     if (err.message === 'NO_TICKETS') {
@@ -2718,11 +2891,16 @@ async function onDraw() {
         hint.hidden = false;
         hint.textContent = err.message;
       }
+      if (!partial) showDrawHint('抽奖没成功，请稍后再试');
       console.error(err);
     }
   } finally {
     drawing = false;
   }
+}
+
+function drawRank(row) {
+  return Number(row.awardedQuota) || (row.extraTicket ? 0.01 : 0);
 }
 
 function renderTimedPrizes(state) {
@@ -3186,7 +3364,9 @@ async function bootWheel() {
   setBusy(false, live.tickets);
   if (inConsoleIframe()) window.parent.__newapiLotteryReady?.();
 
-  on('draw-btn', 'click', onDraw);
+  on('draw-btn', 'click', () => onDraw());
+  on('draw-ten', 'click', () => onDraw({ count: 10 }));
+  on('draw-all', 'click', () => onDraw({ all: true }));
   on('stock-stamp', 'click', (event) => {
     if (event.target.closest('a')) return;
     const live = readState();
@@ -3408,6 +3588,13 @@ function renderTopupCell(row) {
   return `<div class="lz-ad-topup"><code title="${escapeHtml(trade)}">${escapeHtml(trade)}</code>${
     bits.length ? `<span>${bits.join(' · ')}</span>` : ''
   }</div>`;
+}
+
+// 今天只显示时分，更早的带上日期
+function shortClock(ts) {
+  const t = new Date(ts);
+  const hm = clock(ts).slice(0, 5);
+  return t.toDateString() === new Date().toDateString() ? hm : `${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${hm}`;
 }
 
 function dayClock(ts) {

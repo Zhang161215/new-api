@@ -1273,8 +1273,7 @@ body.v4-body {
 .v4-odds-bar {
   position: relative;
   z-index: 9;
-  /* 同上：给外圈光环留出位置，别压住中奖率 */
-  margin-top: 36px;
+  margin-top: 14px;
   width: 100%;
   max-width: 560px;
   display: flex;
@@ -1340,6 +1339,96 @@ body.v4-body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+
+/* 剩余次数 + 连抽 */
+.v4-draw-bar {
+  position: relative;
+  z-index: 9;
+  /* 给外圈光环留出位置，别压住 */
+  margin-top: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.v4-draw-bar[hidden],
+.v4-bar-btn[hidden],
+.v4-batch-list[hidden] { display: none; }
+.v4-draw-left {
+  margin-right: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+.v4-draw-left strong {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1d4ed8;
+  font-variant-numeric: tabular-nums;
+}
+.v4-bar-btn {
+  height: 40px;
+  min-width: 104px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid #2563eb;
+  background: #ffffff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.v4-bar-btn:hover:not(:disabled) { background: #eff6ff; }
+.v4-bar-btn:active:not(:disabled) { transform: scale(0.98); }
+.v4-bar-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.v4-bar-btn.is-main { background: #2563eb; color: #ffffff; }
+.v4-bar-btn.is-main:hover:not(:disabled) { background: #1d4ed8; }
+.v4-bar-btn:disabled {
+  background: #e8eef7;
+  border-color: #d3deee;
+  color: #7c8ba1;
+  cursor: not-allowed;
+}
+
+/* 连抽明细 */
+.v4-modal-card.is-batch { max-width: 440px; }
+.v4-modal-card.is-batch .v4-res-icon-wrap { display: none; }
+.v4-batch-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 232px;
+  overflow-y: auto;
+}
+.v4-batch-list li {
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: #f1f5f9;
+  color: #64748b;
+}
+.v4-batch-list.is-grouped { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.v4-batch-list li.is-win { background: #dbeafe; color: #1d4ed8; }
+.v4-batch-list li.is-top { background: #fde68a; color: #92400e; }
+.v4-batch-list li.is-again { background: #d1fae5; color: #047857; }
+.v4-batch-list li.is-miss,
+.v4-batch-list li.is-again { font-size: 12px; font-weight: 600; }
 
 .v4-draw-status {
   margin: 8px 0 0;
@@ -1850,8 +1939,9 @@ body.v4-body {
     padding: 8px 18px 40px;
   }
   .v4-col-center { order: 1; }
-  .v4-col-left { order: 2; margin-top: 0; }
-  .v4-col-right { order: 3; margin-top: 0; }
+  /* 单栏时先看自己的次数和记录，再看全站播报 */
+  .v4-col-right { order: 2; margin-top: 0; }
+  .v4-col-left { order: 3; margin-top: 0; }
   .v4-nav { padding: 0 18px; }
 }
 
@@ -1866,6 +1956,10 @@ body.v4-body {
   .v4-wordmark-svg { height: 40px; }
   .v4-star { width: 16px; height: 16px; }
   .v4-odds-bar { border-radius: 16px; }
+  .v4-odds-rate { width: 100%; padding: 0; border: 0; text-align: center; }
+  .v4-draw-bar { width: 100%; flex-wrap: wrap; margin-top: 26px; }
+  .v4-draw-left { width: 100%; margin: 0; text-align: center; }
+  .v4-bar-btn { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1920,6 +2014,11 @@ html.is-embed .v4-main {
   html.is-embed .v4-col-left { order: 0; margin-top: 32px; }
   html.is-embed .v4-col-right { order: 0; margin-top: 32px; }
   html.is-embed .v4-wheel-stage { width: min(100%, 520px); }
+}
+
+/* 矮屏：标题上移到音效按钮那一行，概率条不用滚动就能看到 */
+@media (min-width: 1120px) and (max-height: 900px) {
+  html.is-embed .v4-col-center { margin-top: -38px; }
 }
 
 @media (max-width: 1119px) {
@@ -2011,3 +2110,9 @@ html.is-night .v4-rule-badge,
 html.is-night .v4-odds-rate,
 html.is-night .v4-draw-status,
 html.is-night .v4-feed-list .prize { color: #7db4ff; }
+
+html.is-night .v4-draw-left { color: #a3b1cc; }
+html.is-night .v4-draw-left strong { color: #7db4ff; }
+html.is-night .v4-bar-btn:not(.is-main):not(:disabled) { background: #16213f; border-color: #4f7fd9; color: #a9c8ff; }
+html.is-night .v4-bar-btn:not(.is-main):hover:not(:disabled) { background: #1e2c52; }
+html.is-night .v4-bar-btn:disabled { background: #18213a; border-color: #2a3657; color: #7484a5; }

@@ -19,12 +19,12 @@
       })();
     </script>
     <script src="./embed.js?v=e1"></script>
-    <link rel="preload" as="style" href="./wheel-v4.css?v=w75" />
-    <link rel="preload" as="script" href="./lottery.js?v=w94" />
+    <link rel="preload" as="style" href="./wheel-v4.css?v=w77" />
+    <link rel="preload" as="script" href="./lottery.js?v=w97" />
     <link rel="preload" as="image" href="./assets/ui/wheel-outer-daytime.webp?v=w71" fetchpriority="high" />
-    <link rel="stylesheet" href="./wheel-v4.css?v=w75" />
-    <script defer src="./lottery.js?v=w94"></script>
-    <script defer src="./wheel-v4-fx.js?v=w71"></script>
+    <link rel="stylesheet" href="./wheel-v4.css?v=w77" />
+    <script defer src="./lottery.js?v=w97"></script>
+    <script defer src="./wheel-v4-fx.js?v=w72"></script>
   </head>
   <body class="lz-w-app v4-body" data-page="wheel">
     <a class="v4-skip" href="#draw-btn">跳到抽奖</a>
@@ -240,6 +240,14 @@
             </div>
           </div>
 
+          <!-- 剩余次数 + 连抽 -->
+          <div class="v4-draw-bar" id="draw-bar">
+            <span class="v4-draw-left">剩余 <strong id="bar-tickets">0</strong> 次</span>
+            <button type="button" class="v4-bar-btn" id="draw-ten" disabled>十连抽</button>
+            <button type="button" class="v4-bar-btn is-main" id="draw-all" disabled>一键连抽</button>
+            <a class="v4-bar-btn is-main" id="bar-topup" href="/console/topup" hidden>充值得次数</a>
+          </div>
+
           <!-- 盘下超紧凑单行中奖概率条 -->
           <div class="v4-odds-bar" id="odds-bar" aria-label="中奖概率公示">
             <span class="v4-odds-rate" id="odds-win-rate">中奖率 —</span>
@@ -310,6 +318,8 @@
                 <span class="lz-w-copy-tip">复制</span>
               </button>
             </div>
+
+            <ol class="v4-batch-list" id="result-batch" aria-label="连抽明细" hidden></ol>
 
             <p class="v4-res-desc" id="result-desc"></p>
 
