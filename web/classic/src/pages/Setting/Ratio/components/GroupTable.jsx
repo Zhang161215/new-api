@@ -69,7 +69,7 @@ function promotionState(p) {
   const now = Date.now() / 1000;
   if (now < p.start_at) return { text: '未开始', color: 'blue' };
   if (now >= p.end_at) return { text: '已结束', color: 'grey' };
-  return { text: '进行中', color: 'red' };
+  return { text: '进行中', color: 'orange' };
 }
 
 // savedRatios / promotions 是已经保存到后台的值；特价单独保存，不跟着表格的保存按钮走

@@ -31,7 +31,7 @@ import {
   showSuccess,
 } from '../../../../helpers';
 import { renderReasoningEffortTag } from '../ReasoningEffortTag';
-import PromoTag from '../../../common/PromoTag';
+import PromoTag, { PROMO_COLOR } from '../../../common/PromoTag';
 import {
   formatRatioCompact,
   getEffectiveGroupRatio,
@@ -377,7 +377,7 @@ const LogDetailsModal = ({
               value={
                 <span className='ul-dm-inline'>
                   <span
-                    style={{ color: 'var(--semi-color-danger)', fontWeight: 600 }}
+                    style={{ color: PROMO_COLOR, fontWeight: 600 }}
                   >
                     {formatRatioCompact(getEffectiveGroupRatio(other))}x
                   </span>

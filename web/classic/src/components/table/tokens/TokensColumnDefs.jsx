@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import PromoTag from '../../common/PromoTag';
+import PromoTag, { PROMO_COLOR } from '../../common/PromoTag';
 import {
   Button,
   Dropdown,
@@ -152,7 +152,7 @@ export const Pill = ({ tone = 'neutral', children }) => {
 // 特价倍率：红色现价 + 划掉的原价
 export const PromoPrice = ({ ratio, promo }) => (
   <span className='inline-flex shrink-0 items-baseline gap-1.5 tabular-nums'>
-    <span className='text-sm font-semibold text-semi-color-danger'>
+    <span className='text-sm font-semibold' style={{ color: PROMO_COLOR }}>
       {ratio}x
     </span>
     <span className='text-xs text-semi-color-text-2 line-through'>

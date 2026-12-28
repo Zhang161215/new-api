@@ -8,7 +8,7 @@ License, or (at your option) any later version.
 */
 
 import React from 'react';
-import PromoTag from '../../common/PromoTag';
+import PromoTag, { PROMO_COLOR } from '../../common/PromoTag';
 import { Empty, Skeleton } from '@douyinfe/semi-ui';
 import {
   IllustrationNoResult,
@@ -315,7 +315,7 @@ const UsageLogsMobileList = ({
                       className='ul-mcard-ratio'
                       style={
                         promoBase !== null
-                          ? { color: 'var(--semi-color-danger)', fontWeight: 600 }
+                          ? { color: PROMO_COLOR, fontWeight: 600 }
                           : undefined
                       }
                     >

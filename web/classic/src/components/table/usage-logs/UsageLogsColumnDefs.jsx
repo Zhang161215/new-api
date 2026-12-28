@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import PromoTag from '../../common/PromoTag';
+import PromoTag, { PROMO_COLOR } from '../../common/PromoTag';
 import {
   Avatar,
   Space,
@@ -892,7 +892,7 @@ export const getLogsColumns = ({
                     style={{
                       color:
                         promoBase !== null
-                          ? 'var(--semi-color-danger)'
+                          ? PROMO_COLOR
                           : 'var(--semi-color-text-3)',
                       fontWeight: promoBase !== null ? 600 : undefined,
                       fontVariantNumeric: 'tabular-nums',
