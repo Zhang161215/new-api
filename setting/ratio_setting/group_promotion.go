@@ -64,6 +64,19 @@ func groupPromotionAt(name string, now int64) (GroupPromotion, bool) {
 	return p, true
 }
 
+// PromotionBaseRatio 钱包按 ratio 计费时，如果用的是特价就返回原倍率，否则返回 0。
+// 只比对倍率、不看时间：请求开始时用了特价，刚好到期也要认得出来。
+func PromotionBaseRatio(userGroup, usingGroup string, ratio float64) float64 {
+	p, ok := groupPromotionMap.Get(usingGroup)
+	if !ok || p.Ratio != ratio {
+		return 0
+	}
+	if base, _ := ResolveWalletBaseGroupRatio(userGroup, usingGroup); ratio < base {
+		return base
+	}
+	return 0
+}
+
 // ApplyGroupPromotion 特价只降不升：比 ratio 低才用特价。
 func ApplyGroupPromotion(name string, ratio float64) float64 {
 	if p, ok := ActiveGroupPromotion(name); ok && p.Ratio < ratio {

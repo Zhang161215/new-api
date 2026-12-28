@@ -3699,6 +3699,8 @@
     "我已阅读": "J'ai lu",
     "有新功能": "Nouveauté",
     "特价": "Promo",
-    "特价至 {{time}}，之后恢复 {{ratio}}x": "Promo jusqu'au {{time}}, puis {{ratio}}x"
+    "特价至 {{time}}，之后恢复 {{ratio}}x": "Promo jusqu'au {{time}}, puis {{ratio}}x",
+    "{{time}} 结束": "Jusqu'au {{time}}",
+    "特价 {{ratio}}x，原价 {{base}}x": "Promo {{ratio}}x, au lieu de {{base}}x"
   }
 }

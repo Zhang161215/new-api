@@ -8,6 +8,7 @@ License, or (at your option) any later version.
 */
 
 import React from 'react';
+import PromoTag from '../../common/PromoTag';
 import { Empty, Skeleton } from '@douyinfe/semi-ui';
 import {
   IllustrationNoResult,
@@ -28,6 +29,7 @@ import {
   buildSingleLineDetail,
   calcCacheHitRate,
   formatRatioCompact,
+  getPromoBaseRatio,
   formatTokenCount,
   getEffectiveGroupRatio,
   getModelProviderIcon,
@@ -145,6 +147,7 @@ const UsageLogsMobileList = ({
         const group = record.group || other?.group || '';
         const shownGroup = sensitiveVisible ? group : '••••';
         const groupRatio = getEffectiveGroupRatio(other);
+        const promoBase = getPromoBaseRatio(other);
         const groupColorClass = sensitiveVisible
           ? getUpstreamSemanticColor(group)
           : 'grey';
@@ -298,17 +301,28 @@ const UsageLogsMobileList = ({
               ) : null}
 
               {isModelType && (group || groupRatio !== null) ? (
-                <span className='ul-mcard-group'>
+                <span
+                  className='ul-mcard-group'
+                  style={promoBase !== null ? { maxWidth: 200 } : undefined}
+                >
                   {group ? (
                     <span className={`ul-group-name ul-color-${groupColorClass}`}>
                       {shownGroup}
                     </span>
                   ) : null}
                   {groupRatio !== null ? (
-                    <span className='ul-mcard-ratio'>
+                    <span
+                      className='ul-mcard-ratio'
+                      style={
+                        promoBase !== null
+                          ? { color: 'var(--semi-color-danger)', fontWeight: 600 }
+                          : undefined
+                      }
+                    >
                       {formatRatioCompact(groupRatio)}x
                     </span>
                   ) : null}
+                  {promoBase !== null ? <PromoTag /> : null}
                 </span>
               ) : null}
 

@@ -31,6 +31,12 @@ import {
   showSuccess,
 } from '../../../../helpers';
 import { renderReasoningEffortTag } from '../ReasoningEffortTag';
+import PromoTag from '../../../common/PromoTag';
+import {
+  formatRatioCompact,
+  getEffectiveGroupRatio,
+  getPromoBaseRatio,
+} from '../UsageLogsColumnDefs';
 import ParamOverrideEntry from '../components/ParamOverrideEntry';
 import {
   calcTokensPerSecond,
@@ -143,6 +149,7 @@ const LogDetailsModal = ({
     : [];
   const channelChain = useChannel.length > 1 ? useChannel.join(' → ') : '';
   const group = log.group || other?.group || '';
+  const promoBase = getPromoBaseRatio(other);
 
   const tps = calcTokensPerSecond(log.use_time, log.completion_tokens);
   const frtSec =
@@ -362,6 +369,30 @@ const LogDetailsModal = ({
           ) : null}
           {group ? (
             <DetailRow label={t('分组')} mono value={mask(group)} />
+          ) : null}
+          {promoBase !== null ? (
+            <DetailRow
+              label={t('分组倍率')}
+              mono
+              value={
+                <span className='ul-dm-inline'>
+                  <span
+                    style={{ color: 'var(--semi-color-danger)', fontWeight: 600 }}
+                  >
+                    {formatRatioCompact(getEffectiveGroupRatio(other))}x
+                  </span>
+                  <span
+                    style={{
+                      color: 'var(--semi-color-text-2)',
+                      textDecoration: 'line-through',
+                    }}
+                  >
+                    {formatRatioCompact(promoBase)}x
+                  </span>
+                  <PromoTag />
+                </span>
+              }
+            />
           ) : null}
           {log.model_name ? (
             <DetailRow label={t('模型')} mono value={log.model_name} />

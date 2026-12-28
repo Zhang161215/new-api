@@ -52,7 +52,13 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StatusContext } from '../../../../context/Status';
-import { GroupRatioPill, Pill, promoText } from '../TokensColumnDefs';
+import {
+  GroupRatioPill,
+  Pill,
+  promoEndText,
+  PromoPrice,
+} from '../TokensColumnDefs';
+import PromoTag from '../../../common/PromoTag';
 
 // auto 显示「自动」，跟随用户分组显示「继承」
 const RatioPill = ({ option, t }) => {
@@ -62,7 +68,17 @@ const RatioPill = ({ option, t }) => {
   if (option.value === '') return <Pill>{t('继承')}</Pill>;
   const ratio = Number(option.ratio);
   if (!Number.isFinite(ratio)) return null;
-  return <GroupRatioPill ratio={ratio} promo={option.promo} t={t} />;
+  if (option.promo) {
+    return (
+      <span className='flex shrink-0 flex-col items-end gap-0.5'>
+        <PromoPrice ratio={ratio} promo={option.promo} />
+        <span className='text-xs tabular-nums text-semi-color-text-2'>
+          {promoEndText(option.promo, t)}
+        </span>
+      </span>
+    );
+  }
+  return <GroupRatioPill ratio={ratio} />;
 };
 
 // 分组选择：大号触发框显示分组名、说明和倍率；弹层里能搜索
@@ -140,17 +156,15 @@ const GroupPicker = ({ value, onChange, options, disabled, t }) => {
                   style={{ opacity: active ? 1 : 0 }}
                 />
                 <span className='min-w-0 flex-1'>
-                  <span className='block truncate text-sm font-medium text-semi-color-text-0'>
-                    {o.label}
+                  <span className='flex min-w-0 items-center gap-1.5 text-sm font-medium text-semi-color-text-0'>
+                    <span className='truncate'>
+                      {o.label}
+                    </span>
+                    {o.promo ? <PromoTag /> : null}
                   </span>
                   {o.desc ? (
                     <span className='block truncate text-xs text-semi-color-text-2'>
                       {o.desc}
-                    </span>
-                  ) : null}
-                  {o.promo ? (
-                    <span className='block truncate text-xs text-semi-color-danger'>
-                      {promoText(o.promo, t)}
                     </span>
                   ) : null}
                 </span>
@@ -188,17 +202,15 @@ const GroupPicker = ({ value, onChange, options, disabled, t }) => {
         style={open ? { borderColor: 'var(--semi-color-primary)' } : undefined}
       >
         <span className='min-w-0 flex-1'>
-          <span className='block truncate text-sm font-medium text-semi-color-text-0'>
-            {selected ? selected.label : t('选择一个分组')}
+          <span className='flex min-w-0 items-center gap-1.5 text-sm font-medium text-semi-color-text-0'>
+            <span className='truncate'>
+              {selected ? selected.label : t('选择一个分组')}
+            </span>
+            {selected?.promo ? <PromoTag /> : null}
           </span>
           {selected?.desc ? (
             <span className='block truncate text-xs text-semi-color-text-2'>
               {selected.desc}
-            </span>
-          ) : null}
-          {selected?.promo ? (
-            <span className='block truncate text-xs text-semi-color-danger'>
-              {promoText(selected.promo, t)}
             </span>
           ) : null}
         </span>

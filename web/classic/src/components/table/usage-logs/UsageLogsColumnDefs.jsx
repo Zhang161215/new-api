@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import PromoTag from '../../common/PromoTag';
 import {
   Avatar,
   Space,
@@ -126,6 +127,12 @@ export function getEffectiveGroupRatio(other) {
     return Number(groupRatio);
   }
   return null;
+}
+
+// 按临时特价计费的记录，返回当时的原倍率；没用特价返回 null
+export function getPromoBaseRatio(other) {
+  const base = Number(other?.promo_base_ratio);
+  return Number.isFinite(base) && base > 0 ? base : null;
 }
 
 export const LOG_TYPE_META = {
@@ -801,6 +808,7 @@ export const getLogsColumns = ({
         const other = getLogOther(record.other);
         const group = record.group || other?.group || '';
         const groupRatio = getEffectiveGroupRatio(other);
+        const promoBase = getPromoBaseRatio(other);
         const tokenLabel = text ? t(text) : '';
         const shownToken = sensitiveVisible ? tokenLabel : '••••';
         const shownGroup = sensitiveVisible ? group : '••••';
@@ -813,7 +821,7 @@ export const getLogsColumns = ({
               alignItems: 'flex-start',
               justifyContent: 'center',
               gap: 3,
-              maxWidth: 132,
+              maxWidth: promoBase !== null ? 200 : 132,
               minHeight: 32,
             }}
           >
@@ -882,13 +890,29 @@ export const getLogsColumns = ({
                 {groupRatio !== null ? (
                   <span
                     style={{
-                      color: 'var(--semi-color-text-3)',
+                      color:
+                        promoBase !== null
+                          ? 'var(--semi-color-danger)'
+                          : 'var(--semi-color-text-3)',
+                      fontWeight: promoBase !== null ? 600 : undefined,
                       fontVariantNumeric: 'tabular-nums',
                       flexShrink: 0,
                     }}
                   >
                     {formatRatioCompact(groupRatio)}x
                   </span>
+                ) : null}
+                {promoBase !== null ? (
+                  <Tooltip
+                    content={t('特价 {{ratio}}x，原价 {{base}}x', {
+                      ratio: formatRatioCompact(groupRatio),
+                      base: formatRatioCompact(promoBase),
+                    })}
+                  >
+                    <span className='inline-flex shrink-0'>
+                      <PromoTag />
+                    </span>
+                  </Tooltip>
                 ) : null}
               </div>
             )}

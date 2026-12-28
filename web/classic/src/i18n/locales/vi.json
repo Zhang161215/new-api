@@ -4233,6 +4233,8 @@
     "我已阅读": "Đã đọc",
     "有新功能": "Tính năng mới",
     "特价": "Khuyến mãi",
-    "特价至 {{time}}，之后恢复 {{ratio}}x": "Khuyến mãi đến {{time}}, sau đó trở lại {{ratio}}x"
+    "特价至 {{time}}，之后恢复 {{ratio}}x": "Khuyến mãi đến {{time}}, sau đó trở lại {{ratio}}x",
+    "{{time}} 结束": "Đến {{time}}",
+    "特价 {{ratio}}x，原价 {{base}}x": "Khuyến mãi {{ratio}}x, giá gốc {{base}}x"
   }
 }

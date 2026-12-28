@@ -68,6 +68,7 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) types.
 			return groupRatioInfo
 		}
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
+		groupRatioInfo.PromoBaseRatio = ratio_setting.PromotionBaseRatio(relayInfo.UserGroup, relayInfo.UsingGroup, groupRatioInfo.GroupRatio)
 		return groupRatioInfo
 	}
 
@@ -85,6 +86,7 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) types.
 		groupRatioInfo.HasSpecialRatio = true
 	} else {
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
+		groupRatioInfo.PromoBaseRatio = ratio_setting.PromotionBaseRatio(relayInfo.UserGroup, relayInfo.UsingGroup, groupRatioInfo.GroupRatio)
 	}
 
 	return groupRatioInfo

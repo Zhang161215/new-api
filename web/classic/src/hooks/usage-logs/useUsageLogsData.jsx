@@ -992,6 +992,7 @@ export const useLogsData = () => {
         ...(isAdminUser ? [t('用户')] : []),
         t('令牌'),
         t('分组'),
+        t('特价'),
         t('模型'),
         t('流式'),
         t('输入'),
@@ -1026,6 +1027,12 @@ export const useLogsData = () => {
           ...(isAdminUser ? [log.username || ''] : []),
           log.token_name || '',
           log.group || '',
+          Number(other.promo_base_ratio) > 0
+            ? t('特价 {{ratio}}x，原价 {{base}}x', {
+                ratio: other.group_ratio,
+                base: other.promo_base_ratio,
+              })
+            : '',
           log.model_name || '',
           log.type === 2 || log.type === 5
             ? log.is_stream

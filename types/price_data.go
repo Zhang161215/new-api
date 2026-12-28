@@ -19,6 +19,7 @@ type GroupRatioInfo struct {
 	GroupRatio        float64
 	GroupSpecialRatio float64
 	HasSpecialRatio   bool
+	PromoBaseRatio    float64 // 按临时特价计费时的原倍率，0 表示没用特价
 }
 
 type PriceData struct {

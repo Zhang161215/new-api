@@ -433,6 +433,10 @@ func switchRatioForFundingFallback(c *gin.Context, relayInfo *relaycommon.RelayI
 	if oldRatio <= 0 || newRatio <= 0 {
 		return preConsumedQuota
 	}
+	gri.PromoBaseRatio = 0
+	if !isSpecial {
+		gri.PromoBaseRatio = ratio_setting.PromotionBaseRatio(relayInfo.UserGroup, relayInfo.UsingGroup, newRatio)
+	}
 	if oldRatio == newRatio {
 		gri.HasSpecialRatio = isSpecial
 		if isSpecial {

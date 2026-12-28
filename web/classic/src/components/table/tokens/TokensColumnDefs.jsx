@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
+import PromoTag from '../../common/PromoTag';
 import {
   Button,
   Dropdown,
@@ -132,11 +133,6 @@ export const Pill = ({ tone = 'neutral', children }) => {
       background: 'var(--semi-color-warning-light-default)',
       borderColor: 'var(--semi-color-warning-light-active)',
     },
-    promo: {
-      color: 'var(--semi-color-danger)',
-      background: 'var(--semi-color-danger-light-default)',
-      borderColor: 'var(--semi-color-danger-light-active)',
-    },
     neutral: {
       color: 'var(--semi-color-text-2)',
       background: 'var(--semi-color-fill-0)',
@@ -153,35 +149,37 @@ export const Pill = ({ tone = 'neutral', children }) => {
   );
 };
 
-export const promoText = (promo, t) =>
+// 特价倍率：红色现价 + 划掉的原价
+export const PromoPrice = ({ ratio, promo }) => (
+  <span className='inline-flex shrink-0 items-baseline gap-1.5 tabular-nums'>
+    <span className='text-sm font-semibold text-semi-color-danger'>
+      {ratio}x
+    </span>
+    <span className='text-xs text-semi-color-text-2 line-through'>
+      {promo.baseRatio}x
+    </span>
+  </span>
+);
+
+export const promoEndText = (promo, t) =>
+  t('{{time}} 结束', {
+    time: timestamp2string(promo.endAt).slice(5, 16),
+    interpolation: { escapeValue: false },
+  });
+
+const promoText = (promo, t) =>
   t('特价至 {{time}}，之后恢复 {{ratio}}x', {
     time: timestamp2string(promo.endAt).slice(5, 16),
     ratio: promo.baseRatio,
     interpolation: { escapeValue: false },
   });
 
-// 分组倍率胶囊：>1 黄、<1 蓝、=1 灰；特价期内划掉原倍率，红色显示特价
-export const GroupRatioPill = ({ ratio, promo, t }) => {
-  if (!promo) {
-    return (
-      <Pill tone={ratio > 1 ? 'warning' : ratio < 1 ? 'info' : 'neutral'}>
-        {ratio}x
-      </Pill>
-    );
-  }
-  return (
-    <Tooltip content={promoText(promo, t)}>
-      <span className='inline-flex shrink-0 items-center gap-1.5'>
-        <span className='text-xs tabular-nums text-semi-color-text-2 line-through'>
-          {promo.baseRatio}x
-        </span>
-        <Pill tone='promo'>
-          {t('特价')} {ratio}x
-        </Pill>
-      </span>
-    </Tooltip>
-  );
-};
+// 分组倍率胶囊：>1 黄、<1 蓝、=1 灰
+export const GroupRatioPill = ({ ratio }) => (
+  <Pill tone={ratio > 1 ? 'warning' : ratio < 1 ? 'info' : 'neutral'}>
+    {ratio}x
+  </Pill>
+);
 
 // 分组名按名字固定一个颜色（同一个分组在哪儿都是同一个颜色）
 // 不用红、粉、橙、黄，免得看着像报错或警告
@@ -406,7 +404,7 @@ const renderGroup = (group, record, t, groupRatios, groupPromos) => {
   const loaded = Object.keys(groupRatios).length > 0;
   let pill = null;
   if (typeof ratio === 'number') {
-    pill = <GroupRatioPill ratio={ratio} promo={groupPromos[name]} t={t} />;
+    pill = <GroupRatioPill ratio={ratio} />;
   } else if (loaded) {
     // 可用分组已加载、里面没有这个分组：这个令牌现在调不通
     pill = (
@@ -417,12 +415,33 @@ const renderGroup = (group, record, t, groupRatios, groupPromos) => {
       </Tooltip>
     );
   }
+  const promo = groupPromos[name];
+  if (promo && typeof ratio === 'number') {
+    // 特价分两行：分组名 + 标签，下面是现价、原价和结束时间
+    return (
+      <Tooltip content={promoText(promo, t)}>
+        <span className='inline-flex max-w-[240px] flex-col items-end gap-1 whitespace-nowrap md:items-start'>
+          <span className='flex min-w-0 max-w-full items-center gap-1.5'>
+            <span
+              className='truncate font-medium'
+              style={{ color: groupColor(name) }}
+            >
+              {name}
+            </span>
+            <PromoTag />
+          </span>
+          <span className='flex items-baseline gap-2.5'>
+            <PromoPrice ratio={ratio} promo={promo} />
+            <span className='text-xs tabular-nums text-semi-color-text-2'>
+              {promoEndText(promo, t)}
+            </span>
+          </span>
+        </span>
+      </Tooltip>
+    );
+  }
   return (
-    <span
-      className={`inline-flex items-center gap-3 whitespace-nowrap ${
-        groupPromos[name] ? 'max-w-[300px]' : 'max-w-[220px]'
-      }`}
-    >
+    <span className='inline-flex max-w-[220px] items-center gap-3 whitespace-nowrap'>
       <span
         className='truncate font-medium'
         style={{ color: groupColor(name) }}
