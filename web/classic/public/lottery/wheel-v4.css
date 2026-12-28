@@ -1553,8 +1553,7 @@ body.v4-body {
 .v4-ten-card.is-bonus .v4-ten-face { background: #d1fae5; border-color: #86efac; color: #047857; }
 .v4-ten-card.is-rare .v4-ten-face { background: #4338ca; border-color: #fcd34d; color: #ffffff; }
 .v4-ten-card.is-legend .v4-ten-face { background: #172554; border-color: #fbbf24; color: #fde047; }
-.v4-ten-card.is-rare .v4-ten-face svg { color: #fde047; }
-.v4-ten-card.is-legend .v4-ten-face svg { fill: currentColor; }
+.v4-ten-face svg.v4-coin { width: 52px; height: 52px; filter: drop-shadow(0 3px 3px rgba(15, 23, 42, 0.28)); }
 .v4-ten-card.is-rare .v4-ten-face b,
 .v4-ten-card.is-legend .v4-ten-face b { font-size: 17px; }
 /* 大奖翻开前先抖、发光，翻开后光圈留住 */
@@ -1585,6 +1584,8 @@ body.v4-body {
   .v4-modal-card.is-ten { padding: 22px 14px 16px; }
   .v4-ten-list { gap: 6px; }
   .v4-ten-face svg { width: 20px; height: 20px; }
+  .v4-ten-face { gap: 4px; }
+  .v4-ten-face svg.v4-coin { width: 36px; height: 36px; }
   .v4-ten-face b { font-size: 13px; }
   .v4-ten-card.is-miss .v4-ten-face b,
   .v4-ten-card.is-bonus .v4-ten-face b { font-size: 11px; }
@@ -1961,6 +1962,13 @@ body.v4-body {
 }
 .v4-modal-card.is-miss .v4-res-icon-wrap {
   background: #f1f5f9;
+}
+
+.v4-res-icon-wrap.is-coin,
+.v4-modal-card.is-jackpot .v4-res-icon-wrap.is-coin {
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 5px 6px rgba(15, 23, 42, 0.26));
 }
 
 .v4-res-title {

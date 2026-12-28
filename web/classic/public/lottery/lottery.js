@@ -1812,12 +1812,17 @@ function wheelSliceStyle(prize, index) {
   };
 }
 
+// 金额用硬币表示，越大越多；图形定义在 wheel.html 开头
+function coinIcon(quota, size) {
+  const q = Number(quota) || 0;
+  const id = q >= 10 ? 'pile' : q >= 3 ? 'three' : q >= 1 ? 'gold' : 'silver';
+  return `<svg class="v4-coin" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true"><use href="#coin-${id}"/></svg>`;
+}
+
 function wheelGlyphPath(kind) {
-  if (kind === 'legend') return '<path d="M12 2C13 7.5 16.5 11 22 12C16.5 13 13 16.5 12 22C11 16.5 7.5 13 2 12C7.5 11 11 7.5 12 2Z"/>';
-  if (kind === 'rare') return '<path d="M6 3h12l4 6-10 13L2 9l4-6z"/>';
   if (kind === 'bonus') return '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>';
   if (kind === 'miss') return '<circle cx="12" cy="12" r="9"/><path d="M8 15s1.5-1.5 4-1.5 4 1.5 4 1.5"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>';
-  return '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/><circle cx="12" cy="12" r="2.2"/>';
+  return '<path d="M12 2C13 7.5 16.5 11 22 12C16.5 13 13 16.5 12 22C11 16.5 7.5 13 2 12C7.5 11 11 7.5 12 2Z"/>';
 }
 
 function buildWheel() {
@@ -1868,7 +1873,6 @@ function buildWheel() {
     const st = wheelSliceStyle(prize, i);
     const text = prizeWheelText(prize);
     const isBig = st.kind === 'legend' || st.kind === 'rare';
-    const glyphFill = isBig ? st.ico : 'none';
     const fontSize = compact
       ? text.length > 4 ? 16 : 20
       : text.length > 4 ? 19 : isBig ? 26 : 23;
@@ -1880,14 +1884,19 @@ function buildWheel() {
     pegs += `<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="5.5" fill="#fde047" stroke="#b45309" stroke-width="1.3"/>`;
     pegs += `<circle cx="${(px - 1.3).toFixed(2)}" cy="${(py - 1.3).toFixed(2)}" r="2" fill="#ffffff"/>`;
 
-    labels += `
-      <g transform="rotate(${midDeg} ${cx} ${cy})">
-        <circle cx="${cx}" cy="${compact ? 62 : 66}" r="${compact ? 17 : 20}" fill="${isBig ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.72)'}" stroke="${st.ring}" stroke-width="1.2"/>
+    const coin = compact ? 40 : 50;
+    const badge = Number(prize.quota) > 0
+      ? `<g transform="translate(${cx - coin / 2}, ${(compact ? 62 : 66) - coin / 2})">${coinIcon(prize.quota, coin)}</g>`
+      : `<circle cx="${cx}" cy="${compact ? 62 : 66}" r="${compact ? 17 : 20}" fill="rgba(255,255,255,0.72)" stroke="${st.ring}" stroke-width="1.2"/>
         <g transform="translate(${cx - (compact ? 10 : 12)}, ${compact ? 52 : 54})">
-          <svg width="${compact ? 20 : 24}" height="${compact ? 20 : 24}" viewBox="0 0 24 24" fill="${glyphFill}" stroke="${st.ico}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="${compact ? 20 : 24}" height="${compact ? 20 : 24}" viewBox="0 0 24 24" fill="none" stroke="${st.ico}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             ${wheelGlyphPath(st.kind)}
           </svg>
-        </g>
+        </g>`;
+
+    labels += `
+      <g transform="rotate(${midDeg} ${cx} ${cy})">
+        ${badge}
         <text x="${cx}" y="${compact ? 108 : 114}" text-anchor="middle" fill="${st.ink}" font-family="'Maple Mono NF CN', 'PingFang SC', monospace" font-size="${fontSize}" font-weight="800" style="font-variant-numeric: tabular-nums;${isBig ? ' filter: drop-shadow(0 2px 5px rgba(0,0,0,0.38));' : ''}">
           ${escapeHtml(text)}
         </text>
@@ -2542,10 +2551,11 @@ function openResult(prize, result = {}) {
   $('result-title').textContent = wheelText;
   const iconWrap = $('res-icon-wrap');
   if (iconWrap) {
-    const st = wheelSliceStyle(prize, 0);
-    const glyphFill = jackpot ? '#fde047' : 'none';
-    const glyphStroke = jackpot ? '#fef08a' : st.kind === 'miss' ? '#64748b' : '#2563eb';
-    iconWrap.innerHTML = `<svg width="${jackpot ? 36 : 32}" height="${jackpot ? 36 : 32}" viewBox="0 0 24 24" fill="${glyphFill}" stroke="${glyphStroke}" stroke-width="${jackpot ? 1.5 : 2}" stroke-linecap="round" stroke-linejoin="round">${wheelGlyphPath(st.kind)}</svg>`;
+    const { kind } = wheelSliceStyle(prize, 0);
+    iconWrap.innerHTML = Number(prize.quota) > 0
+      ? coinIcon(prize.quota, 60)
+      : `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="${kind === 'miss' ? '#64748b' : '#059669'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${wheelGlyphPath(kind)}</svg>`;
+    iconWrap.classList.toggle('is-coin', Number(prize.quota) > 0);
   }
   const icon = $('result-icon');
   if (icon) icon.alt = prize.label || '';
@@ -2601,9 +2611,12 @@ function tenCard(row, index) {
   const li = document.createElement('li');
   li.className = `v4-ten-card is-${row.awardedQuota >= 3 ? kind : row.awardedQuota > 0 ? 'win' : kind}`;
   li.style.setProperty('--i', String(index));
+  const icon = row.awardedQuota > 0
+    ? coinIcon(row.awardedQuota, 52)
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${wheelGlyphPath(kind)}</svg>`;
   li.innerHTML = `<span class="v4-ten-inner">
       <span class="v4-ten-back" aria-hidden="true"></span>
-      <span class="v4-ten-face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${wheelGlyphPath(kind)}</svg><b>${escapeHtml(text)}</b></span>
+      <span class="v4-ten-face">${icon}<b>${escapeHtml(text)}</b></span>
     </span>`;
   return li;
 }
