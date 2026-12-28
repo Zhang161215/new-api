@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   Button,
+  Tag,
   Input,
   InputNumber,
   Checkbox,
@@ -9,6 +10,8 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconPlus, IconDelete } from '@douyinfe/semi-icons';
 import { useTranslation } from 'react-i18next';
+import { timestamp2string } from '../../../../helpers';
+import GroupPromotionModal from './GroupPromotionModal';
 import CardTable from '../../../../components/common/ui/CardTable';
 
 const { Text } = Typography;
@@ -61,8 +64,33 @@ export function serializeGroupTable(rows) {
   };
 }
 
-export default function GroupTable({ groupRatio, userUsableGroups, onChange }) {
+// 特价现在的状态：未开始 / 进行中 / 已结束
+function promotionState(p) {
+  const now = Date.now() / 1000;
+  if (now < p.start_at) return { text: '未开始', color: 'blue' };
+  if (now >= p.end_at) return { text: '已结束', color: 'grey' };
+  return { text: '进行中', color: 'red' };
+}
+
+// savedRatios / promotions 是已经保存到后台的值；特价单独保存，不跟着表格的保存按钮走
+export default function GroupTable({
+  groupRatio,
+  userUsableGroups,
+  onChange,
+  savedRatios = {},
+  promotions = {},
+  onPromotionSave,
+}) {
   const { t } = useTranslation();
+  const [promoGroup, setPromoGroup] = useState(null);
+  const [promoSaving, setPromoSaving] = useState(false);
+
+  const savePromotion = async (promotion) => {
+    setPromoSaving(true);
+    const ok = await onPromotionSave(promoGroup.name, promotion);
+    setPromoSaving(false);
+    if (ok) setPromoGroup(null);
+  };
 
   const [rows, setRows] = useState(() =>
     buildRows(groupRatio, userUsableGroups),
@@ -170,6 +198,62 @@ export default function GroupTable({ groupRatio, userUsableGroups, onChange }) {
         ),
       },
       {
+        title: t('临时特价'),
+        key: 'promotion',
+        width: 210,
+        render: (_, record) => {
+          // 新加或改了名、还没保存的分组，先保存才能设特价
+          if (!(record.name in savedRatios)) {
+            return (
+              <Text type='tertiary' size='small'>
+                {t('保存分组后可设置')}
+              </Text>
+            );
+          }
+          const open = () =>
+            setPromoGroup({
+              name: record.name,
+              ratio: savedRatios[record.name],
+            });
+          const p = promotions[record.name];
+          if (!p) {
+            return (
+              <Button
+                size='small'
+                theme='borderless'
+                style={{ marginLeft: -12 }}
+                onClick={open}
+              >
+                {t('设置特价')}
+              </Button>
+            );
+          }
+          const state = promotionState(p);
+          return (
+            <div
+              role='button'
+              tabIndex={0}
+              className='cursor-pointer'
+              title={`${timestamp2string(p.start_at)} ~ ${timestamp2string(p.end_at)}`}
+              onClick={open}
+              onKeyDown={(e) => e.key === 'Enter' && open()}
+            >
+              <div className='flex items-center gap-2'>
+                <span className='font-medium tabular-nums'>{p.ratio}x</span>
+                <Tag size='small' color={state.color}>
+                  {t(state.text)}
+                </Tag>
+              </div>
+              <Text type='tertiary' size='small'>
+                {t('至 {{time}}', {
+                  time: timestamp2string(p.end_at).slice(5, 16),
+                })}
+              </Text>
+            </div>
+          );
+        },
+      },
+      {
         title: t('用户可选'),
         dataIndex: 'selectable',
         key: 'selectable',
@@ -222,7 +306,7 @@ export default function GroupTable({ groupRatio, userUsableGroups, onChange }) {
         ),
       },
     ],
-    [t, updateRow, removeRow],
+    [t, updateRow, removeRow, savedRatios, promotions],
   );
 
   return (
@@ -240,6 +324,13 @@ export default function GroupTable({ groupRatio, userUsableGroups, onChange }) {
           {t('添加分组')}
         </Button>
       </div>
+      <GroupPromotionModal
+        group={promoGroup}
+        promotion={promoGroup ? promotions[promoGroup.name] : undefined}
+        saving={promoSaving}
+        onSave={savePromotion}
+        onClose={() => setPromoGroup(null)}
+      />
       {duplicateNames.size > 0 && (
         <Text type='warning' size='small' className='mt-2 block'>
           {t('存在重复的分组名称：')}

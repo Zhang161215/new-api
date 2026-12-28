@@ -60,8 +60,13 @@ func GetGroupRatioSetting() *GroupRatioSetting {
 	return &groupRatioSetting
 }
 
+// GetGroupRatioCopy 各分组现在的倍率（特价期内是特价）。
 func GetGroupRatioCopy() map[string]float64 {
-	return groupRatioMap.ReadAll()
+	ratios := groupRatioMap.ReadAll()
+	for name, ratio := range ratios {
+		ratios[name] = ApplyGroupPromotion(name, ratio)
+	}
+	return ratios
 }
 
 func ContainsGroupRatio(name string) bool {
@@ -77,7 +82,12 @@ func UpdateGroupRatioByJSONString(jsonStr string) error {
 	return types.LoadFromJsonString(groupRatioMap, jsonStr)
 }
 
+// GetGroupRatio 分组现在的倍率（特价期内是特价）。
 func GetGroupRatio(name string) float64 {
+	return ApplyGroupPromotion(name, getBaseGroupRatio(name))
+}
+
+func getBaseGroupRatio(name string) float64 {
 	ratio, ok := groupRatioMap.Get(name)
 	if !ok {
 		common.SysLog(common.LogText("group ratio not found: %s", name))
@@ -174,19 +184,30 @@ func sittingRatioFromAlias(userGroup, usingGroup string) (float64, bool) {
 // 若该账号组给自己配了 [userGroup][userGroup]（周卡/套餐 1x），
 // 则 [userGroup][*] 都是套餐价或别名，钱包一律回 GroupRatio。
 // 周卡过期后 users.group 仍是 Codex_GPT_PRO 时，也不能继续按 1x 扣钱包。
+//
+// 分组在特价期内、且特价比上面算出来的更低时，用特价。
 func ResolveWalletGroupRatio(userGroup, usingGroup string, activeGroups map[string]bool) (float64, bool) {
 	_ = activeGroups
+	base, special := ResolveWalletBaseGroupRatio(userGroup, usingGroup)
+	if ratio := ApplyGroupPromotion(usingGroup, base); ratio < base {
+		return ratio, false
+	}
+	return base, special
+}
+
+// ResolveWalletBaseGroupRatio 不算特价时钱包应使用的分组倍率（展示原价用）。
+func ResolveWalletBaseGroupRatio(userGroup, usingGroup string) (float64, bool) {
 	sitting, hasSitting := GetGroupGroupRatio(userGroup, usingGroup)
 	if hasSitting {
 		if _, selfPkg := GetGroupGroupRatio(userGroup, userGroup); selfPkg {
-			return GetGroupRatio(usingGroup), false
+			return getBaseGroupRatio(usingGroup), false
 		}
 		return sitting, true
 	}
 	if inherited, ok := sittingRatioFromAlias(userGroup, usingGroup); ok {
 		return inherited, true
 	}
-	return GetGroupRatio(usingGroup), false
+	return getBaseGroupRatio(usingGroup), false
 }
 
 // ResolveSubscriptionGroupRatio 订阅应使用的分组倍率。

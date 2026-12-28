@@ -3697,6 +3697,8 @@
     "全部标为已读": "Tout marquer comme lu",
     "去看看": "Voir",
     "我已阅读": "J'ai lu",
-    "有新功能": "Nouveauté"
+    "有新功能": "Nouveauté",
+    "特价": "Promo",
+    "特价至 {{time}}，之后恢复 {{ratio}}x": "Promo jusqu'au {{time}}, puis {{ratio}}x"
   }
 }

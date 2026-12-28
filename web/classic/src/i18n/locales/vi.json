@@ -4231,6 +4231,8 @@
     "全部标为已读": "Đánh dấu tất cả đã đọc",
     "去看看": "Xem ngay",
     "我已阅读": "Đã đọc",
-    "有新功能": "Tính năng mới"
+    "有新功能": "Tính năng mới",
+    "特价": "Khuyến mãi",
+    "特价至 {{time}}，之后恢复 {{ratio}}x": "Khuyến mãi đến {{time}}, sau đó trở lại {{ratio}}x"
   }
 }

@@ -132,6 +132,11 @@ export const Pill = ({ tone = 'neutral', children }) => {
       background: 'var(--semi-color-warning-light-default)',
       borderColor: 'var(--semi-color-warning-light-active)',
     },
+    promo: {
+      color: 'var(--semi-color-danger)',
+      background: 'var(--semi-color-danger-light-default)',
+      borderColor: 'var(--semi-color-danger-light-active)',
+    },
     neutral: {
       color: 'var(--semi-color-text-2)',
       background: 'var(--semi-color-fill-0)',
@@ -145,6 +150,36 @@ export const Pill = ({ tone = 'neutral', children }) => {
     >
       {children}
     </span>
+  );
+};
+
+export const promoText = (promo, t) =>
+  t('特价至 {{time}}，之后恢复 {{ratio}}x', {
+    time: timestamp2string(promo.endAt).slice(5, 16),
+    ratio: promo.baseRatio,
+    interpolation: { escapeValue: false },
+  });
+
+// 分组倍率胶囊：>1 黄、<1 蓝、=1 灰；特价期内划掉原倍率，红色显示特价
+export const GroupRatioPill = ({ ratio, promo, t }) => {
+  if (!promo) {
+    return (
+      <Pill tone={ratio > 1 ? 'warning' : ratio < 1 ? 'info' : 'neutral'}>
+        {ratio}x
+      </Pill>
+    );
+  }
+  return (
+    <Tooltip content={promoText(promo, t)}>
+      <span className='inline-flex shrink-0 items-center gap-1.5'>
+        <span className='text-xs tabular-nums text-semi-color-text-2 line-through'>
+          {promo.baseRatio}x
+        </span>
+        <Pill tone='promo'>
+          {t('特价')} {ratio}x
+        </Pill>
+      </span>
+    </Tooltip>
   );
 };
 
@@ -343,7 +378,7 @@ const renderQuota2 = (record, t) => {
   );
 };
 
-const renderGroup = (group, record, t, groupRatios) => {
+const renderGroup = (group, record, t, groupRatios, groupPromos) => {
   const name = (group || '').trim();
   if (name === 'auto') {
     return (
@@ -371,11 +406,7 @@ const renderGroup = (group, record, t, groupRatios) => {
   const loaded = Object.keys(groupRatios).length > 0;
   let pill = null;
   if (typeof ratio === 'number') {
-    pill = (
-      <Pill tone={ratio > 1 ? 'warning' : ratio < 1 ? 'info' : 'neutral'}>
-        {ratio}x
-      </Pill>
-    );
+    pill = <GroupRatioPill ratio={ratio} promo={groupPromos[name]} t={t} />;
   } else if (loaded) {
     // 可用分组已加载、里面没有这个分组：这个令牌现在调不通
     pill = (
@@ -387,7 +418,11 @@ const renderGroup = (group, record, t, groupRatios) => {
     );
   }
   return (
-    <span className='inline-flex max-w-[220px] items-center gap-3 whitespace-nowrap'>
+    <span
+      className={`inline-flex items-center gap-3 whitespace-nowrap ${
+        groupPromos[name] ? 'max-w-[300px]' : 'max-w-[220px]'
+      }`}
+    >
       <span
         className='truncate font-medium'
         style={{ color: groupColor(name) }}
@@ -608,7 +643,7 @@ const renderOperations = (record, ctx) => {
 };
 
 export const getTokensColumns = (ctx) => {
-  const { t, groupRatios = {}, hiddenColumns = [] } = ctx;
+  const { t, groupRatios = {}, groupPromos = {}, hiddenColumns = [] } = ctx;
   const columns = [
     {
       title: t('名称'),
@@ -643,7 +678,8 @@ export const getTokensColumns = (ctx) => {
       title: t('分组'),
       dataIndex: 'group',
       key: 'group',
-      render: (text, record) => renderGroup(text, record, t, groupRatios),
+      render: (text, record) =>
+        renderGroup(text, record, t, groupRatios, groupPromos),
     },
     {
       title: t('模型'),

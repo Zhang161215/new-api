@@ -59,10 +59,19 @@ func GetUserGroups(c *gin.Context) {
 	for groupName, _ := range ratio_setting.GetGroupRatioCopy() {
 		// UserUsableGroups contains the groups that the user can use
 		if desc, ok := userUsableGroups[groupName]; ok && keep(groupName) {
-			usableGroups[groupName] = map[string]any{
+			info := map[string]any{
 				"ratio": service.GetUserGroupRatioWithActiveSubs(userGroup, groupName, activeGroups),
 				"desc":  desc,
 			}
+			// 正在享受特价：带上原倍率和结束时间，令牌页显示用。被套餐覆盖的不算
+			if promotion, ok := ratio_setting.ActiveGroupPromotion(groupName); ok &&
+				!ratio_setting.UsingGroupCoveredByActiveSubs(groupName, activeGroups) {
+				if base, _ := ratio_setting.ResolveWalletBaseGroupRatio(userGroup, groupName); promotion.Ratio < base {
+					info["base_ratio"] = base
+					info["promo_end_at"] = promotion.EndAt
+				}
+			}
+			usableGroups[groupName] = info
 		}
 	}
 	if _, ok := userUsableGroups["auto"]; ok {

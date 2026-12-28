@@ -76,7 +76,7 @@ func GetGroupHealth(c *gin.Context) {
 			userGroup = user.Group
 			for g := range groupRatios {
 				if ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, g); ok {
-					groupRatios[g] = ratio
+					groupRatios[g] = ratio_setting.ApplyGroupPromotion(g, ratio)
 				}
 			}
 		}

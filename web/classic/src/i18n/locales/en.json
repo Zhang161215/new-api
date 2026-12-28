@@ -4611,6 +4611,25 @@
     "全部标为已读": "Mark all as read",
     "去看看": "Take a look",
     "我已阅读": "Got it",
-    "有新功能": "New feature"
+    "有新功能": "New feature",
+    "特价": "Sale",
+    "特价至 {{time}}，之后恢复 {{ratio}}x": "Sale until {{time}}, then back to {{ratio}}x",
+    "临时特价": "Temporary sale",
+    "设置特价": "Set sale",
+    "取消特价": "Remove sale",
+    "保存分组后可设置": "Save the group first",
+    "至 {{time}}": "Until {{time}}",
+    "请填写特价倍率": "Enter a sale ratio",
+    "特价倍率要低于原倍率 {{ratio}}x": "The sale ratio must be lower than the original {{ratio}}x",
+    "请选择特价的开始和结束时间": "Choose the sale start and end time",
+    "结束时间要晚于开始时间": "The end time must be after the start time",
+    "结束时间已经过去了": "The end time is already in the past",
+    "{{group}} 的临时特价": "Temporary sale for {{group}}",
+    "特价倍率": "Sale ratio",
+    "原倍率 {{ratio}}x": "Original ratio {{ratio}}x",
+    "{{n}} 天": "{{n}} days",
+    "到结束时间自动恢复原倍率。套餐价不受影响。": "The original ratio is restored automatically at the end time. Plan prices are not affected.",
+    "特价已保存": "Sale saved",
+    "特价已取消": "Sale removed"
   }
 }

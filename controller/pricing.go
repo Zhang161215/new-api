@@ -50,7 +50,7 @@ func GetPricing(c *gin.Context) {
 			for g := range groupRatio {
 				ratio, ok := ratio_setting.GetGroupGroupRatio(group, g)
 				if ok {
-					groupRatio[g] = ratio
+					groupRatio[g] = ratio_setting.ApplyGroupPromotion(g, ratio)
 				}
 			}
 		}

@@ -176,6 +176,45 @@ export default function GroupRatioSettings(props) {
     }));
   }, []);
 
+  // 分组特价单独保存、立即生效，不影响表格里还没保存的改动
+  const savedRatios = useMemo(
+    () => parseJSONSafe(props.options.GroupRatio, {}),
+    [props.options.GroupRatio],
+  );
+  const [promotions, setPromotions] = useState({});
+  useEffect(() => {
+    setPromotions(parseJSONSafe(props.options.GroupPromotions, {}));
+  }, [props.options.GroupPromotions]);
+
+  const savePromotion = useCallback(
+    async (name, promotion) => {
+      // 顺手清掉已经删除的分组留下的特价
+      const next = Object.fromEntries(
+        Object.entries(promotions).filter(
+          ([key]) => key !== name && key in savedRatios,
+        ),
+      );
+      if (promotion) next[name] = promotion;
+      try {
+        const res = await API.put('/api/option/', {
+          key: 'GroupPromotions',
+          value: JSON.stringify(next),
+        });
+        if (!res.data.success) {
+          showError(res.data.message);
+          return false;
+        }
+      } catch {
+        showError(t('保存失败，请重试'));
+        return false;
+      }
+      setPromotions(next);
+      showSuccess(promotion ? t('特价已保存') : t('特价已取消'));
+      return true;
+    },
+    [promotions, savedRatios, t],
+  );
+
   const dv = dataVersionRef.current;
 
   const renderVisualMode = () => (
@@ -189,6 +228,9 @@ export default function GroupRatioSettings(props) {
           groupRatio={inputs.GroupRatio}
           userUsableGroups={inputs.UserUsableGroups}
           onChange={handleGroupTableChange}
+          savedRatios={savedRatios}
+          promotions={promotions}
+          onPromotionSave={savePromotion}
         />
       </Form.Section>
 

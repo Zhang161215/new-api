@@ -66,6 +66,7 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
   const [tokens, setTokens] = useState([]);
   const [loading, setLoading] = useState(true);
   const [groupRatios, setGroupRatios] = useState({});
+  const [groupPromos, setGroupPromos] = useState({});
   const [activePage, setActivePage] = useState(1);
   const [tokenCount, setTokenCount] = useState(0);
   const [pageSize, setPageSize] = useState(ITEMS_PER_PAGE);
@@ -802,10 +803,18 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
       .then((res) => {
         if (res.data.success && res.data.data) {
           const ratios = {};
+          const promos = {};
           for (const [name, info] of Object.entries(res.data.data)) {
             ratios[name] = info.ratio;
+            if (info.promo_end_at) {
+              promos[name] = {
+                baseRatio: info.base_ratio,
+                endAt: info.promo_end_at,
+              };
+            }
           }
           setGroupRatios(ratios);
+          setGroupPromos(promos);
         }
       })
       .catch(() => {});
@@ -823,6 +832,7 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     pageSize,
     searching,
     groupRatios,
+    groupPromos,
 
     // Selection state
     selectedKeys,

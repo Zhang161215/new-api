@@ -52,9 +52,9 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StatusContext } from '../../../../context/Status';
-import { Pill } from '../TokensColumnDefs';
+import { GroupRatioPill, Pill, promoText } from '../TokensColumnDefs';
 
-// 倍率胶囊：>1 黄、<1 蓝、=1 灰；auto 显示「自动」，跟随用户分组显示「继承」
+// auto 显示「自动」，跟随用户分组显示「继承」
 const RatioPill = ({ option, t }) => {
   if (!option) return null;
   if (option.unavailable) return <Pill>{t('不可用')}</Pill>;
@@ -62,11 +62,7 @@ const RatioPill = ({ option, t }) => {
   if (option.value === '') return <Pill>{t('继承')}</Pill>;
   const ratio = Number(option.ratio);
   if (!Number.isFinite(ratio)) return null;
-  return (
-    <Pill tone={ratio > 1 ? 'warning' : ratio < 1 ? 'info' : 'neutral'}>
-      {ratio}x
-    </Pill>
-  );
+  return <GroupRatioPill ratio={ratio} promo={option.promo} t={t} />;
 };
 
 // 分组选择：大号触发框显示分组名、说明和倍率；弹层里能搜索
@@ -152,6 +148,11 @@ const GroupPicker = ({ value, onChange, options, disabled, t }) => {
                       {o.desc}
                     </span>
                   ) : null}
+                  {o.promo ? (
+                    <span className='block truncate text-xs text-semi-color-danger'>
+                      {promoText(o.promo, t)}
+                    </span>
+                  ) : null}
                 </span>
                 <RatioPill option={o} t={t} />
               </div>
@@ -195,8 +196,13 @@ const GroupPicker = ({ value, onChange, options, disabled, t }) => {
               {selected.desc}
             </span>
           ) : null}
+          {selected?.promo ? (
+            <span className='block truncate text-xs text-semi-color-danger'>
+              {promoText(selected.promo, t)}
+            </span>
+          ) : null}
         </span>
-        <span className='hidden sm:block'>
+        <span className={selected?.promo ? 'shrink-0' : 'hidden sm:block'}>
           <RatioPill option={selected} t={t} />
         </span>
         <ChevronsUpDown size={16} className='shrink-0 opacity-50' />
@@ -331,7 +337,12 @@ const EditTokenModal = (props) => {
         value: group,
         desc: info.desc && info.desc !== group ? info.desc : '',
         ratio: info.ratio,
+        promo: info.promo_end_at
+          ? { baseRatio: info.base_ratio, endAt: info.promo_end_at }
+          : undefined,
       }));
+      // 正在特价的分组排在前面
+      localGroupOptions.sort((a, b) => !!b.promo - !!a.promo);
       if (statusState?.status?.default_use_auto_group) {
         if (localGroupOptions.some((group) => group.value === 'auto')) {
           localGroupOptions.sort((a, b) => (a.value === 'auto' ? -1 : 1));

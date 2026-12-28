@@ -42,7 +42,8 @@ function fetchGroupRatios() {
       const raw = res?.data?.success ? res.data.data || {} : {};
       const ratios = {};
       Object.entries(raw).forEach(([grp, info]) => {
-        const r = Number(info?.ratio);
+        // 特价只影响现在的请求，历史用量按原倍率还原
+        const r = Number(info?.base_ratio ?? info?.ratio);
         if (Number.isFinite(r) && r > 0) ratios[grp] = r;
       });
       cachedGroupRatios = ratios;
