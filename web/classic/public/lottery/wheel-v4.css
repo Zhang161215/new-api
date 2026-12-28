@@ -936,25 +936,31 @@ body.v4-body {
 /* 5. 12 点钟立体香槟金×蓝晶机械拨片指针 + 撞钉电火花 */
 .v4-pointer-mount {
   position: absolute;
-  top: 12.2%;
+  /* 按转盘比例缩放，底座才能一直对准外圈；下面的数值以 520px 转盘为准 */
+  top: 9.23%;
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
-  width: 46px;
-  height: 62px;
+  width: 12.31%;
+  aspect-ratio: 64 / 78;
   pointer-events: none;
-  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.34));
+  filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.4));
 }
-.v4-pointer-blade {
+.v4-pointer-svg {
+  display: block;
   width: 100%;
   height: 100%;
-  transform-origin: 23px 15px;
+  overflow: visible;
+}
+.v4-pointer-blade {
+  transform-box: view-box;
+  transform-origin: 32px 30.4px; /* 轴心 */
   will-change: transform;
 }
 .v4-pointer-spark {
   position: absolute;
   left: 50%;
-  top: 44px;
+  top: 78%;
   width: 22px;
   height: 22px;
   margin-left: -11px;

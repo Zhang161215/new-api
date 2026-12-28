@@ -19,11 +19,11 @@
       })();
     </script>
     <script src="./embed.js?v=e1"></script>
-    <link rel="preload" as="style" href="./wheel-v4.css?v=w83" />
+    <link rel="preload" as="style" href="./wheel-v4.css?v=w84" />
     <link rel="preload" as="script" href="./lottery.js?v=w102" />
     <link rel="preload" as="image" href="./assets/ui/wheel-outer-daytime.webp?v=w71" fetchpriority="high" />
     <link rel="preload" as="image" href="./assets/ui/card-back.webp?v=c2" fetchpriority="low" />
-    <link rel="stylesheet" href="./wheel-v4.css?v=w83" />
+    <link rel="stylesheet" href="./wheel-v4.css?v=w84" />
     <script defer src="./lottery.js?v=w102"></script>
     <script defer src="./wheel-v4-fx.js?v=w74"></script>
   </head>
@@ -174,27 +174,50 @@
             <!-- 精准对齐 24 颗 3D 珍珠的动态星芒跑马灯 -->
             <div id="bulb-glow-ring" class="v4-bulb-ring" aria-hidden="true"></div>
 
-            <!-- 12 点钟立体香槟金×蓝晶机械拨片指针 + 撞钉火花 -->
+            <!-- 12 点钟拨杆：底座用螺栓固定在外圈上，拨片绕轴摆动，轴帽不动 -->
             <div class="v4-pointer-mount" aria-hidden="true">
-              <svg id="pointer-blade" class="v4-pointer-blade" viewBox="0 0 46 62" fill="none">
+              <svg class="v4-pointer-svg" viewBox="0 0 64 78" fill="none">
                 <defs>
-                  <linearGradient id="ptrGold" x1="23" y1="3" x2="23" y2="58" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#fffbeb" />
-                    <stop offset="38%" stop-color="#f5c96b" />
-                    <stop offset="82%" stop-color="#c98a1e" />
-                    <stop offset="100%" stop-color="#925b0b" />
+                  <linearGradient id="ptrPlate" x1="12" y1="2" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="45%" stop-color="#e9e2d5" />
+                    <stop offset="100%" stop-color="#b5a78e" />
                   </linearGradient>
-                  <linearGradient id="ptrCrystal" x1="23" y1="22" x2="23" y2="52" gradientUnits="userSpaceOnUse">
+                  <linearGradient id="ptrGold" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#fff6d6" />
+                    <stop offset="45%" stop-color="#efc263" />
+                    <stop offset="100%" stop-color="#a3690f" />
+                  </linearGradient>
+                  <linearGradient id="ptrBlade" x1="23" y1="0" x2="41" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#fff3cb" />
+                    <stop offset="49%" stop-color="#f6cd72" />
+                    <stop offset="51%" stop-color="#d59a33" />
+                    <stop offset="100%" stop-color="#a86d12" />
+                  </linearGradient>
+                  <linearGradient id="ptrCrystal" x1="32" y1="43" x2="32" y2="65" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stop-color="#e0f2fe" />
                     <stop offset="45%" stop-color="#38bdf8" />
                     <stop offset="100%" stop-color="#1d4ed8" />
                   </linearGradient>
                 </defs>
-                <circle cx="23" cy="15" r="12.5" fill="#ffffff" stroke="#d9a038" stroke-width="2" />
-                <path d="M13 15C13 9.5 17.5 5 23 5C28.5 5 33 9.5 33 15L25.4 53.5C24.9 56.2 21.1 56.2 20.6 53.5L13 15Z" fill="url(#ptrGold)" stroke="#ffffff" stroke-width="1.2" />
-                <path d="M23 22L26 45.8C25.4 49 20.6 49 20 45.8L23 22Z" fill="url(#ptrCrystal)" />
-                <circle cx="23" cy="15" r="4.5" fill="#1d4ed8" />
-                <circle cx="23" cy="15" r="2" fill="#e0f2fe" />
+                <!-- 底座 -->
+                <path d="M11 3H53L59 11 50.5 38C47.5 46.5 40.5 51 32 51S16.5 46.5 13.5 38L5 11Z" fill="url(#ptrPlate)" stroke="#a27a3a" stroke-width="1.4" stroke-linejoin="round" />
+                <path d="M12 5H52L56.5 11.2" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity=".9" />
+                <circle cx="14" cy="11.5" r="3.1" fill="url(#ptrGold)" stroke="#7a5212" stroke-width=".7" /><path d="M12.4 13.1l3.2-3.2" stroke="#7a5212" stroke-width="1" stroke-linecap="round" /><circle cx="50" cy="11.5" r="3.1" fill="url(#ptrGold)" stroke="#7a5212" stroke-width=".7" /><path d="M48.4 13.1l3.2-3.2" stroke="#7a5212" stroke-width="1" stroke-linecap="round" />
+                <!-- 轴承座 -->
+                <circle cx="32" cy="30.4" r="15.2" fill="url(#ptrGold)" stroke="#8a5f22" stroke-width=".8" />
+                <circle cx="32" cy="30.4" r="12.4" fill="#152248" />
+                <circle cx="32" cy="30.4" r="12.4" stroke="#0b1330" stroke-width="1.2" />
+                <!-- 拨片 -->
+                <g id="pointer-blade" class="v4-pointer-blade">
+                  <path d="M22.5 30.4a9.5 9.5 0 0 1 19 0c0 3.5-1.7 6.5-2.5 10L34.4 70.5c-.5 2.7-4.3 2.7-4.8 0L25 40.4c-.8-3.5-2.5-6.5-2.5-10Z" fill="url(#ptrBlade)" stroke="#6f4509" stroke-width="1" stroke-linejoin="round" />
+                  <path d="M32 43L34.6 61.5C34.2 64.6 29.8 64.6 29.4 61.5Z" fill="url(#ptrCrystal)" stroke="#8a5a10" stroke-width=".6" />
+                </g>
+                <!-- 轴帽 -->
+                <circle cx="32" cy="31.3" r="6.6" fill="#3b2606" opacity=".45" />
+                <circle cx="32" cy="30.4" r="6.2" fill="url(#ptrGold)" stroke="#6f4509" stroke-width=".9" />
+                <circle cx="32" cy="30.4" r="3.3" fill="#1d4ed8" stroke="#7a5212" stroke-width=".7" />
+                <circle cx="30.9" cy="29.2" r="1.1" fill="#e0f2fe" />
               </svg>
               <div id="pointer-spark" class="v4-pointer-spark"></div>
             </div>
