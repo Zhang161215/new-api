@@ -86,6 +86,7 @@ func SetApiRouter(router *gin.Engine) {
 			lotteryRoute.POST("/draws/:id/redeem", middleware.LotteryAuth(common.RoleCommonUser), controller.RedeemLotteryDraw)
 			lotteryRoute.GET("/tickets", middleware.LotteryAuth(common.RoleCommonUser), controller.GetLotteryTicketLog)
 			lotteryRoute.POST("/notice/ack", middleware.LotteryAuth(common.RoleCommonUser), controller.AckLotteryGiftNotice)
+			lotteryRoute.POST("/broadcast", middleware.LotteryAuth(common.RoleCommonUser), controller.SetLotteryBroadcast)
 
 			lotteryAdmin := lotteryRoute.Group("/admin")
 			lotteryAdmin.Use(middleware.LotteryAuth(common.RoleAdminUser), middleware.LotteryAdminGuard())

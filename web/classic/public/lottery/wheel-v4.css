@@ -1741,6 +1741,70 @@ body.v4-body {
   color: #d97706;
 }
 
+.v4-cast-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(59, 130, 246, 0.12);
+  cursor: pointer;
+  position: relative;
+}
+.v4-cast-row[hidden] { display: none; }
+.v4-cast-text { min-width: 0; }
+.v4-cast-k {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+.v4-cast-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #64748b;
+}
+.v4-cast-row input {
+  position: absolute;
+  right: 0;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.v4-cast-track {
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  transition: background 0.18s ease;
+}
+.v4-cast-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+  transition: transform 0.18s ease;
+}
+.v4-cast-row input:checked + .v4-cast-track { background: #2563eb; }
+.v4-cast-row input:checked + .v4-cast-track::after { transform: translateX(16px); }
+.v4-cast-row input:disabled + .v4-cast-track { opacity: 0.55; }
+.v4-cast-row input:focus-visible + .v4-cast-track { outline: 2px solid #2563eb; outline-offset: 2px; }
+html.is-night .v4-cast-k { color: #eef2ff; }
+html.is-night .v4-cast-sub { color: #9fb0d4; }
+html.is-night .v4-cast-track { background: #475569; }
+html.is-night .v4-cast-row { border-top-color: rgba(120, 160, 255, 0.2); }
+
 .v4-mine-section {
   margin-top: 16px;
   padding-top: 12px;

@@ -987,6 +987,9 @@ function mapApiState(data) {
     ticketsPerPayment: data.tickets_per_payment || data.ticketsPerPayment || 1,
     grantRule: normalizeGrantRule(data.grant_rule, data.tickets_per_payment || data.ticketsPerPayment || 1),
     autoRedeem: data.auto_redeem !== false,
+    // 老后端没有这两个字段：不显示开关
+    broadcastEnabled: data.broadcast_enabled === true,
+    broadcastOff: data.broadcast_off === true,
     lotteryEnabled: (data.draw_enabled ?? data.drawEnabled ?? data.enabled) !== false,
     soldOut: Boolean(data.sold_out || data.soldOut),
     todayDraws: data.today_draws || data.todayDraws || 0,
@@ -2120,6 +2123,32 @@ function renderGrantRuleCard(rule, state) {
   grid.innerHTML = `<div class="v4-tier-item is-top"><div class="v4-tier-min">${escapeHtml(minText)}</div><div class="v4-tier-val">送 +${rule.ticketsPerPayment} 次</div></div>`;
 }
 
+// 群播报开关：站长整体关掉群播报时不显示
+function renderCastRow(state) {
+  const row = $('cast-row');
+  const input = $('cast-switch');
+  if (!row || !input || input.disabled) return;
+  row.hidden = !(state.loggedIn && state.broadcastEnabled);
+  input.checked = !state.broadcastOff;
+  setText('cast-sub', state.broadcastOff ? '已关闭，中奖不会发到群里' : '名字会打码显示');
+}
+
+async function toggleCast(event) {
+  const input = event.currentTarget;
+  const enabled = input.checked;
+  input.disabled = true;
+  let hint = enabled ? '已打开群播报' : '已关闭群播报';
+  try {
+    await lotteryRequest('/api/lottery/broadcast', { method: 'POST', body: JSON.stringify({ enabled }) });
+    if (apiState) apiState.broadcastOff = !enabled;
+  } catch (e) {
+    hint = e?.status === 401 ? '登录已过期，请重新登录' : e?.message || '没有保存成功，请重试';
+  }
+  input.disabled = false;
+  renderCastRow(readState());
+  showDrawHint(hint);
+}
+
 function renderPersonal(state) {
   const root = $('me-stats');
   const rule = state.grantRule || normalizeGrantRule(null, state.ticketsPerPayment || 1);
@@ -2141,6 +2170,7 @@ function renderPersonal(state) {
       </div>
     `;
   }
+  renderCastRow(state);
   renderGrantRuleCard(rule, state);
   const heroSub = $('hero-subtitle');
   if (heroSub) {
@@ -3478,6 +3508,7 @@ async function bootWheel() {
     if (event.key === 'Escape' && $('result-modal') && !$('result-modal').hidden) closeResult();
   });
   bootBgm();
+  $('cast-switch')?.addEventListener('change', toggleCast);
   $('lottery-login')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const msg = $('login-msg');

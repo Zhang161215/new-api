@@ -619,6 +619,7 @@ func drawLottery(userId int, username string, batchId string) (*LotteryDrawResul
 			IsWin:          prize.ExtraTicket || code != nil,
 			RedemptionName: prize.RedemptionName,
 			BatchId:        batchId,
+			NoBroadcast:    wallet.BroadcastOff,
 			CreatedAt:      now,
 		}
 		if code != nil {

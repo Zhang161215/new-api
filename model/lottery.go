@@ -93,7 +93,9 @@ type LotteryWallet struct {
 	TotalDraws       int     `json:"total_draws" gorm:"default:0"`
 	TotalWonQuota    float64 `json:"total_won_quota" gorm:"default:0"`
 	GiftNoticeSeenId int     `json:"gift_notice_seen_id" gorm:"default:0"`
-	UpdatedAt        int64   `json:"updated_at" gorm:"bigint"`
+	// 用户自己关掉群播报；抽奖时抄到 LotteryDraw.NoBroadcast，群播报取数脚本按那一列过滤
+	BroadcastOff bool  `json:"broadcast_off" gorm:"default:false"`
+	UpdatedAt    int64 `json:"updated_at" gorm:"bigint"`
 }
 
 func (LotteryWallet) TableName() string { return "lottery_wallets" }
@@ -124,8 +126,10 @@ type LotteryDraw struct {
 	RedemptionKey  string  `json:"redemption_key" gorm:"type:varchar(64)"`
 	RedemptionName string  `json:"redemption_name" gorm:"type:varchar(64)"`
 	// BatchId 同一次十抽的记录相同，单抽为空；群播报按它合成一条
-	BatchId   string `json:"batch_id" gorm:"type:varchar(32);index"`
-	CreatedAt int64  `json:"created_at" gorm:"bigint;index"`
+	BatchId string `json:"batch_id" gorm:"type:varchar(32);index"`
+	// NoBroadcast 抽的时候用户关着群播报。记在记录上，之后再打开也不会补播
+	NoBroadcast bool  `json:"no_broadcast" gorm:"default:false"`
+	CreatedAt   int64 `json:"created_at" gorm:"bigint;index"`
 }
 
 func (LotteryDraw) TableName() string { return "lottery_draws" }
@@ -208,6 +212,19 @@ func GetLotteryWallet(userId int) (*LotteryWallet, error) {
 		return &LotteryWallet{UserId: userId}, nil
 	}
 	return &wallet, err
+}
+
+// SetLotteryBroadcastOff 用户自己决定中奖后要不要在群里播报，没抽过奖的也能先关。
+func SetLotteryBroadcastOff(userId int, off bool) error {
+	if userId <= 0 {
+		return errors.New("请先登录")
+	}
+	return DB.Transaction(func(tx *gorm.DB) error {
+		if _, err := getOrCreateLotteryWallet(tx, userId); err != nil {
+			return err
+		}
+		return tx.Model(&LotteryWallet{}).Where("user_id = ?", userId).Update("broadcast_off", off).Error
+	})
 }
 
 type LotteryWalletView struct {

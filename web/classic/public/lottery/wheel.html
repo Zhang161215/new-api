@@ -19,12 +19,12 @@
       })();
     </script>
     <script src="./embed.js?v=e1"></script>
-    <link rel="preload" as="style" href="./wheel-v4.css?v=w86" />
-    <link rel="preload" as="script" href="./lottery.js?v=w103" />
+    <link rel="preload" as="style" href="./wheel-v4.css?v=w87" />
+    <link rel="preload" as="script" href="./lottery.js?v=w104" />
     <link rel="preload" as="image" href="./assets/ui/wheel-outer-daytime.webp?v=w71" fetchpriority="high" />
     <link rel="preload" as="image" href="./assets/ui/card-back.webp?v=c2" fetchpriority="low" />
-    <link rel="stylesheet" href="./wheel-v4.css?v=w86" />
-    <script defer src="./lottery.js?v=w103"></script>
+    <link rel="stylesheet" href="./wheel-v4.css?v=w87" />
+    <script defer src="./lottery.js?v=w104"></script>
     <script defer src="./wheel-v4-fx.js?v=w74"></script>
   </head>
   <body class="lz-w-app v4-body" data-page="wheel">
@@ -305,6 +305,15 @@
             </div>
 
             <div id="me-stats"></div>
+
+            <label class="v4-cast-row" id="cast-row" hidden>
+              <span class="v4-cast-text">
+                <span class="v4-cast-k">中奖后在 QQ 群播报</span>
+                <span class="v4-cast-sub" id="cast-sub"></span>
+              </span>
+              <input type="checkbox" id="cast-switch" role="switch" />
+              <span class="v4-cast-track" aria-hidden="true"></span>
+            </label>
 
             <div class="v4-mine-section">
               <div class="v4-mine-head">

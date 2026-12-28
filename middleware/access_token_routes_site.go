@@ -14,6 +14,7 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/lottery/draw/ten":         accessTokenScopeRule("wallet:write"),
 	"POST /api/lottery/draws/:id/redeem": accessTokenScopeRule("wallet:write"),
 	"POST /api/lottery/notice/ack":       accessTokenScopeRule("wallet:write"),
+	"POST /api/lottery/broadcast":        accessTokenScopeRule("wallet:write"),
 
 	// 抽奖（管理）
 	"GET /api/lottery/admin/overview":          accessTokenScopeRule("billing:read"),

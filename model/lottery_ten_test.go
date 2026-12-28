@@ -92,3 +92,42 @@ func TestDrawLotteryTenKeepsReturnedTickets(t *testing.T) {
 	require.Len(t, ten.Results, 10)
 	require.Equal(t, 10, ten.Tickets)
 }
+
+// 关掉群播报只改这一个字段，不动次数；没有抽奖记录的用户也能关。
+func TestSetLotteryBroadcastOff(t *testing.T) {
+	u := newLotteryBatchUser(t, "batch-mute", 7)
+	require.NoError(t, SetLotteryBroadcastOff(u.Id, true))
+	wallet, err := GetLotteryWallet(u.Id)
+	require.NoError(t, err)
+	require.True(t, wallet.BroadcastOff)
+	require.Equal(t, 7, wallet.Tickets)
+
+	addLotteryBatchPrize(t, 20)
+	muted, err := DrawLottery(u.Id, u.Username)
+	require.NoError(t, err)
+	wallet, err = GetLotteryWallet(u.Id)
+	require.NoError(t, err)
+	require.True(t, wallet.BroadcastOff, "抽奖不能把开关冲掉")
+
+	require.NoError(t, SetLotteryBroadcastOff(u.Id, false))
+	shown, err := DrawLottery(u.Id, u.Username)
+	require.NoError(t, err)
+	var rows []LotteryDraw
+	require.NoError(t, DB.Where("user_id = ?", u.Id).Order("id").Find(&rows).Error)
+	require.Len(t, rows, 2)
+	require.Equal(t, muted.Draw.Id, rows[0].Id)
+	require.True(t, rows[0].NoBroadcast, "重新打开后，关着时抽的仍然不播")
+	require.Equal(t, shown.Draw.Id, rows[1].Id)
+	require.False(t, rows[1].NoBroadcast)
+	wallet, err = GetLotteryWallet(u.Id)
+	require.NoError(t, err)
+	require.False(t, wallet.BroadcastOff)
+
+	fresh := u.Id + 9999
+	require.NoError(t, SetLotteryBroadcastOff(fresh, true))
+	wallet, err = GetLotteryWallet(fresh)
+	require.NoError(t, err)
+	require.True(t, wallet.BroadcastOff)
+	require.Zero(t, wallet.Tickets)
+	require.Error(t, SetLotteryBroadcastOff(0, true))
+}

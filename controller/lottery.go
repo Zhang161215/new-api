@@ -235,6 +235,7 @@ func GetLottery(c *gin.Context) {
 		"ticketsPerPayment":   cfg.TicketsPerPayment,
 		"grant_rule":          cfg.LotteryGrantRule,
 		"auto_redeem":         cfg.AutoRedeem,
+		"broadcast_enabled":   cfg.BroadcastEnabled,
 		"logged_in":           false,
 		"tickets":             0,
 		"payments":            0,
@@ -265,6 +266,7 @@ func GetLottery(c *gin.Context) {
 			data["tickets"] = wallet.Tickets
 			data["total_quota"] = wallet.TotalWonQuota
 			data["totalQuota"] = wallet.TotalWonQuota
+			data["broadcast_off"] = wallet.BroadcastOff
 		}
 		if n, err := model.CountLotteryPaymentGrants(userId); err == nil {
 			data["payments"] = n
@@ -873,4 +875,20 @@ func AckLotteryGiftNotice(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"id": req.Id})
+}
+
+// SetLotteryBroadcast 用户开关自己的群播报。
+func SetLotteryBroadcast(c *gin.Context) {
+	var req struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.Enabled == nil {
+		common.ApiErrorMsg(c, "参数错误")
+		return
+	}
+	if err := model.SetLotteryBroadcastOff(lotteryUserID(c), !*req.Enabled); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"enabled": *req.Enabled})
 }
