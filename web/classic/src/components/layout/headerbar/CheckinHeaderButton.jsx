@@ -25,17 +25,13 @@ import {
   useCheckinStatus,
 } from '../../../hooks/common/useCheckinStatus';
 import { getCheckinEligibility } from '../../settings/personal/cards/checkinEligibility';
-import {
-  ChestClosed,
-  ChestOpen,
-} from '../../settings/personal/cards/TreasureChest';
+import { Chest } from '../../settings/personal/cards/TreasureChest';
 
 // 日历较大，点开时才加载，不拖慢首屏
 const loadModal = () => import('../../settings/personal/cards/CheckinModal');
 const CheckinModal = lazy(loadModal);
 
-// 宝箱是 16×16 点阵，尺寸取 32 才不糊，四周留白用负边距收掉
-// 顶栏签到：没签是关着的宝箱加红点，签过是打开的宝箱，没达标不亮红点
+// 顶栏签到：可签到是金色按钮，已签到是打开的宝箱加绿勾，未达标是上锁的宝箱加进度条
 const CheckinHeaderButton = ({ t, userState }) => {
   const [statusState] = useContext(StatusContext);
   const status = statusState?.status;
@@ -56,13 +52,21 @@ const CheckinHeaderButton = ({ t, userState }) => {
   } else if (data && !rule.topupOk) {
     tip = `${t('累计充值满')} ${data.min_topup_amount} ${t('元后可使用签到功能')}`;
   } else if (data && !rule.usageOk) {
-    tip = t('近 {{days}} 天再消耗 {{gap}} 就能签到', {
+    tip = t('近 {{days}} 天有效消耗还差 {{gap}}', {
       days: rule.days,
       gap: rule.gapText,
     });
   } else if (ready) {
-    tip = t('今天还没签到，签到可领随机额度');
+    tip = t('今日宝箱待开启');
   }
+
+  const isDouble = !!data?.today_is_double;
+  let kind = isDouble ? 'royal' : 'closed';
+  if (checkedIn) kind = isDouble ? 'royal-open' : 'open';
+  else if (data && !rule.ok) kind = 'locked';
+  let mode = '';
+  if (checkedIn) mode = ' is-done';
+  else if (ready) mode = ' is-ready';
 
   return (
     <>
@@ -70,16 +74,19 @@ const CheckinHeaderButton = ({ t, userState }) => {
         <button
           type='button'
           aria-label={tip}
-          className={`lz-hdr-checkin${checkedIn ? ' is-done' : ''}`}
+          className={`lz-hdr-checkin${mode}`}
           onPointerEnter={loadModal}
           onClick={() => setOpen(true)}
         >
-          <span className='lz-hdr-chest'>
-            {checkedIn ? <ChestOpen size={32} /> : <ChestClosed size={32} />}
-            {ready && <i className='lz-hdr-dot' aria-hidden='true' />}
-          </span>
+          <Chest kind={kind} className='lz-hdr-chest' />
           <span className='lz-hdr-checkin-text'>
             {checkedIn ? t('已签到') : t('签到')}
+            {checkedIn && <i className='lz-hdr-check' aria-hidden='true' />}
+            {!!data && !checkedIn && !rule.usageOk && (
+              <i className='lz-hdr-bar' aria-hidden='true'>
+                <b style={{ width: `${rule.percent}%` }} />
+              </i>
+            )}
           </span>
         </button>
       </Tooltip>
@@ -88,7 +95,6 @@ const CheckinHeaderButton = ({ t, userState }) => {
           <CheckinModal
             t={t}
             status={status}
-            data={data}
             onStatusChange={(next) => setCheckinStatus(userId, next)}
             onClose={() => setOpen(false)}
           />

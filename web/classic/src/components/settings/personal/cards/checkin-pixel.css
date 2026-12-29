@@ -1,0 +1,771 @@
+/* 签到：像素宝库。固定用木、金、羊皮纸配色，不随明暗主题变 */
+
+.ckp-modal .semi-modal-content,
+.checkin-reward-modal .semi-modal-content {
+  padding: 0;
+  border: 16px solid transparent;
+  border-image: url('../../../../assets/checkin/frame.png') 32 / 16px stretch;
+  border-radius: 0;
+  background: #1c1029 padding-box;
+  box-shadow: none;
+  filter: drop-shadow(0 14px 28px rgba(18, 8, 4, 0.45));
+}
+
+.ckp-modal .semi-modal-body,
+.ckp-modal .semi-modal-body-wrapper,
+.checkin-reward-modal .semi-modal-body,
+.checkin-reward-modal .semi-modal-body-wrapper {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.ckp {
+  --ink: #26110a;
+  --wood: #75391a;
+  --paper: #f3e2ba;
+  --paper-2: #e6cd98;
+  --paper-3: #cfae70;
+  --gold: #ffc531;
+  --gold-hi: #ffe67a;
+  --gold-lo: #d98f1a;
+  color: var(--ink);
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--paper-3) var(--paper);
+}
+
+.ckp button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ckp button:disabled {
+  cursor: default;
+}
+
+.ckp button:focus-visible {
+  outline: 2px solid #fffbe2;
+  outline-offset: 2px;
+}
+
+/* ---- 场景 ---- */
+.ckp-scene {
+  position: relative;
+  height: 184px;
+  background: #1c1029 url('../../../../assets/checkin/scene.png') center
+    bottom / 640px 184px no-repeat;
+  image-rendering: pixelated;
+}
+
+.ckp-title {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 24px;
+  color: #fff6cf;
+  text-shadow: 2px 2px 0 #120a1c;
+}
+
+.ckp-close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: #75391a;
+  box-shadow:
+    inset 2px 2px 0 #c47a38,
+    inset -2px -2px 0 #4a2212,
+    0 -2px 0 #120a1c,
+    0 2px 0 #120a1c,
+    -2px 0 0 #120a1c,
+    2px 0 0 #120a1c;
+}
+
+.ckp .ckp-close {
+  color: #fff6cf;
+}
+
+.ckp-close:hover {
+  background: #9c5426;
+}
+
+.ckp-hero {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 96px;
+  height: 96px;
+  margin-left: -48px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.ckp-hero.is-ready img {
+  animation: ckp-nudge 2.8s steps(1) infinite;
+}
+
+.ckp-hero.is-ready:hover img {
+  animation: none;
+  transform: translateY(-3px);
+}
+
+.ckp-hero-x2 {
+  position: absolute;
+  right: -34px;
+  top: 6px;
+  padding: 4px 6px;
+  line-height: 0;
+  color: #4a2212;
+  background: #ffc531;
+  box-shadow:
+    inset 0 2px 0 #ffe67a,
+    0 -2px 0 #26110a,
+    0 2px 0 #26110a,
+    -2px 0 0 #26110a,
+    2px 0 0 #26110a;
+}
+
+/* 待开启的宝箱每隔几秒晃一下，按整像素跳，不做平滑缓动 */
+@keyframes ckp-nudge {
+  0%,
+  76%,
+  100% {
+    transform: none;
+  }
+  78%,
+  86% {
+    transform: translate(-3px, -3px);
+  }
+  82%,
+  90% {
+    transform: translate(3px, -3px);
+  }
+}
+
+/* ---- 羊皮纸 ---- */
+.ckp-body {
+  padding: 14px 16px 14px;
+  background: var(--paper);
+  box-shadow:
+    inset 0 2px 0 #26110a,
+    inset 0 4px 0 #fff6dc;
+}
+
+.ckp-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ckp-action-text {
+  min-width: 0;
+}
+
+.ckp-action-text strong {
+  display: block;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.ckp-action-text span {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--wood);
+}
+
+.ckp-btn {
+  flex: none;
+  min-width: 112px;
+  height: 36px;
+  margin: 2px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--gold);
+  box-shadow:
+    inset 0 3px 0 var(--gold-hi),
+    inset 0 -4px 0 var(--gold-lo),
+    0 -2px 0 var(--ink),
+    0 2px 0 var(--ink),
+    -2px 0 0 var(--ink),
+    2px 0 0 var(--ink);
+}
+
+.ckp .ckp-btn {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.ckp-btn:not(:disabled):hover {
+  background: #ffd65e;
+}
+
+.ckp-btn:not(:disabled):active {
+  padding-top: 3px;
+  box-shadow:
+    inset 0 4px 0 var(--gold-lo),
+    0 -2px 0 var(--ink),
+    0 2px 0 var(--ink),
+    -2px 0 0 var(--ink),
+    2px 0 0 var(--ink);
+}
+
+.ckp-btn:disabled {
+  background: var(--paper-2);
+  box-shadow:
+    inset 0 -3px 0 var(--paper-3),
+    0 -2px 0 #a5814a,
+    0 2px 0 #a5814a,
+    -2px 0 0 #a5814a,
+    2px 0 0 #a5814a;
+}
+
+.ckp .ckp-btn:disabled {
+  color: #7a5730;
+}
+
+.ckp-progress {
+  margin-top: 12px;
+}
+
+.ckp-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin: 0 2px;
+  padding: 2px;
+  background: #4a2212;
+  box-shadow:
+    0 -2px 0 var(--ink),
+    0 2px 0 var(--ink),
+    -2px 0 0 var(--ink),
+    2px 0 0 var(--ink);
+}
+
+.ckp-bar i {
+  flex: 1;
+  background: #67361f;
+}
+
+.ckp-bar i.is-on {
+  background: linear-gradient(
+    var(--gold-hi) 0 3px,
+    var(--gold) 3px 7px,
+    var(--gold-lo) 7px
+  );
+}
+
+.ckp-progress-text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-top: 7px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ckp-progress-text span + span {
+  color: var(--wood);
+}
+
+.ckp-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 12px;
+  padding: 10px 0 8px;
+  border-top: 2px solid var(--paper-3);
+  border-bottom: 2px solid var(--paper-3);
+}
+
+.ckp-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ckp-stats > div + div {
+  border-left: 2px solid var(--paper-3);
+}
+
+.ckp-stats svg {
+  color: #9c3a12;
+}
+
+.ckp-stats span {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--wood);
+}
+
+.ckp-month {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ckp-month > span {
+  min-width: 108px;
+  text-align: center;
+}
+
+.ckp-month button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+}
+
+.ckp-month button:disabled {
+  opacity: 0.25;
+}
+
+.ckp-month button:not(:disabled):hover {
+  background: var(--paper-2);
+}
+
+/* 阶梯三角 */
+.ckp-arrow {
+  width: 8px;
+  height: 14px;
+  background: var(--wood);
+  clip-path: polygon(
+    0 0,
+    2px 0,
+    2px 2px,
+    4px 2px,
+    4px 4px,
+    6px 4px,
+    6px 6px,
+    8px 6px,
+    8px 8px,
+    6px 8px,
+    6px 10px,
+    4px 10px,
+    4px 12px,
+    2px 12px,
+    2px 14px,
+    0 14px
+  );
+}
+
+.ckp-arrow.is-prev {
+  transform: scaleX(-1);
+}
+
+.ckp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ckp-grid.is-loading {
+  opacity: 0.55;
+}
+
+.ckp-week {
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  color: var(--wood);
+}
+
+/* 物品格：左上内凹、右下受光 */
+.ckp .ckp-day {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  background: var(--paper-2);
+  box-shadow:
+    inset 2px 2px 0 var(--paper-3),
+    inset -2px -2px 0 #f9edcd;
+}
+
+.ckp-day-num {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14px;
+}
+
+.ckp-day-chest {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  margin-left: -11px;
+}
+
+.ckp-day-award {
+  position: absolute;
+  inset: auto 0 3px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 12px;
+  text-align: center;
+  color: #7d3508;
+}
+
+.ckp-day-x2 {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  padding: 0 3px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  color: #fff6cf;
+  background: #a82a4a;
+}
+
+.ckp .ckp-day.is-signed {
+  background: #ffe7a0;
+}
+
+.is-signed .ckp-day-chest {
+  top: 3px;
+}
+
+.ckp-day.is-missed .ckp-day-num {
+  font-weight: 400;
+  color: #8d6a3c;
+}
+
+.ckp .ckp-day.is-today {
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 0 0 4px var(--gold);
+}
+
+.ckp-day.is-today .ckp-day-num {
+  left: 7px;
+  top: 6px;
+}
+
+.ckp-day.is-ready .ckp-day-chest {
+  animation: ckp-nudge 2.8s steps(1) infinite;
+}
+
+.ckp .ckp-day.is-ready:hover {
+  background: #ffe7a0;
+}
+
+.ckp-rules {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--wood);
+}
+
+.ckp-rules li {
+  position: relative;
+  padding-left: 12px;
+}
+
+.ckp-rules li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  background: #9c5a10;
+}
+
+@media (max-width: 640px) {
+  .ckp-body {
+    padding: 12px 10px;
+  }
+
+  .ckp-grid {
+    gap: 3px;
+  }
+
+  .ckp-day-num {
+    left: 4px;
+    font-size: 11px;
+  }
+
+  /* 格子只有 40 多像素宽，宝箱缩小靠右，给日期让位 */
+  .ckp-day-chest {
+    left: auto;
+    right: 2px;
+    top: 14px;
+    width: 26px !important;
+    height: 26px !important;
+    margin: 0;
+  }
+
+  .ckp-day-award {
+    left: 0;
+    font-size: 10px;
+  }
+
+  .is-signed .ckp-day-chest {
+    top: 8px;
+  }
+}
+
+/* 矮屏压缩场景，尽量不出滚动条 */
+@media (max-height: 820px) {
+  .ckp-scene {
+    height: 132px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ckp-hero.is-ready img,
+  .ckp-day.is-ready .ckp-day-chest {
+    animation: none;
+  }
+}
+
+/* ---- 开箱弹窗 ---- */
+.ckr-double {
+  display: inline-block;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 16px;
+  color: #fff6cf;
+  background: #a82a4a;
+  box-shadow:
+    0 -2px 0 #26110a,
+    0 2px 0 #26110a,
+    -2px 0 0 #26110a,
+    2px 0 0 #26110a;
+}
+
+/* .semi-modal-content 是 flex 容器，.ckr-wrap 作为 flex item 默认按内容
+   收缩（实测只有 246px 而容器 270px），整块内容就偏左 12px。
+   width:100% + flex:1 让它撑满，内部的 text-align:center 才真的居中。 */
+.checkin-reward-modal .semi-modal-body-wrapper,
+.checkin-reward-modal .semi-modal-body {
+  width: 100%;
+}
+.ckr-wrap {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  padding: 30px 20px 26px;
+  text-align: center;
+  overflow: hidden;
+}
+/* 背景放射光束，开箱后才出现并旋转。
+   圆心对准宝箱中心（上 padding 30 + 箱高 128/2 = 94），
+   否则光从箱顶发出，整个开箱看着是歪的。 */
+.ckr-rays {
+  position: absolute;
+  top: 94px;
+  left: 50%;
+  width: 320px;
+  height: 320px;
+  margin-left: -160px;
+  margin-top: -160px;
+  /* repeating-conic 铺满整圈 —— 普通 conic-gradient 只写 132° 的
+     色标时，剩下 228° 全是透明的，光束会只出现在一侧 */
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(247, 215, 116, 0.3) 0deg 10deg,
+    transparent 10deg 24deg
+  );
+  /* 光束边缘淡出，收成从箱心发散的圆盘 */
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  opacity: 0;
+  pointer-events: none;
+}
+.ckr-wrap.is-opened .ckr-rays {
+  animation:
+    ckrRays 1.1s ease-out forwards,
+    ckrSpin 14s linear infinite;
+}
+@keyframes ckrRays {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+}
+@keyframes ckrSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ckr-chest {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+.ckr-wrap:not(.is-opened) .ckr-chest {
+  animation: ckrShake 0.16s ease-in-out 4;
+}
+@keyframes ckrShake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  25% {
+    transform: translateX(-4px) rotate(-5deg);
+  }
+  75% {
+    transform: translateX(4px) rotate(5deg);
+  }
+}
+.ckr-wrap.is-opened .ckr-chest {
+  animation: ckrPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes ckrPop {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 像素金币爆发：从箱口向上喷，轨迹写在 --dx/--dy 里。
+   top 对准箱口（上 padding 30 + 箱口在点阵中的位置 ≈ 52）。 */
+.ckr-particle {
+  position: absolute;
+  left: 50%;
+  top: 82px;
+  image-rendering: pixelated;
+  opacity: 0;
+  pointer-events: none;
+}
+.ckr-wrap.is-opened .ckr-particle {
+  animation: ckrBurst 0.85s cubic-bezier(0.15, 0.6, 0.35, 1) both;
+  animation-delay: var(--d);
+}
+@keyframes ckrBurst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)))
+      scale(1);
+  }
+}
+.ckr-sparkle-bit {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ckr-wrap.is-opened .ckr-sparkle-bit {
+  animation: ckrTwinkle 0.7s ease-out both;
+  animation-delay: var(--d);
+}
+@keyframes ckrTwinkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* 金额与文案在开箱后向上跳出 */
+.ckr-reveal {
+  opacity: 0;
+}
+.ckr-wrap.is-opened .ckr-reveal {
+  animation: ckrRise 0.45s 0.12s ease-out forwards;
+}
+@keyframes ckrRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ckr-amount {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+  color: #ffc531;
+  filter: drop-shadow(4px 4px 0 #5a2f08);
+}
+.ckr-title {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+}
+.ckr-hint {
+  margin-top: 16px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ckr-wrap .ckr-chest,
+  .ckr-wrap.is-opened .ckr-chest,
+  .ckr-wrap.is-opened .ckr-rays {
+    animation: none;
+  }
+  .ckr-wrap.is-opened .ckr-rays {
+    opacity: 0.45;
+  }
+  .ckr-particle,
+  .ckr-sparkle-bit {
+    display: none;
+  }
+  .ckr-reveal,
+  .ckr-wrap.is-opened .ckr-reveal {
+    opacity: 1;
+    animation: none;
+  }
+}

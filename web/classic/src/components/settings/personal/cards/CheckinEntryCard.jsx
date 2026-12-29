@@ -23,7 +23,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useContext, useState } from 'react';
-import { Avatar, Button, Card, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Tag, Typography } from '@douyinfe/semi-ui';
 import { CalendarCheck, Gift } from 'lucide-react';
 import { UserContext } from '../../../../context/User';
 import {
@@ -32,7 +32,7 @@ import {
 } from '../../../../hooks/common/useCheckinStatus';
 import CheckinModal from './CheckinModal';
 import { formatMultiplier, getCheckinEligibility } from './checkinEligibility';
-import { PixelSparkle, PixelTag } from './TreasureChest';
+import { Chest } from './TreasureChest';
 
 const CheckinEntryCard = ({ t, status }) => {
   const [userState] = useContext(UserContext);
@@ -57,33 +57,33 @@ const CheckinEntryCard = ({ t, status }) => {
     } else if (!rule.topupOk) {
       statusText = `${t('累计充值满')} ${data.min_topup_amount} ${t('元后可使用签到功能')}`;
     } else if (!rule.usageOk) {
-      statusText = t('近 {{days}} 天再消耗 {{gap}} 就能签到', {
+      statusText = t('近 {{days}} 天有效消耗还差 {{gap}}', {
         days: rule.days,
         gap: rule.gapText,
       });
     } else {
-      statusText = t('今天还没签到，签到可领随机额度');
+      statusText = t('今日宝箱待开启');
     }
   }
 
   const canCheckin = loaded && eligible && !checkedIn;
+  let chestKind = todayIsDouble ? 'royal' : 'closed';
+  if (checkedIn) chestKind = todayIsDouble ? 'royal-open' : 'open';
+  else if (loaded && !eligible) chestKind = 'locked';
 
   return (
     <Card className='!rounded-2xl'>
       <div className='flex items-center gap-3'>
-        <Avatar size='small' color='green' className='shadow-md flex-shrink-0'>
-          <CalendarCheck size={16} />
-        </Avatar>
+        <Chest kind={chestKind} size={32} className='flex-shrink-0' />
         <div className='flex-1 min-w-0'>
           <div className='flex items-center gap-2 flex-wrap'>
             <Typography.Text className='text-lg font-medium'>
               {t('每日签到')}
             </Typography.Text>
             {todayIsDouble && (
-              <PixelTag size='sm'>
-                <PixelSparkle size={9} color='#2A1A0D' />
-                {t('今日')} {multiplier}
-              </PixelTag>
+              <Tag color='red' size='small'>
+                {t('今日奖励')} {multiplier}
+              </Tag>
             )}
           </div>
           <div className='text-xs text-gray-500 dark:text-gray-400 truncate'>
@@ -104,7 +104,6 @@ const CheckinEntryCard = ({ t, status }) => {
         <CheckinModal
           t={t}
           status={status}
-          data={data}
           onStatusChange={(next) => setCheckinStatus(userId, next)}
           onClose={() => setOpen(false)}
         />

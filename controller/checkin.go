@@ -120,7 +120,7 @@ func DoCheckin(c *gin.Context) {
 			return
 		}
 		if used := usage.Net(); used < int64(setting.MinUsageQuota) {
-			common.ApiErrorMsg(c, fmt.Sprintf("近 %d 天消耗满 $%.2f（不含签到奖励）后可签到，当前已消耗 $%.2f", operation_setting.CheckinUsageDays,
+			common.ApiErrorMsg(c, fmt.Sprintf("尚未达到签到条件：近 %d 天有效消耗需满 $%.2f，当前为 $%.2f", operation_setting.CheckinUsageDays,
 				float64(setting.MinUsageQuota)/common.QuotaPerUnit, math.Floor(float64(used)/common.QuotaPerUnit*100)/100))
 			return
 		}

@@ -222,7 +222,7 @@ func TestUserCheckinMaxUsersPerIP(t *testing.T) {
 		require.NoError(t, err)
 	}
 	_, err := UserCheckin(9103, "1.2.3.4")
-	require.ErrorContains(t, err, "已有 2 个账号签到")
+	require.ErrorContains(t, err, "已达上限（2 个）")
 	assert.Zero(t, userQuota(t, 9103))
 	_, err = UserCheckin(9103, "1.2.3.5")
 	require.NoError(t, err)

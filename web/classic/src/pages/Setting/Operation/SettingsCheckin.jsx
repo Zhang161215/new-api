@@ -284,7 +284,7 @@ export default function SettingsCheckin(props) {
                   prefix={'$'}
                   disabled={!inputs['checkin_setting.enabled']}
                   extraText={t(
-                    '含今天在内近 30 天的实际扣费（减去签到奖励）低于此值时无法签到，设为 0 表示不限制',
+                    '近 30 天有效消耗低于此值时不可签到。有效消耗为钱包与套餐扣费减去签到奖励，设为 0 表示不限制',
                   )}
                 />
               </Col>
@@ -317,7 +317,7 @@ export default function SettingsCheckin(props) {
                   precision={0}
                   disabled={!inputs['checkin_setting.enabled']}
                   extraText={t(
-                    '防止一个人用多个账号连着签；公司、学校可能共用一个 IP，设为 0 表示不限制',
+                    '限制同一网络使用多个账号签到。公司、学校等场所可能共用 IP，设为 0 表示不限制',
                   )}
                 />
               </Col>

@@ -129,7 +129,7 @@ func UserCheckin(userId int, ip string) (*Checkin, error) {
 			return nil, err
 		}
 		if others >= int64(limit) {
-			return nil, fmt.Errorf("当前网络今天已有 %d 个账号签到，达到上限，请换个网络或明天再来", others)
+			return nil, fmt.Errorf("当前网络今日签到账号数已达上限（%d 个）", limit)
 		}
 	}
 

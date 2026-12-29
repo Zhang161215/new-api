@@ -17,205 +17,90 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+/*
+签到的像素素材。宝箱、金币、场景、木框都由脚本逐像素画出（~/newapi-local-review/checkin-pixel），
+原图 32×32，显示尺寸取 32 的整数倍才不糊（顶栏和日历 32、场景 96、开箱 128）。
+*/
+
 import React from 'react';
+import closedSrc from '../../../../assets/checkin/closed.png';
+import openSrc from '../../../../assets/checkin/open.png';
+import lockedSrc from '../../../../assets/checkin/locked.png';
+import royalSrc from '../../../../assets/checkin/royal.png';
+import royalOpenSrc from '../../../../assets/checkin/royal-open.png';
 
-/**
- * 签到「奖励」像素视觉 kit：16×16 点阵宝箱 + 配套徽章。
- *
- * 点阵用「位图行 + 调色板」渲染成 SVG <rect>，配合 crispEdges 放大不糊。
- * 尺寸必须取 16 的整数倍（日历 32px、弹窗 112px 用 7 倍略有取舍），
- * 非整数倍缩放会让像素宽窄不一、边缘出现粗细不均的锯齿。
- *
- * 配色要点（前几版「看着像黄色不像金子」的根因）：
- *   1. 木头要够深（#6B4423），金才压得出来。木浅金棕、两者明度接近时，
- *      金件会糊进木头里，只剩单一色相的黄。
- *   2. 金要 5 阶且跨度大：镜面近白 → 亮 → 中（高饱和）→ 暗 → 阴影。
- *      少了近白镜面就没有反光，少了偏棕阴影就没有体积。
- *   3. 金件竖向分层（上亮下暗），单行纯色永远只是一根黄条。
- */
-
-const PALETTE = {
-  d: '#2A1A0D', // 描边（近黑棕）
-  W: '#8B5A2B', // 木·高光
-  w: '#6B4423', // 木·主色
-  s: '#4A2E17', // 木·暗部
-  K: '#1C1108', // 锁孔 / 盖内衬
-  H: '#FFF7D0', // 金·镜面高光
-  g: '#FFE873', // 金·亮
-  G: '#FFC61A', // 金·中（高饱和主金色）
-  N: '#C88A00', // 金·暗
-  n: '#8A5D00', // 金·阴影
-  o: '#FFD93D', // 金币
+const CHESTS = {
+  closed: closedSrc, // 可签到
+  open: openSrc, // 已签到
+  locked: lockedSrc, // 未达标
+  royal: royalSrc, // 翻倍日
+  'royal-open': royalOpenSrc, // 翻倍日已签到
 };
 
-// 关着的宝箱：未领取（含未签到的翻倍日）。
-// 造型 = 四角金护件 + 中央大锁牌 + 盖底/箱底金边，
-// 是参考图里辨识度最高的一组特征，且 32px 下轮廓最稳。
-const CLOSED_ROWS = [
-  '................',
-  '....dddddddd....',
-  '..ddwwwwwwwwdd..',
-  '.dWwwwwwwwwwwWd.',
-  '.dwwwwwwwwwwwwd.',
-  '.dwwwwwwwwwwwwd.',
-  '.dHGGGGGGGGGGHd.',
-  '.dNNNNggggNNNNd.',
-  '.dGGwwGKKGwwGGd.',
-  '.dGGwwGGGGwwGGd.',
-  '.dwwwwwnnwwwwwd.',
-  '.dwwwwwwwwwwwwd.',
-  '.dGGssssssssGGd.',
-  '.dddddddddddddd.',
-  '................',
-  '................',
-];
-
-// 打开的宝箱：盖子翻到背后露出内衬，箱口金光溢出 + 金币错落。
-const OPEN_ROWS = [
-  '................',
-  '................',
-  '...dddddddddd...',
-  '..dwwwwwwwwwwd..',
-  '..dKKKKKKKKKKd..',
-  '..dddddddddddd..',
-  '...H..Hg..H.....',
-  '.dgHHHHHHHHHHgd.',
-  '.dGoGooGGooGoGd.',
-  '.dNNNNNNNNNNNNd.',
-  '.dGGwwwwwwwwGGd.',
-  '.dwwwwwwwwwwwwd.',
-  '.dGGssssssssGGd.',
-  '.dddddddddddddd.',
-  '................',
-  '................',
-];
-
-const PixelSprite = ({ rows, size, className }) => (
-  <svg
+export const Chest = ({ kind = 'closed', size = 32, className = '' }) => (
+  <img
+    src={CHESTS[kind]}
     width={size}
     height={size}
-    viewBox='0 0 16 16'
-    shapeRendering='crispEdges'
+    alt=''
+    draggable={false}
     className={className}
-    aria-hidden='true'
-  >
-    {rows.flatMap((row, y) =>
-      [...row].map((ch, x) =>
-        PALETTE[ch] ? (
-          <rect
-            key={`${x}-${y}`}
-            x={x}
-            y={y}
-            width={1}
-            height={1}
-            fill={PALETTE[ch]}
-          />
-        ) : null,
-      ),
-    )}
-  </svg>
+    style={{ imageRendering: 'pixelated', width: size, height: size }}
+  />
 );
 
-/** 关着的宝箱：未领取（含未签到的翻倍日） */
-export const ChestClosed = ({ size = 32, className = '' }) => (
-  <PixelSprite rows={CLOSED_ROWS} size={size} className={className} />
-);
+// 5×7 点阵数字：金额、天数用，和宝箱同一种颗粒感
+const GLYPHS = {
+  0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  2: ['01110', '10001', '00001', '00110', '01000', '10000', '11111'],
+  3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  6: ['01110', '10000', '10000', '11110', '10001', '10001', '01110'],
+  7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  9: ['01110', '10001', '10001', '01111', '00001', '00001', '01110'],
+  $: ['00100', '01111', '10100', '01110', '00101', '11110', '00100'],
+  '¥': ['10001', '01010', '11111', '00100', '11111', '00100', '00100'],
+  '×': ['00000', '10001', '01010', '00100', '01010', '10001', '00000'],
+  '.': ['0', '0', '0', '0', '0', '0', '1'],
+  ',': ['00', '00', '00', '00', '00', '01', '10'],
+};
 
-/** 打开的宝箱：已领取，箱口有金币与金光 */
-export const ChestOpen = ({ size = 32, className = '' }) => (
-  <PixelSprite rows={OPEN_ROWS} size={size} className={className} />
-);
-
-/** 像素四角星：徽章、粒子里用的小火花 */
-export const PixelSparkle = ({
-  size = 10,
-  color = PALETTE.H,
-  className = '',
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox='0 0 5 5'
-    shapeRendering='crispEdges'
-    className={className}
-    aria-hidden='true'
-  >
-    {[
-      [2, 0],
-      [2, 1],
-      [0, 2],
-      [1, 2],
-      [2, 2],
-      [3, 2],
-      [4, 2],
-      [2, 3],
-      [2, 4],
-    ].map(([x, y]) => (
-      <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={color} />
-    ))}
-  </svg>
-);
-
-// 阶梯切角：上下左右各削一个 2 级像素角，是像素 UI 的标志性轮廓。
-// 外层深棕描边 + 内层金底，clip-path 会同时裁切后代，内层不用单独切。
-const PIXEL_CORNER_CLIP = `polygon(
-  4px 0, calc(100% - 4px) 0,
-  calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
-  100% calc(100% - 4px),
-  calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px),
-  calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
-  4px 100%,
-  4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px),
-  0 4px,
-  2px 4px, 2px 2px, 4px 2px
-)`;
-
-/**
- * 像素标签：金底深棕描边、阶梯切角、右下角硬阴影。
- * 「今日额度 ×2」「双倍奖励」这类短文案专用，和宝箱共用一套语言。
- *
- * size='sm' 是日历格子用的小号版 —— 默认尺寸放格子里会跟宝箱抢戏。
- * 默认（弹窗用）刻意做得高一些，好压住开箱后的大片金光。
- */
-export const PixelTag = ({ children, size: tagSize, style, className = '' }) => (
-  <span
-    className={`pixel-tag${tagSize === 'sm' ? ' pixel-tag-sm' : ''}${className ? ' ' + className : ''}`}
-    style={style}
-  >
-    <style>{`
-      /* Semi 日历对 cell 内 span 有 display/line-height 覆盖（层级更高），
-         关键布局属性必须 !important，否则徽章会被撑成两倍高。 */
-      .pixel-tag {
-        display: inline-block !important;
-        padding: 2px !important;
-        background: ${PALETTE.d};
-        clip-path: ${PIXEL_CORNER_CLIP};
-        filter: drop-shadow(2px 2px 0 rgba(42,26,13,.45));
-        line-height: 0 !important;
-      }
-      .pixel-tag-inner {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 5px;
-        padding: 7px 12px !important;
-        background: linear-gradient(180deg, ${PALETTE.g} 0%, ${PALETTE.G} 55%, ${PALETTE.N} 100%);
-        color: ${PALETTE.d};
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: .5px;
-        line-height: 1 !important;
-        white-space: nowrap;
-      }
-      .pixel-tag-sm .pixel-tag-inner {
-        gap: 2px;
-        padding: 1px 4px !important;
-        font-size: 8px;
-        letter-spacing: .3px;
-        background: linear-gradient(180deg, ${PALETTE.g} 0%, ${PALETTE.G} 100%);
-      }
-    `}</style>
-    <span className='pixel-tag-inner'>{children}</span>
-  </span>
-);
-
-export default ChestClosed;
+export const PixelText = ({ text, scale = 2, className = '' }) => {
+  const chars = [...String(text)];
+  // 自定义货币符号等画不出来的字符，退回普通文字
+  if (!chars.every((ch) => GLYPHS[ch])) {
+    return (
+      <span className={className} style={{ fontSize: 8 * scale }}>
+        {text}
+      </span>
+    );
+  }
+  let x = 0;
+  let path = '';
+  chars.forEach((ch) => {
+    const rows = GLYPHS[ch];
+    rows.forEach((row, y) => {
+      [...row].forEach((bit, i) => {
+        if (bit === '1') path += `M${x + i} ${y}h1v1h-1z`;
+      });
+    });
+    x += rows[0].length + 1;
+  });
+  const width = x - 1;
+  return (
+    <svg
+      role='img'
+      aria-label={String(text)}
+      className={className}
+      width={width * scale}
+      height={7 * scale}
+      viewBox={`0 0 ${width} 7`}
+      shapeRendering='crispEdges'
+    >
+      <path d={path} fill='currentColor' />
+    </svg>
+  );
+};
