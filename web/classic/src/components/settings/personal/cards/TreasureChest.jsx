@@ -25,29 +25,38 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import closedSrc from '../../../../assets/checkin/closed.png';
-import openSrc from '../../../../assets/checkin/open.png';
+import bronzeOpenSrc from '../../../../assets/checkin/bronze-open.png';
+import silverOpenSrc from '../../../../assets/checkin/silver-open.png';
+import goldOpenSrc from '../../../../assets/checkin/gold-open.png';
 import lockedSrc from '../../../../assets/checkin/locked.png';
 import royalSrc from '../../../../assets/checkin/royal.png';
 import royalOpenSrc from '../../../../assets/checkin/royal-open.png';
 import closedSmall from '../../../../assets/checkin/closed-s.png';
-import openSmall from '../../../../assets/checkin/open-s.png';
+import bronzeOpenSmall from '../../../../assets/checkin/bronze-open-s.png';
+import silverOpenSmall from '../../../../assets/checkin/silver-open-s.png';
+import goldOpenSmall from '../../../../assets/checkin/gold-open-s.png';
 import lockedSmall from '../../../../assets/checkin/locked-s.png';
 import royalSmall from '../../../../assets/checkin/royal-s.png';
 import royalOpenSmall from '../../../../assets/checkin/royal-open-s.png';
 
 const CHESTS = {
   closed: closedSrc, // 可签到
-  open: openSrc, // 已签到
   locked: lockedSrc, // 未达标
   royal: royalSrc, // 翻倍日
-  'royal-open': royalOpenSrc, // 翻倍日已签到
+  // 已签到：按额度从低到高分四种材质，见 openChestKind
+  'bronze-open': bronzeOpenSrc,
+  'silver-open': silverOpenSrc,
+  'gold-open': goldOpenSrc,
+  'royal-open': royalOpenSrc,
 };
 
 const SMALL_CHESTS = {
   closed: closedSmall,
-  open: openSmall,
   locked: lockedSmall,
   royal: royalSmall,
+  'bronze-open': bronzeOpenSmall,
+  'silver-open': silverOpenSmall,
+  'gold-open': goldOpenSmall,
   'royal-open': royalOpenSmall,
 };
 

@@ -31,7 +31,11 @@ import {
   useCheckinStatus,
 } from '../../../../hooks/common/useCheckinStatus';
 import CheckinModal from './CheckinModal';
-import { formatMultiplier, getCheckinEligibility } from './checkinEligibility';
+import {
+  formatMultiplier,
+  getCheckinEligibility,
+  openChestKind,
+} from './checkinEligibility';
 import { Chest } from './TreasureChest';
 
 const CheckinEntryCard = ({ t, status }) => {
@@ -68,7 +72,7 @@ const CheckinEntryCard = ({ t, status }) => {
 
   const canCheckin = loaded && eligible && !checkedIn;
   let chestKind = todayIsDouble ? 'royal' : 'closed';
-  if (checkedIn) chestKind = todayIsDouble ? 'royal-open' : 'open';
+  if (checkedIn) chestKind = openChestKind(data.stats.today_quota, data);
   else if (loaded && !eligible) chestKind = 'locked';
 
   return (

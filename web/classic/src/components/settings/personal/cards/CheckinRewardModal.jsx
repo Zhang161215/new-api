@@ -57,6 +57,7 @@ const CheckinRewardModal = ({
   visible,
   amountText,
   isDouble,
+  openKind,
   multiplierLabel,
   onClose,
 }) => {
@@ -74,8 +75,9 @@ const CheckinRewardModal = ({
   }, [visible]);
 
   const opened = phase === 'opened';
-  let kind = opened ? 'open' : 'closed';
-  if (isDouble) kind = opened ? 'royal-open' : 'royal';
+  // 开箱前看不出材质，弹开时才按额度揭晓
+  const closedKind = isDouble ? 'royal' : 'closed';
+  const kind = opened ? openKind : closedKind;
 
   return (
     <Modal
@@ -115,10 +117,7 @@ const CheckinRewardModal = ({
           ))}
 
         <div className='ckr-chest'>
-          <Chest
-            size={128}
-            kind={kind}
-          />
+          <Chest size={128} kind={kind} />
         </div>
 
         <div className='ckr-reveal' style={{ marginTop: 14 }}>

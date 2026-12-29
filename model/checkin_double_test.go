@@ -231,3 +231,18 @@ func TestUserCheckinMaxUsersPerIP(t *testing.T) {
 	_, err = UserCheckin(9104, "1.2.3.4")
 	require.NoError(t, err)
 }
+
+// 查看其他月份时，今天的签到额度也要给出
+func TestCheckinStatsTodayQuota(t *testing.T) {
+	setupCheckinTest(t)
+	seedCheckinUser(t, 9101)
+	stats, err := GetUserCheckinStats(9101, "2020-01")
+	require.NoError(t, err)
+	assert.EqualValues(t, 0, stats["today_quota"])
+
+	require.NoError(t, DB.Create(&Checkin{UserId: 9101, CheckinDate: time.Now().Format("2006-01-02"), QuotaAwarded: 123456}).Error)
+	stats, err = GetUserCheckinStats(9101, "2020-01")
+	require.NoError(t, err)
+	assert.Equal(t, true, stats["checked_in_today"])
+	assert.EqualValues(t, 123456, stats["today_quota"])
+}

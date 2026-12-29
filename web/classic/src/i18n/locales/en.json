@@ -4652,6 +4652,7 @@
     "签到中...": "Checking in...",
     "近 {{days}} 天有效消耗 {{used}} / {{need}}": "Qualifying usage ({{days}} days) {{used}} / {{need}}",
     "已达标": "Met",
+    "宝箱材质对应签到额度，由低到高依次为铜箱、银箱、金箱、红宝箱": "Chest material reflects the reward: bronze, silver, gold, then ruby",
     "今日奖励 {{x}}": "Today's reward {{x}}",
     "{{weekday}}奖励 {{x}}，下次 {{month}} 月 {{day}} 日": "{{weekday}} rewards {{x}}, next on {{month}}/{{day}}",
     "已扣除签到奖励 {{reward}}": "Check-in rewards deducted: {{reward}}",

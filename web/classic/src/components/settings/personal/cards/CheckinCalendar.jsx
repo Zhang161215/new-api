@@ -23,7 +23,11 @@ import TurnstileWidget from '../../../common/TurnstileWidget';
 import { API, showError, renderQuota } from '../../../../helpers';
 import { Chest, PixelText } from './TreasureChest';
 import CheckinRewardModal from './CheckinRewardModal';
-import { formatMultiplier, getCheckinEligibility } from './checkinEligibility';
+import {
+  formatMultiplier,
+  getCheckinEligibility,
+  openChestKind,
+} from './checkinEligibility';
 
 // renderQuota 会把小数补齐到指定位数，$0.000000 这种既占地方又难读。
 // 这里去掉无意义的尾随零、但至少保留 2 位小数：
@@ -74,6 +78,7 @@ const CheckinCalendar = ({
     visible: false,
     amountText: '',
     isDouble: false,
+    openKind: 'bronze-open',
   });
   const [checkinData, setCheckinData] = useState(null);
   const [currentMonth, setCurrentMonth] = useState(() => monthOf(new Date()));
@@ -143,6 +148,7 @@ const CheckinCalendar = ({
           visible: true,
           amountText: formatAward(data.quota_awarded),
           isDouble: !!checkinData?.today_is_double,
+          openKind: openChestKind(data.quota_awarded, checkinData),
         });
         // 刷新签到状态
         fetchCheckinStatus(currentMonth);
@@ -209,7 +215,7 @@ const CheckinCalendar = ({
   };
 
   let chestKind = 'closed';
-  if (checkedInToday) chestKind = todayIsDouble ? 'royal-open' : 'open';
+  if (checkedInToday) chestKind = openChestKind(stats.today_quota, checkinData);
   else if (loaded && !rule.ok) chestKind = 'locked';
   else if (todayIsDouble) chestKind = 'royal';
 
@@ -232,9 +238,9 @@ const CheckinCalendar = ({
   let detail = '';
   if (checkedInToday) {
     detail =
-      records[todayStr] !== undefined
+      stats.today_quota > 0
         ? t('今日获得 {{amount}}，明日可继续签到', {
-            amount: formatAward(records[todayStr]),
+            amount: formatAward(stats.today_quota),
           })
         : t('明日可继续签到');
   } else if (loaded && !rule.topupOk) {
@@ -267,7 +273,7 @@ const CheckinCalendar = ({
     const isDouble = doubleWeekdays.includes(date.getDay());
 
     let kind = null;
-    if (signed) kind = isDouble ? 'royal-open' : 'open';
+    if (signed) kind = openChestKind(awarded, checkinData);
     else if (isToday) kind = chestKind;
     else if (!past && isDouble) kind = 'royal';
 
@@ -484,6 +490,9 @@ const CheckinCalendar = ({
             {doubleWeekdays.length > 0 &&
               t('，标有 {{x}} 的日期奖励翻倍', { x: multiplierText })}
           </li>
+          <li>
+            {t('宝箱材质对应签到额度，由低到高依次为铜箱、银箱、金箱、红宝箱')}
+          </li>
         </ul>
       </div>
 
@@ -492,6 +501,7 @@ const CheckinCalendar = ({
         visible={reward.visible}
         amountText={reward.amountText}
         isDouble={reward.isDouble}
+        openKind={reward.openKind}
         multiplierLabel={multiplierText}
         onClose={() => setReward((r) => ({ ...r, visible: false }))}
       />

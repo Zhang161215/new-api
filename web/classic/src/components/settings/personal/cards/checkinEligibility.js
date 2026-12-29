@@ -23,6 +23,17 @@ import { getQuotaPerUnit, renderQuota } from '../../../../helpers';
 export const formatMultiplier = (v) =>
   String(Number(Number(v || 0).toFixed(2)));
 
+// 开箱后的宝箱材质：把单日额度区间三等分为铜、银、金，超过单日上限（只有翻倍日能拿到）是红宝箱
+export const openChestKind = (quota, data) => {
+  const min = data?.min_quota || 0;
+  const max = data?.max_quota || 0;
+  if (!quota || max <= 0) return 'bronze-open';
+  if (quota > max) return 'royal-open';
+  const step = (max - min) / 3;
+  if (quota >= max - step) return 'gold-open';
+  return quota >= min + step ? 'silver-open' : 'bronze-open';
+};
+
 // 签到资格：入口卡片和签到日历共用，避免两边各判一次后走偏。
 // 已消耗按「分」向下取整再算差额，免得显示「已消耗 $20.00」却还不能签到。
 export const getCheckinEligibility = (data) => {

@@ -241,6 +241,12 @@ func GetUserCheckinStats(userId int, month string) (map[string]any, error) {
 
 	// 检查今天是否已签到
 	hasCheckedToday, _ := HasCheckedInToday(userId)
+	// 今天的额度单独给出：查看其他月份时 records 里没有今天
+	var todayQuota int64
+	if hasCheckedToday {
+		DB.Model(&Checkin{}).Where("user_id = ? AND checkin_date = ?", userId, time.Now().Format("2006-01-02")).
+			Select("COALESCE(SUM(quota_awarded), 0)").Scan(&todayQuota)
+	}
 
 	// 获取用户所有时间的签到统计
 	var totalCheckins int64
@@ -253,6 +259,7 @@ func GetUserCheckinStats(userId int, month string) (map[string]any, error) {
 		"total_checkins":   totalCheckins,   // 所有时间累计签到次数
 		"checkin_count":    len(records),    // 本月签到次数
 		"checked_in_today": hasCheckedToday, // 今天是否已签到
+		"today_quota":      todayQuota,      // 今天签到获得的额度，未签到为 0
 		"records":          checkinRecords,  // 本月签到记录详情（不含id和user_id）
 	}, nil
 }

@@ -27,6 +27,7 @@ import {
 import {
   formatMultiplier,
   getCheckinEligibility,
+  openChestKind,
 } from '../../settings/personal/cards/checkinEligibility';
 import { Chest } from '../../settings/personal/cards/TreasureChest';
 
@@ -34,7 +35,7 @@ import { Chest } from '../../settings/personal/cards/TreasureChest';
 const loadModal = () => import('../../settings/personal/cards/CheckinModal');
 const CheckinModal = lazy(loadModal);
 
-// 顶栏签到：可签到是金色按钮，已签到是打开的宝箱加绿勾，未达标是上锁的宝箱加进度条
+// 顶栏签到：可签到是金色按钮，已签到只留打开的宝箱和绿勾，未达标是上锁的宝箱加进度条
 const CheckinHeaderButton = ({ t, userState }) => {
   const [statusState] = useContext(StatusContext);
   const status = statusState?.status;
@@ -65,7 +66,7 @@ const CheckinHeaderButton = ({ t, userState }) => {
 
   const isDouble = !!data?.today_is_double;
   let kind = isDouble ? 'royal' : 'closed';
-  if (checkedIn) kind = isDouble ? 'royal-open' : 'open';
+  if (checkedIn) kind = openChestKind(data.stats.today_quota, data);
   else if (data && !rule.ok) kind = 'locked';
   let mode = '';
   if (checkedIn) mode = ' is-done';
@@ -83,7 +84,7 @@ const CheckinHeaderButton = ({ t, userState }) => {
         >
           <Chest kind={kind} size={24} className='lz-hdr-chest' />
           <span className='lz-hdr-checkin-text'>
-            {checkedIn ? t('已签到') : t('签到')}
+            {!checkedIn && t('签到')}
             {!checkedIn && isDouble && (
               <em>×{formatMultiplier(data.double_multiplier)}</em>
             )}
