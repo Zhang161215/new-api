@@ -101,7 +101,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/2fa/disable":                   accessTokenScopeRule("account_security:write"),
 	"POST /api/user/2fa/backup_codes":              accessTokenScopeRule("account_security:write"),
 	"GET /api/user/checkin":                        accessTokenScopeRule("wallet:read"),
-	"POST /api/user/checkin":                       accessTokenScopeRule("wallet:write"),
+	"POST /api/user/checkin":                       accessTokenSessionRule, // 本站：签到只能在网页登录后点，不让脚本拿访问令牌签
 	"GET /api/user/oauth/bindings":                 accessTokenScopeRule("account_security:read"),
 	"DELETE /api/user/oauth/bindings/:provider_id": accessTokenScopeRule("account_security:write"),
 

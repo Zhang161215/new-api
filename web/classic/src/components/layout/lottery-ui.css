@@ -147,9 +147,72 @@
   transform: translateY(-1px);
 }
 
+.lz-hdr-checkin {
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 178, 26, 0.14);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease;
+}
+
+.lz-hdr-checkin:hover,
+.lz-hdr-checkin:focus-visible {
+  background: rgba(255, 178, 26, 0.24);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.lz-hdr-checkin.is-done {
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-2);
+}
+
+.lz-hdr-chest {
+  position: relative;
+  display: block;
+  line-height: 0;
+  margin: -2px -3px -2px -2px;
+}
+
+.lz-hdr-dot {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--semi-color-danger);
+}
+
 @media (max-width: 640px) {
   .lz-hdr-cluster {
     gap: 4px;
+  }
+
+  /* 手机顶栏放不下文字，只留宝箱，开合和红点已能看出状态 */
+  .lz-hdr-checkin {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+    background: transparent;
+  }
+
+  .lz-hdr-checkin-text {
+    display: none;
   }
 
   .lz-hdr-btn {

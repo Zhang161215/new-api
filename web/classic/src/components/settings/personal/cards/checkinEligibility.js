@@ -19,6 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { getQuotaPerUnit, renderQuota } from '../../../../helpers';
 
+// 倍数去掉无意义的尾随零：2 → "2"、1.5 → "1.5"
+export const formatMultiplier = (v) =>
+  String(Number(Number(v || 0).toFixed(2)));
+
 // 签到资格：入口卡片和签到日历共用，避免两边各判一次后走偏。
 // 已消耗按「分」向下取整再算差额，免得显示「已消耗 $20.00」却还不能签到。
 export const getCheckinEligibility = (data) => {
@@ -36,6 +40,10 @@ export const getCheckinEligibility = (data) => {
     needText: renderQuota(need, 2),
     usedText: usedShown > 0 ? renderQuota(usedShown, 2) : renderQuota(0, 2),
     gapText: renderQuota(Math.max(need - usedShown, 0), 2),
+    rewardText:
+      (data?.usage_reward || 0) >= cent
+        ? renderQuota(data.usage_reward, 2)
+        : '',
     percent: need > 0 ? Math.min((used / need) * 100, 100) : 100,
   };
 };

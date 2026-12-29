@@ -18,6 +18,8 @@ type CheckinSetting struct {
 	// MinUsageQuota 近 CheckinUsageDays 天最低实际消耗（quota，后台按金额填写），0 表示不限制。
 	// 累计充值达标一次就永久有效，拦不住「只签到不使用」的账号，所以改看近期消耗。
 	MinUsageQuota int `json:"min_usage_quota"`
+	// MaxUsersPerIP 同一 IP（IPv6 按 /64）每天最多几个账号签到，0 表示不限制。防一个人挂多个号连着签。
+	MaxUsersPerIP int `json:"max_users_per_ip"`
 
 	// DoubleWeekdays 是额度翻倍的星期，取值 0=周日 … 6=周六，与 time.Weekday 对齐。
 	// 空列表表示不开启翻倍。

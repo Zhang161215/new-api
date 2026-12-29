@@ -47,11 +47,8 @@ import {
   PixelTag,
 } from './TreasureChest';
 import CheckinRewardModal from './CheckinRewardModal';
-import { getCheckinEligibility } from './checkinEligibility';
+import { formatMultiplier, getCheckinEligibility } from './checkinEligibility';
 import { useIsMobile } from '../../../../hooks/common/useIsMobile';
-
-// 倍数去掉无意义的尾随零：2 → "2"、1.5 → "1.5"
-const formatMultiplier = (v) => String(Number(Number(v || 0).toFixed(2)));
 
 // renderQuota 会把小数补齐到指定位数，$0.000000 这种既占地方又难读。
 // 这里去掉无意义的尾随零、但至少保留 2 位小数：
@@ -453,6 +450,13 @@ const CheckinCalendar = ({
             stroke='var(--semi-color-success)'
             aria-label={t('签到消耗进度')}
           />
+          {rule.rewardText && (
+            <div className='text-xs text-semi-color-text-2 mt-1.5'>
+              {t('签到奖励花掉的不算，已扣除 {{reward}}', {
+                reward: rule.rewardText,
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -694,7 +698,7 @@ const CheckinCalendar = ({
           {rule.hasUsageRule && (
             <Typography.Text type='tertiary' className='text-xs block'>
               {t(
-                '近 {{days}} 天消耗满 {{need}} 可签到，钱包和套餐消耗都算，数据可能晚几分钟',
+                '近 {{days}} 天消耗满 {{need}} 可签到，钱包和套餐消耗都算，签到奖励不算，数据可能晚几分钟',
                 { days: rule.days, need: rule.needText },
               )}
             </Typography.Text>

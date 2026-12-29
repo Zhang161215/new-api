@@ -638,12 +638,7 @@ const PersonalSetting = () => {
             {/* 右侧辅栏：每日签到入口（启用时，点按钮弹窗签到）+ 语言偏好 */}
             <div className='flex flex-col gap-4 md:gap-5 min-w-0 xl:sticky xl:top-[76px]'>
               {status?.checkin_enabled && (
-                <CheckinEntryCard
-                  t={t}
-                  status={status}
-                  turnstileEnabled={turnstileEnabled}
-                  turnstileSiteKey={turnstileSiteKey}
-                />
+                <CheckinEntryCard t={t} status={status} />
               )}
 
               <PreferencesSettings t={t} />

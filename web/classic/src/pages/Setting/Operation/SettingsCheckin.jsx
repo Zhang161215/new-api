@@ -66,6 +66,7 @@ export default function SettingsCheckin(props) {
     'checkin_setting.max_quota': 0.02,
     'checkin_setting.min_usage_quota': 0,
     'checkin_setting.min_topup_amount': 0,
+    'checkin_setting.max_users_per_ip': 0,
     [WEEKDAYS_FIELD]: [],
     'checkin_setting.double_multiplier': 2,
   });
@@ -172,8 +173,11 @@ export default function SettingsCheckin(props) {
     if (currentInputs['checkin_setting.double_multiplier'] === undefined) {
       currentInputs['checkin_setting.double_multiplier'] = 2;
     }
-    if (currentInputs['checkin_setting.min_usage_quota'] === undefined) {
-      currentInputs['checkin_setting.min_usage_quota'] = 0;
+    for (const key of [
+      'checkin_setting.min_usage_quota',
+      'checkin_setting.max_users_per_ip',
+    ]) {
+      if (currentInputs[key] === undefined) currentInputs[key] = 0;
     }
     setInputs(currentInputs);
     setInputsRow(structuredClone(currentInputs));
@@ -280,7 +284,7 @@ export default function SettingsCheckin(props) {
                   prefix={'$'}
                   disabled={!inputs['checkin_setting.enabled']}
                   extraText={t(
-                    '含今天在内近 30 天的实际扣费低于此值时无法签到，钱包和套餐都算，设为 0 表示不限制',
+                    '含今天在内近 30 天的实际扣费（减去签到奖励）低于此值时无法签到，设为 0 表示不限制',
                   )}
                 />
               </Col>
@@ -297,6 +301,23 @@ export default function SettingsCheckin(props) {
                   disabled={!inputs['checkin_setting.enabled']}
                   extraText={t(
                     '用户累计充值金额低于此值时无法签到，设为 0 表示不限制',
+                  )}
+                />
+              </Col>
+              <Col xs={24} sm={12} md={8} lg={8} xl={8}>
+                <Form.InputNumber
+                  field={'checkin_setting.max_users_per_ip'}
+                  label={t('同一 IP 每天最多签到账号数')}
+                  placeholder={t('设为 0 表示不限制')}
+                  onChange={handleFieldChange(
+                    'checkin_setting.max_users_per_ip',
+                  )}
+                  min={0}
+                  step={1}
+                  precision={0}
+                  disabled={!inputs['checkin_setting.enabled']}
+                  extraText={t(
+                    '防止一个人用多个账号连着签；公司、学校可能共用一个 IP，设为 0 表示不限制',
                   )}
                 />
               </Col>

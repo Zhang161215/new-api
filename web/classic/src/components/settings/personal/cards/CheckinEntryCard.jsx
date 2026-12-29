@@ -22,41 +22,23 @@ For commercial licensing, please contact support@quantumnous.com
 日历放在窄栏里太挤，这里只显示今天的签到状态和一个按钮，点按钮弹窗打开完整签到日历（CheckinCalendar embedded）。
 */
 
-import React, { useEffect, useState } from 'react';
-import { Avatar, Button, Card, Modal, Typography } from '@douyinfe/semi-ui';
+import React, { useContext, useState } from 'react';
+import { Avatar, Button, Card, Typography } from '@douyinfe/semi-ui';
 import { CalendarCheck, Gift } from 'lucide-react';
-import { API } from '../../../../helpers';
-import CheckinCalendar from './CheckinCalendar';
-import { getCheckinEligibility } from './checkinEligibility';
+import { UserContext } from '../../../../context/User';
+import {
+  setCheckinStatus,
+  useCheckinStatus,
+} from '../../../../hooks/common/useCheckinStatus';
+import CheckinModal from './CheckinModal';
+import { formatMultiplier, getCheckinEligibility } from './checkinEligibility';
 import { PixelSparkle, PixelTag } from './TreasureChest';
 
-const formatMultiplier = (v) => String(Number(Number(v || 0).toFixed(2)));
-
-const currentMonth = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
-
-const CheckinEntryCard = ({
-  t,
-  status,
-  turnstileEnabled,
-  turnstileSiteKey,
-}) => {
+const CheckinEntryCard = ({ t, status }) => {
+  const [userState] = useContext(UserContext);
+  const userId = userState?.user?.id;
   const [open, setOpen] = useState(false);
-  const [data, setData] = useState(null);
-
-  useEffect(() => {
-    if (!status?.checkin_enabled) return;
-    (async () => {
-      try {
-        const res = await API.get(`/api/user/checkin?month=${currentMonth()}`);
-        if (res?.data?.success) setData(res.data.data);
-      } catch (e) {
-        // 状态拿不到也不影响打开弹窗，弹窗里会再取一次
-      }
-    })();
-  }, [status?.checkin_enabled]);
+  const data = useCheckinStatus(userId, !!status?.checkin_enabled);
 
   if (!status?.checkin_enabled) return null;
 
@@ -118,36 +100,15 @@ const CheckinEntryCard = ({
         </Button>
       </div>
 
-      <Modal
-        title={
-          <span className='inline-flex items-center gap-2'>
-            {t('每日签到')}
-            {todayIsDouble && (
-              <PixelTag size='sm'>
-                <PixelSparkle size={9} color='#2A1A0D' />
-                {t('今日额度')} {multiplier}
-              </PixelTag>
-            )}
-          </span>
-        }
-        visible={open}
-        onCancel={() => setOpen(false)}
-        footer={null}
-        centered
-        width='min(540px, calc(100vw - 24px))'
-        bodyStyle={{ paddingBottom: 20 }}
-      >
-        {open && (
-          <CheckinCalendar
-            t={t}
-            status={status}
-            turnstileEnabled={turnstileEnabled}
-            turnstileSiteKey={turnstileSiteKey}
-            embedded
-            onStatusChange={setData}
-          />
-        )}
-      </Modal>
+      {open && (
+        <CheckinModal
+          t={t}
+          status={status}
+          data={data}
+          onStatusChange={(next) => setCheckinStatus(userId, next)}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </Card>
   );
 };

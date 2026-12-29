@@ -42,9 +42,9 @@ func GetCheckinStatus(c *gin.Context) {
 	}
 
 	// 近期消耗门槛
-	var userUsageQuota int64
+	var usage model.CheckinUsage
 	if setting.MinUsageQuota > 0 {
-		userUsageQuota, err = model.GetUserCheckinUsageQuota(userId, time.Now())
+		usage, err = model.GetUserCheckinUsage(userId, time.Now())
 		if err != nil {
 			common.ApiError(c, err)
 			return
@@ -72,8 +72,9 @@ func GetCheckinStatus(c *gin.Context) {
 			"user_topup_total":  userTopUpAmount,
 			"min_usage_quota":   setting.MinUsageQuota,
 			"usage_days":        operation_setting.CheckinUsageDays,
-			"usage_eligible":    setting.MinUsageQuota <= 0 || userUsageQuota >= int64(setting.MinUsageQuota),
-			"user_usage_quota":  userUsageQuota,
+			"usage_eligible":    setting.MinUsageQuota <= 0 || usage.Net() >= int64(setting.MinUsageQuota),
+			"user_usage_quota":  usage.Net(),
+			"usage_reward":      min(usage.Reward, usage.Total),
 			"stats":             stats,
 			"double_weekdays":   doubleWeekdays,
 			"double_multiplier": setting.DoubleMultiplier,
@@ -113,19 +114,19 @@ func DoCheckin(c *gin.Context) {
 
 	// 校验近期消耗
 	if setting.MinUsageQuota > 0 {
-		used, err := model.GetUserCheckinUsageQuota(userId, time.Now())
+		usage, err := model.GetUserCheckinUsage(userId, time.Now())
 		if err != nil {
 			common.ApiError(c, err)
 			return
 		}
-		if used < int64(setting.MinUsageQuota) {
-			common.ApiErrorMsg(c, fmt.Sprintf("近 %d 天消耗满 $%.2f 后可签到，当前已消耗 $%.2f", operation_setting.CheckinUsageDays,
+		if used := usage.Net(); used < int64(setting.MinUsageQuota) {
+			common.ApiErrorMsg(c, fmt.Sprintf("近 %d 天消耗满 $%.2f（不含签到奖励）后可签到，当前已消耗 $%.2f", operation_setting.CheckinUsageDays,
 				float64(setting.MinUsageQuota)/common.QuotaPerUnit, math.Floor(float64(used)/common.QuotaPerUnit*100)/100))
 			return
 		}
 	}
 
-	checkin, err := model.UserCheckin(userId)
+	checkin, err := model.UserCheckin(userId, c.ClientIP())
 	if err != nil {
 		common.ApiError(c, err)
 		return

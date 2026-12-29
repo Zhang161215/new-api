@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import NewYearButton from './NewYearButton';
+import CheckinHeaderButton from './CheckinHeaderButton';
 import LotteryHeaderButton from './LotteryHeaderButton';
 import QQGroupHeaderButton from './QQGroupHeaderButton';
 import NotificationButton from './NotificationButton';
@@ -47,6 +48,7 @@ const ActionButtons = ({
       <NewYearButton isNewYear={isNewYear} />
 
       <div className='lz-hdr-cluster'>
+        <CheckinHeaderButton t={t} userState={userState} />
         <LotteryHeaderButton t={t} navigate={navigate} userState={userState} />
         <QQGroupHeaderButton t={t} />
       </div>

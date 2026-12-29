@@ -1,7 +1,9 @@
 package model
 
 import (
+	"fmt"
 	"math/rand"
+	"net/netip"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -16,6 +18,8 @@ type Checkin struct {
 	CheckinDate  string `json:"checkin_date" gorm:"type:varchar(10);not null;uniqueIndex:idx_user_checkin_date"` // 格式: YYYY-MM-DD
 	QuotaAwarded int    `json:"quota_awarded" gorm:"not null"`
 	CreatedAt    int64  `json:"created_at" gorm:"bigint"`
+	// IpKey 签到来源：IPv4 原样，IPv6 取 /64，见 checkinIPKey
+	IpKey string `json:"-" gorm:"type:varchar(64);index;default:''"`
 }
 
 // CheckinRecord 用于API返回的签到记录（不包含敏感字段）
@@ -48,24 +52,56 @@ func HasCheckedInToday(userId int) (bool, error) {
 	return count > 0, err
 }
 
-// GetUserCheckinUsageQuota 用户近 CheckinUsageDays 天（含今天）的实际消耗，钱包和套餐都算。
-// 从起始日零点算起：同一天内只增不减，不会出现早上够、晚上又不够。
-// 读看板汇总表 quota_data，比实际消费晚几分钟（DataExportInterval）。
-func GetUserCheckinUsageQuota(userId int, now time.Time) (int64, error) {
+// CheckinUsage 近 CheckinUsageDays 天（含今天）的消耗情况。
+type CheckinUsage struct {
+	Total  int64 // 实际扣费，钱包和套餐都算
+	Reward int64 // 同期领到的签到奖励
+}
+
+// Net 计入签到门槛的消耗：签到奖励花掉的不算，否则天天签到就能靠奖励一直达标。
+// 余额不区分来源，按「先花签到奖励」处理。
+func (u CheckinUsage) Net() int64 { return max(u.Total-u.Reward, 0) }
+
+// GetUserCheckinUsage 从起始日零点算起：没签到前同一天内只增不减，不会出现早上够、晚上又不够。
+// 消耗读看板汇总表 quota_data，比实际消费晚几分钟（DataExportInterval）。
+func GetUserCheckinUsage(userId int, now time.Time) (CheckinUsage, error) {
 	y, m, d := now.Date()
-	since := time.Date(y, m, d-operation_setting.CheckinUsageDays+1, 0, 0, 0, 0, now.Location()).Unix()
-	var total int64
-	err := DB.Model(&QuotaData{}).
-		Where("user_id = ? AND created_at >= ?", userId, since).
+	since := time.Date(y, m, d-operation_setting.CheckinUsageDays+1, 0, 0, 0, 0, now.Location())
+	var usage CheckinUsage
+	if err := DB.Model(&QuotaData{}).
+		Where("user_id = ? AND created_at >= ?", userId, since.Unix()).
 		Select("COALESCE(SUM(quota), 0)").
-		Scan(&total).Error
-	return total, err
+		Scan(&usage.Total).Error; err != nil {
+		return usage, err
+	}
+	err := DB.Model(&Checkin{}).
+		Where("user_id = ? AND checkin_date >= ?", userId, since.Format("2006-01-02")).
+		Select("COALESCE(SUM(quota_awarded), 0)").
+		Scan(&usage.Reward).Error
+	return usage, err
+}
+
+// checkinIPKey IPv4 原样，IPv6 取 /64（同一条宽带会不停换后 64 位），解析不了返回空、不参与限制。
+func checkinIPKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ""
+	}
+	addr = addr.Unmap()
+	if addr.Is4() {
+		return addr.String()
+	}
+	prefix, err := addr.WithZone("").Prefix(64)
+	if err != nil {
+		return ""
+	}
+	return prefix.String()
 }
 
 // UserCheckin 执行用户签到
 // MySQL 和 PostgreSQL 使用事务保证原子性
 // SQLite 不支持嵌套事务，使用顺序操作 + 手动回滚
-func UserCheckin(userId int) (*Checkin, error) {
+func UserCheckin(userId int, ip string) (*Checkin, error) {
 	setting := operation_setting.GetCheckinSetting()
 	if !setting.Enabled {
 		return nil, common.NewMessage("Check-in feature is not enabled")
@@ -84,6 +120,19 @@ func UserCheckin(userId int) (*Checkin, error) {
 	// 否则跨零点的那一瞬会出现「按周日算了双倍、日期却记成周一」这种对不上的账。
 	now := time.Now()
 
+	ipKey := checkinIPKey(ip)
+	if limit := setting.MaxUsersPerIP; limit > 0 && ipKey != "" {
+		var others int64
+		if err := DB.Model(&Checkin{}).
+			Where("ip_key = ? AND checkin_date = ? AND user_id <> ?", ipKey, now.Format("2006-01-02"), userId).
+			Count(&others).Error; err != nil {
+			return nil, err
+		}
+		if others >= int64(limit) {
+			return nil, fmt.Errorf("当前网络今天已有 %d 个账号签到，达到上限，请换个网络或明天再来", others)
+		}
+	}
+
 	// 计算随机额度奖励
 	quotaAwarded := setting.MinQuota
 	if setting.MaxQuota > setting.MinQuota {
@@ -101,6 +150,7 @@ func UserCheckin(userId int) (*Checkin, error) {
 		CheckinDate:  now.Format("2006-01-02"),
 		QuotaAwarded: quotaAwarded,
 		CreatedAt:    now.Unix(),
+		IpKey:        ipKey,
 	}
 
 	// 根据数据库类型选择不同的策略
