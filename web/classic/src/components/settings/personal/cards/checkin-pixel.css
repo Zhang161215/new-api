@@ -2,13 +2,24 @@
 
 .ckp-modal .semi-modal-content,
 .checkin-reward-modal .semi-modal-content {
-  padding: 0;
-  border: 16px solid transparent;
-  border-image: url('../../../../assets/checkin/frame.png') 32 / 16px stretch;
-  border-radius: 0;
-  background: #1c1029 padding-box;
-  box-shadow: none;
-  filter: drop-shadow(0 14px 28px rgba(18, 8, 4, 0.45));
+  position: relative;
+  padding: 16px;
+  border: 0;
+  border-radius: 26px;
+  background: #1c1029;
+  box-shadow: 0 14px 36px rgba(18, 8, 4, 0.45);
+}
+
+/* 圆角木框盖在内容上面，内容的直角由木框的内圆角遮住 */
+.ckp-modal .semi-modal-content::after,
+.checkin-reward-modal .semi-modal-content::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 32px solid transparent;
+  border-image: url('../../../../assets/checkin/frame.png') 64 / 32px stretch;
+  pointer-events: none;
 }
 
 .ckp-modal .semi-modal-body,
@@ -30,7 +41,7 @@
   --gold-hi: #ffe67a;
   --gold-lo: #d98f1a;
   color: var(--ink);
-  max-height: calc(100vh - 56px);
+  max-height: calc(100vh - 48px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -164,6 +175,26 @@
     inset 0 4px 0 #fff6dc;
 }
 
+/* 翻倍提示：挂在场景下沿的红缎带 */
+.ckp-double {
+  width: fit-content;
+  margin: -26px auto 12px;
+  position: relative;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #fff6cf;
+  background: #a82a4a;
+  box-shadow:
+    inset 0 2px 0 #d14a58,
+    inset 0 -2px 0 #7d1a3f,
+    0 -2px 0 var(--ink),
+    0 2px 0 var(--ink),
+    -2px 0 0 var(--ink),
+    2px 0 0 var(--ink);
+}
+
 .ckp-action {
   display: flex;
   align-items: center;
@@ -277,6 +308,11 @@
   margin-top: 7px;
   font-size: 12px;
   line-height: 18px;
+}
+
+.ckp-progress-text b {
+  margin-left: 6px;
+  color: #2f7a35;
 }
 
 .ckp-progress-text span + span {
@@ -393,6 +429,15 @@
   color: var(--wood);
 }
 
+.ckp-week em {
+  font-style: normal;
+}
+
+.ckp-week.is-double {
+  font-weight: 800;
+  color: #a82a4a;
+}
+
 /* 物品格：左上内凹、右下受光 */
 .ckp .ckp-day {
   position: relative;
@@ -406,6 +451,28 @@
   box-shadow:
     inset 2px 2px 0 var(--paper-3),
     inset -2px -2px 0 #f9edcd;
+  clip-path: polygon(
+    0 4px,
+    2px 4px,
+    2px 2px,
+    4px 2px,
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 2px,
+    calc(100% - 2px) 2px,
+    calc(100% - 2px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 2px),
+    calc(100% - 4px) calc(100% - 2px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 2px),
+    2px calc(100% - 2px),
+    2px calc(100% - 4px),
+    0 calc(100% - 4px)
+  );
 }
 
 .ckp-day-num {
@@ -420,8 +487,8 @@
 .ckp-day-chest {
   position: absolute;
   left: 50%;
-  top: 9px;
-  margin-left: -11px;
+  top: 16px;
+  margin-left: -6px;
 }
 
 .ckp-day-award {
@@ -451,7 +518,11 @@
 }
 
 .is-signed .ckp-day-chest {
-  top: 3px;
+  top: 9px;
+}
+
+.ckp-day.is-missed .ckp-day-x2 {
+  opacity: 0.45;
 }
 
 .ckp-day.is-missed .ckp-day-num {
@@ -516,13 +587,11 @@
     font-size: 11px;
   }
 
-  /* 格子只有 40 多像素宽，宝箱缩小靠右，给日期让位 */
+  /* 格子只有 40 多像素宽，宝箱靠右，给日期让位 */
   .ckp-day-chest {
     left: auto;
     right: 2px;
-    top: 14px;
-    width: 26px !important;
-    height: 26px !important;
+    top: 18px;
     margin: 0;
   }
 
@@ -532,12 +601,40 @@
   }
 
   .is-signed .ckp-day-chest {
-    top: 8px;
+    top: 11px;
+  }
+
+  .ckp-day.is-today .ckp-day-num {
+    left: 5px;
+  }
+
+  /* 表头只留红字，×2 挪到格子下沿，不压日期；今天的格子有红宝箱和缎带提示，不再重复 */
+  .ckp-week em,
+  .ckp-day.is-today .ckp-day-x2 {
+    display: none;
+  }
+
+  .ckp-day-x2 {
+    top: auto;
+    right: 4px;
+    bottom: 5px;
+  }
+}
+
+@media (max-width: 380px) {
+  .ckp-day-num {
+    left: 3px;
+    font-size: 10px;
+    letter-spacing: -0.5px;
+  }
+
+  .ckp-day-chest {
+    right: 0;
   }
 }
 
 /* 矮屏压缩场景，尽量不出滚动条 */
-@media (max-height: 820px) {
+@media (max-height: 880px) {
   .ckp-scene {
     height: 132px;
   }

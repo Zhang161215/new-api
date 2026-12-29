@@ -183,6 +183,27 @@ const CheckinCalendar = ({
   const daysInMonth = new Date(year, monthNum, 0).getDate();
   const isThisMonth = currentMonth >= monthOf(now);
 
+  // 翻倍提示一直显示：本月剩下的日子可能已经没有翻倍日，只标日历会看不到
+  let doubleHint = '';
+  if (todayIsDouble) {
+    doubleHint = t('今日奖励 {{x}}', { x: multiplierText });
+  } else if (doubleWeekdays.length > 0) {
+    const next = Array.from(
+      { length: 7 },
+      (_, i) =>
+        new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1),
+    ).find((d) => doubleWeekdays.includes(d.getDay()));
+    doubleHint = t('{{weekday}}奖励 {{x}}，下次 {{month}} 月 {{day}} 日', {
+      weekday: [...doubleWeekdays]
+        .sort((a, b) => a - b)
+        .map((d) => t(`周${WEEKDAYS[d]}`))
+        .join('、'),
+      x: multiplierText,
+      month: next.getMonth() + 1,
+      day: next.getDate(),
+    });
+  }
+
   const onCheckin = () => {
     if (ready && !checkinLoading) doCheckin();
   };
@@ -262,11 +283,11 @@ const CheckinCalendar = ({
     const inner = (
       <>
         <span className='ckp-day-num'>{day}</span>
-        {kind && <Chest kind={kind} className='ckp-day-chest' />}
+        {kind && <Chest kind={kind} size={24} className='ckp-day-chest' />}
         {signed && (
           <span className='ckp-day-award'>{formatAward(awarded)}</span>
         )}
-        {!signed && !past && isDouble && (
+        {!signed && isDouble && (
           <span className='ckp-day-x2'>{multiplierText}</span>
         )}
       </>
@@ -351,6 +372,7 @@ const CheckinCalendar = ({
       </div>
 
       <div className='ckp-body'>
+        {doubleHint && <div className='ckp-double'>{doubleHint}</div>}
         <div className='ckp-action'>
           <div className='ckp-action-text'>
             <strong>{headline}</strong>
@@ -366,7 +388,7 @@ const CheckinCalendar = ({
           </button>
         </div>
 
-        {loaded && !checkedInToday && rule.hasUsageRule && !rule.usageOk && (
+        {loaded && rule.hasUsageRule && (
           <div className='ckp-progress'>
             <div
               className='ckp-bar'
@@ -382,10 +404,12 @@ const CheckinCalendar = ({
             </div>
             <div className='ckp-progress-text'>
               <span>
-                {t('有效消耗 {{used}} / {{need}}', {
+                {t('近 {{days}} 天有效消耗 {{used}} / {{need}}', {
+                  days: rule.days,
                   used: rule.usedText,
                   need: rule.needText,
                 })}
+                {rule.usageOk && <b>{t('已达标')}</b>}
               </span>
               {rule.rewardText && (
                 <span>
@@ -431,9 +455,13 @@ const CheckinCalendar = ({
         </div>
 
         <div className={`ckp-grid${loading ? ' is-loading' : ''}`}>
-          {WEEKDAYS.map((w) => (
-            <span key={w} className='ckp-week'>
+          {WEEKDAYS.map((w, i) => (
+            <span
+              key={w}
+              className={`ckp-week${doubleWeekdays.includes(i) ? ' is-double' : ''}`}
+            >
               {t(`周${w}`)}
+              {doubleWeekdays.includes(i) && <em> {multiplierText}</em>}
             </span>
           ))}
           {Array.from({ length: leading }, (_, i) => (

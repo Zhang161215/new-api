@@ -19,7 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 /*
 签到的像素素材。宝箱、金币、场景、木框都由脚本逐像素画出（~/newapi-local-review/checkin-pixel），
-原图 32×32，显示尺寸取 32 的整数倍才不糊（顶栏和日历 32、场景 96、开箱 128）。
+大图 32×32，显示尺寸取 32 的整数倍才不糊（设置卡片 32、场景 96、开箱 128）；
+顶栏和日历用另外画的 24×24 小图，别拿大图缩。
 */
 
 import React from 'react';
@@ -28,6 +29,11 @@ import openSrc from '../../../../assets/checkin/open.png';
 import lockedSrc from '../../../../assets/checkin/locked.png';
 import royalSrc from '../../../../assets/checkin/royal.png';
 import royalOpenSrc from '../../../../assets/checkin/royal-open.png';
+import closedSmall from '../../../../assets/checkin/closed-s.png';
+import openSmall from '../../../../assets/checkin/open-s.png';
+import lockedSmall from '../../../../assets/checkin/locked-s.png';
+import royalSmall from '../../../../assets/checkin/royal-s.png';
+import royalOpenSmall from '../../../../assets/checkin/royal-open-s.png';
 
 const CHESTS = {
   closed: closedSrc, // 可签到
@@ -37,9 +43,17 @@ const CHESTS = {
   'royal-open': royalOpenSrc, // 翻倍日已签到
 };
 
+const SMALL_CHESTS = {
+  closed: closedSmall,
+  open: openSmall,
+  locked: lockedSmall,
+  royal: royalSmall,
+  'royal-open': royalOpenSmall,
+};
+
 export const Chest = ({ kind = 'closed', size = 32, className = '' }) => (
   <img
-    src={CHESTS[kind]}
+    src={size <= 24 ? SMALL_CHESTS[kind] : CHESTS[kind]}
     width={size}
     height={size}
     alt=''

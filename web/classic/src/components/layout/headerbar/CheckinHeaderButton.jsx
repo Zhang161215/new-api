@@ -24,7 +24,10 @@ import {
   setCheckinStatus,
   useCheckinStatus,
 } from '../../../hooks/common/useCheckinStatus';
-import { getCheckinEligibility } from '../../settings/personal/cards/checkinEligibility';
+import {
+  formatMultiplier,
+  getCheckinEligibility,
+} from '../../settings/personal/cards/checkinEligibility';
 import { Chest } from '../../settings/personal/cards/TreasureChest';
 
 // 日历较大，点开时才加载，不拖慢首屏
@@ -78,9 +81,12 @@ const CheckinHeaderButton = ({ t, userState }) => {
           onPointerEnter={loadModal}
           onClick={() => setOpen(true)}
         >
-          <Chest kind={kind} className='lz-hdr-chest' />
+          <Chest kind={kind} size={24} className='lz-hdr-chest' />
           <span className='lz-hdr-checkin-text'>
             {checkedIn ? t('已签到') : t('签到')}
+            {!checkedIn && isDouble && (
+              <em>×{formatMultiplier(data.double_multiplier)}</em>
+            )}
             {checkedIn && <i className='lz-hdr-check' aria-hidden='true' />}
             {!!data && !checkedIn && !rule.usageOk && (
               <i className='lz-hdr-bar' aria-hidden='true'>
