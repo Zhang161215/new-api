@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"math"
 
 	"net/http"
 	"time"
@@ -40,6 +41,16 @@ func GetCheckinStatus(c *gin.Context) {
 		}
 	}
 
+	// 近期消耗门槛
+	var userUsageQuota int64
+	if setting.MinUsageQuota > 0 {
+		userUsageQuota, err = model.GetUserCheckinUsageQuota(userId, time.Now())
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+
 	// 双倍日信息下发给前端渲染日历角标与「今日双倍」提示。
 	// today_is_double 由后端算而非前端自己比对星期，保证提示与实际发放同源
 	// （两边各判一次迟早会走偏）。
@@ -59,6 +70,10 @@ func GetCheckinStatus(c *gin.Context) {
 			"min_topup_amount":  setting.MinTopUpAmount,
 			"topup_eligible":    topupEligible,
 			"user_topup_total":  userTopUpAmount,
+			"min_usage_quota":   setting.MinUsageQuota,
+			"usage_days":        operation_setting.CheckinUsageDays,
+			"usage_eligible":    setting.MinUsageQuota <= 0 || userUsageQuota >= int64(setting.MinUsageQuota),
+			"user_usage_quota":  userUsageQuota,
 			"stats":             stats,
 			"double_weekdays":   doubleWeekdays,
 			"double_multiplier": setting.DoubleMultiplier,
@@ -92,6 +107,20 @@ func DoCheckin(c *gin.Context) {
 				"success": false,
 				"message": fmt.Sprintf("累计充值满 %.2f 元后可使用签到功能，当前累计充值 %.2f 元", setting.MinTopUpAmount, userTopUpAmount),
 			})
+			return
+		}
+	}
+
+	// 校验近期消耗
+	if setting.MinUsageQuota > 0 {
+		used, err := model.GetUserCheckinUsageQuota(userId, time.Now())
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if used < int64(setting.MinUsageQuota) {
+			common.ApiErrorMsg(c, fmt.Sprintf("近 %d 天消耗满 $%.2f 后可签到，当前已消耗 $%.2f", operation_setting.CheckinUsageDays,
+				float64(setting.MinUsageQuota)/common.QuotaPerUnit, math.Floor(float64(used)/common.QuotaPerUnit*100)/100))
 			return
 		}
 	}

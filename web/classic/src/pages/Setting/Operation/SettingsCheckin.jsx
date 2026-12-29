@@ -30,10 +30,11 @@ import {
 import { getQuotaPerUnit } from '../../../helpers/render';
 import { useTranslation } from 'react-i18next';
 
-// 后端存的是 quota，界面按金额展示与输入，这两个 key 需要来回换算。
+// 后端存的是 quota，界面按金额展示与输入，这几个 key 需要来回换算。
 const AMOUNT_FIELDS = [
   'checkin_setting.min_quota',
   'checkin_setting.max_quota',
+  'checkin_setting.min_usage_quota',
 ];
 // 多选星期，值是数组，不能走 Number() 转换，也不能用 !== 直接比较。
 const WEEKDAYS_FIELD = 'checkin_setting.double_weekdays';
@@ -60,9 +61,10 @@ export default function SettingsCheckin(props) {
   const [loading, setLoading] = useState(false);
   const [inputs, setInputs] = useState({
     'checkin_setting.enabled': false,
-    // 这两个以「金额」为单位存在 state 里，提交时才乘回 quota
+    // 金额类以「金额」为单位存在 state 里，提交时才乘回 quota
     'checkin_setting.min_quota': 0.002,
     'checkin_setting.max_quota': 0.02,
+    'checkin_setting.min_usage_quota': 0,
     'checkin_setting.min_topup_amount': 0,
     [WEEKDAYS_FIELD]: [],
     'checkin_setting.double_multiplier': 2,
@@ -170,6 +172,9 @@ export default function SettingsCheckin(props) {
     if (currentInputs['checkin_setting.double_multiplier'] === undefined) {
       currentInputs['checkin_setting.double_multiplier'] = 2;
     }
+    if (currentInputs['checkin_setting.min_usage_quota'] === undefined) {
+      currentInputs['checkin_setting.min_usage_quota'] = 0;
+    }
     setInputs(currentInputs);
     setInputsRow(structuredClone(currentInputs));
     refForm.current.setValues(currentInputs);
@@ -261,6 +266,24 @@ export default function SettingsCheckin(props) {
               </Col>
             </Row>
             <Row gutter={16} style={{ marginTop: 12 }}>
+              <Col xs={24} sm={12} md={8} lg={8} xl={8}>
+                <Form.InputNumber
+                  field={'checkin_setting.min_usage_quota'}
+                  label={t('近 30 天最低消耗')}
+                  placeholder={t('设为 0 表示不限制')}
+                  onChange={handleFieldChange(
+                    'checkin_setting.min_usage_quota',
+                  )}
+                  min={0}
+                  step={1}
+                  precision={2}
+                  prefix={'$'}
+                  disabled={!inputs['checkin_setting.enabled']}
+                  extraText={t(
+                    '含今天在内近 30 天的实际扣费低于此值时无法签到，钱包和套餐都算，设为 0 表示不限制',
+                  )}
+                />
+              </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
                   field={'checkin_setting.min_topup_amount'}

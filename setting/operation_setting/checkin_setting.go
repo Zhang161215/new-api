@@ -15,6 +15,9 @@ type CheckinSetting struct {
 	MinQuota       int     `json:"min_quota"`        // 签到最小额度奖励
 	MaxQuota       int     `json:"max_quota"`        // 签到最大额度奖励
 	MinTopUpAmount float64 `json:"min_topup_amount"` // 签到最低累计充值金额(元)，0 表示不限制
+	// MinUsageQuota 近 CheckinUsageDays 天最低实际消耗（quota，后台按金额填写），0 表示不限制。
+	// 累计充值达标一次就永久有效，拦不住「只签到不使用」的账号，所以改看近期消耗。
+	MinUsageQuota int `json:"min_usage_quota"`
 
 	// DoubleWeekdays 是额度翻倍的星期，取值 0=周日 … 6=周六，与 time.Weekday 对齐。
 	// 空列表表示不开启翻倍。
@@ -22,6 +25,9 @@ type CheckinSetting struct {
 	// DoubleMultiplier 为翻倍倍数，<=1 时视为不翻倍。
 	DoubleMultiplier float64 `json:"double_multiplier"`
 }
+
+// CheckinUsageDays 消耗门槛统计的天数（含今天）
+const CheckinUsageDays = 30
 
 // 默认配置
 var checkinSetting = CheckinSetting{

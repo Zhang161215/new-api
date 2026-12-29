@@ -48,6 +48,20 @@ func HasCheckedInToday(userId int) (bool, error) {
 	return count > 0, err
 }
 
+// GetUserCheckinUsageQuota 用户近 CheckinUsageDays 天（含今天）的实际消耗，钱包和套餐都算。
+// 从起始日零点算起：同一天内只增不减，不会出现早上够、晚上又不够。
+// 读看板汇总表 quota_data，比实际消费晚几分钟（DataExportInterval）。
+func GetUserCheckinUsageQuota(userId int, now time.Time) (int64, error) {
+	y, m, d := now.Date()
+	since := time.Date(y, m, d-operation_setting.CheckinUsageDays+1, 0, 0, 0, 0, now.Location()).Unix()
+	var total int64
+	err := DB.Model(&QuotaData{}).
+		Where("user_id = ? AND created_at >= ?", userId, since).
+		Select("COALESCE(SUM(quota), 0)").
+		Scan(&total).Error
+	return total, err
+}
+
 // UserCheckin 执行用户签到
 // MySQL 和 PostgreSQL 使用事务保证原子性
 // SQLite 不支持嵌套事务，使用顺序操作 + 手动回滚

@@ -4632,6 +4632,15 @@
     "特价已保存": "Sale saved",
     "特价已取消": "Sale removed",
     "{{time}} 结束": "Ends {{time}}",
-    "特价 {{ratio}}x，原价 {{base}}x": "Sale {{ratio}}x, originally {{base}}x"
+    "特价 {{ratio}}x，原价 {{base}}x": "Sale {{ratio}}x, originally {{base}}x",
+    "近 30 天最低消耗": "Minimum usage in the last 30 days",
+    "含今天在内近 30 天的实际扣费低于此值时无法签到，钱包和套餐都算，设为 0 表示不限制": "Users whose actual charges over the last 30 days (including today) are below this cannot check in. Wallet and plan usage both count. Set to 0 for no limit",
+    "近 {{days}} 天再消耗 {{gap}} 就能签到": "Use {{gap}} more within {{days}} days to check in",
+    "消耗达标后可签到": "Check-in unlocks once your usage qualifies",
+    "消耗未达标": "Usage too low",
+    "近 {{days}} 天已消耗 {{used}} / {{need}}": "Used in the last {{days}} days: {{used}} / {{need}}",
+    "还差 {{gap}}": "{{gap}} to go",
+    "签到消耗进度": "Check-in usage progress",
+    "近 {{days}} 天消耗满 {{need}} 可签到，钱包和套餐消耗都算，数据可能晚几分钟": "Requires {{need}} of usage in the last {{days}} days. Wallet and plan usage both count; data may lag a few minutes"
   }
 }

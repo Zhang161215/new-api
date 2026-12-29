@@ -29,6 +29,7 @@ import {
   Collapsible,
   Modal,
   Banner,
+  Progress,
 } from '@douyinfe/semi-ui';
 import {
   CalendarCheck,
@@ -46,6 +47,7 @@ import {
   PixelTag,
 } from './TreasureChest';
 import CheckinRewardModal from './CheckinRewardModal';
+import { getCheckinEligibility } from './checkinEligibility';
 import { useIsMobile } from '../../../../hooks/common/useIsMobile';
 
 // 倍数去掉无意义的尾随零：2 → "2"、1.5 → "1.5"
@@ -118,6 +120,8 @@ const CheckinCalendar = ({
   }, [checkinData.double_weekdays]);
   const doubleMultiplier = checkinData.double_multiplier || 2;
   const todayIsDouble = !!checkinData.today_is_double;
+  const rule = getCheckinEligibility(checkinData);
+  const checkedInToday = !!checkinData.stats?.checked_in_today;
 
   // 创建日期到额度的映射，方便快速查找
   const checkinRecordsMap = useMemo(() => {
@@ -370,13 +374,15 @@ const CheckinCalendar = ({
             <div className='text-xs text-gray-500 dark:text-gray-400'>
               {!initialLoaded
                 ? t('正在加载签到状态...')
-                : checkinData.topup_eligible === false
-                  ? t('充值达标后可签到')
-                  : checkinData.stats?.checked_in_today
-                    ? t('今日已签到，累计签到') +
-                      ` ${checkinData.stats?.total_checkins || 0} ` +
-                      t('天')
-                    : t('每日签到可获得随机额度奖励')}
+                : checkedInToday
+                  ? t('今日已签到，累计签到') +
+                    ` ${checkinData.stats?.total_checkins || 0} ` +
+                    t('天')
+                  : !rule.topupOk
+                    ? t('充值达标后可签到')
+                    : !rule.usageOk
+                      ? t('消耗达标后可签到')
+                      : t('每日签到可获得随机额度奖励')}
             </div>
             {/* 今日翻倍提示：与日历徽章、宝箱同一套像素语言，保证「双倍」
                 在整张卡片里是同一个视觉。已签到时也保留，让用户知道刚才
@@ -395,20 +401,18 @@ const CheckinCalendar = ({
           icon={<Gift size={16} />}
           onClick={() => doCheckin()}
           loading={checkinLoading || !initialLoaded}
-          disabled={
-            !initialLoaded ||
-            checkinData.stats?.checked_in_today ||
-            checkinData.topup_eligible === false
-          }
+          disabled={!initialLoaded || checkedInToday || !rule.ok}
           className='!bg-green-600 hover:!bg-green-700'
         >
           {!initialLoaded
             ? t('加载中...')
-            : checkinData.topup_eligible === false
-              ? t('充值不足')
-              : checkinData.stats?.checked_in_today
-                ? t('今日已签到')
-                : t('立即签到')}
+            : checkedInToday
+              ? t('今日已签到')
+              : !rule.topupOk
+                ? t('充值不足')
+                : !rule.usageOk
+                  ? t('消耗未达标')
+                  : t('立即签到')}
         </Button>
       </div>
 
@@ -427,6 +431,29 @@ const CheckinCalendar = ({
           className='mt-3'
           closeIcon={null}
         />
+      )}
+
+      {/* 近期消耗进度：只在还没达标时显示，达标后规则写在底部说明里 */}
+      {initialLoaded && !rule.usageOk && (
+        <div className='mt-3'>
+          <div className='flex items-baseline justify-between gap-2 flex-wrap text-xs mb-1.5'>
+            <span className='text-semi-color-text-0'>
+              {t('近 {{days}} 天已消耗 {{used}} / {{need}}', {
+                days: rule.days,
+                used: rule.usedText,
+                need: rule.needText,
+              })}
+            </span>
+            <span className='text-semi-color-text-2'>
+              {t('还差 {{gap}}', { gap: rule.gapText })}
+            </span>
+          </div>
+          <Progress
+            percent={rule.percent}
+            stroke='var(--semi-color-success)'
+            aria-label={t('签到消耗进度')}
+          />
+        </div>
       )}
 
       {/* 可折叠内容 */}
@@ -664,6 +691,14 @@ const CheckinCalendar = ({
             {doubleWeekdays.length > 0 &&
               `，${t('标记')} ×${formatMultiplier(doubleMultiplier)} ${t('的日期额度加倍')}`}
           </Typography.Text>
+          {rule.hasUsageRule && (
+            <Typography.Text type='tertiary' className='text-xs block'>
+              {t(
+                '近 {{days}} 天消耗满 {{need}} 可签到，钱包和套餐消耗都算，数据可能晚几分钟',
+                { days: rule.days, need: rule.needText },
+              )}
+            </Typography.Text>
+          )}
         </div>
       </Collapsible>
 

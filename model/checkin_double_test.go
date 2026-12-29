@@ -159,3 +159,28 @@ func TestUserCheckin_DateAndWeekdayConsistent(t *testing.T) {
 	assert.Equal(t, 500000, rec.QuotaAwarded,
 		"该日被配置为翻倍日，记录却没翻倍 —— 日期与倍数取自不同时刻")
 }
+
+// 近 30 天消耗：含今天共 30 个自然日，起始日零点算起；别人的和更早的不算。
+func TestGetUserCheckinUsageQuota(t *testing.T) {
+	require.NoError(t, DB.AutoMigrate(&QuotaData{}))
+	require.NoError(t, DB.Exec("DELETE FROM quota_data").Error)
+	t.Cleanup(func() { DB.Exec("DELETE FROM quota_data") })
+
+	now := time.Date(2026, 12, 29, 15, 0, 0, 0, time.Local)
+	first := time.Date(2026, 11, 30, 0, 0, 0, 0, time.Local)
+	for _, r := range []QuotaData{
+		{UserID: 1, CreatedAt: now.Unix(), Quota: 100},
+		{UserID: 1, CreatedAt: first.Unix(), Quota: 20},
+		{UserID: 1, CreatedAt: first.Unix() - 3600, Quota: 5000},
+		{UserID: 2, CreatedAt: now.Unix(), Quota: 7000},
+	} {
+		require.NoError(t, DB.Create(&r).Error)
+	}
+	used, err := GetUserCheckinUsageQuota(1, now)
+	require.NoError(t, err)
+	assert.Equal(t, int64(120), used)
+
+	none, err := GetUserCheckinUsageQuota(3, now)
+	require.NoError(t, err)
+	assert.Zero(t, none)
+}

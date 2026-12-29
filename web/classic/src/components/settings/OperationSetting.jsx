@@ -93,6 +93,7 @@ const OperationSetting = () => {
     'checkin_setting.min_quota': 1000,
     'checkin_setting.max_quota': 10000,
     'checkin_setting.min_topup_amount': 0,
+    'checkin_setting.min_usage_quota': 0,
 
     /* 令牌设置 */
     'token_setting.max_user_tokens': 1000,

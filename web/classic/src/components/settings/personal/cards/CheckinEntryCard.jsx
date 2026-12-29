@@ -27,6 +27,7 @@ import { Avatar, Button, Card, Modal, Typography } from '@douyinfe/semi-ui';
 import { CalendarCheck, Gift } from 'lucide-react';
 import { API } from '../../../../helpers';
 import CheckinCalendar from './CheckinCalendar';
+import { getCheckinEligibility } from './checkinEligibility';
 import { PixelSparkle, PixelTag } from './TreasureChest';
 
 const formatMultiplier = (v) => String(Number(Number(v || 0).toFixed(2)));
@@ -61,17 +62,23 @@ const CheckinEntryCard = ({
 
   const loaded = !!data;
   const checkedIn = !!data?.stats?.checked_in_today;
-  const eligible = data?.topup_eligible !== false;
+  const rule = getCheckinEligibility(data);
+  const eligible = rule.ok;
   const todayIsDouble = !!data?.today_is_double;
   const multiplier = `×${formatMultiplier(data?.double_multiplier || 2)}`;
   const totalDays = data?.stats?.total_checkins || 0;
 
   let statusText = t('正在加载签到状态...');
   if (loaded) {
-    if (!eligible) {
-      statusText = `${t('累计充值满')} ${data.min_topup_amount} ${t('元后可使用签到功能')}`;
-    } else if (checkedIn) {
+    if (checkedIn) {
       statusText = `${t('今日已签到，累计签到')} ${totalDays} ${t('天')}`;
+    } else if (!rule.topupOk) {
+      statusText = `${t('累计充值满')} ${data.min_topup_amount} ${t('元后可使用签到功能')}`;
+    } else if (!rule.usageOk) {
+      statusText = t('近 {{days}} 天再消耗 {{gap}} 就能签到', {
+        days: rule.days,
+        gap: rule.gapText,
+      });
     } else {
       statusText = t('今天还没签到，签到可领随机额度');
     }
