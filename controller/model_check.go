@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/rand/v2"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,14 +22,12 @@ import (
 
 	lmfpd "github.com/Ikaleio/dubias/sdk/go"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/gin-gonic/gin"
 )
 
 const (
 	maxModelCheckBodyBytes = 4 << 20
 	modelCheckTimeout      = 180 * time.Second
 	modelCheckRetention    = 90 * 24 * time.Hour
-	modelCheckUsageWindow  = 3 * 24 * time.Hour
 	modelCheckMaxRounds    = 3
 	modelCheckConfident    = 0.75
 	modelCheckBaselineMin  = 5
@@ -42,10 +39,8 @@ var (
 		detector *lmfpd.Detector
 		models   []string
 		loadedAt time.Time
-		loading  bool
-		err      string
 	}
-	modelCheckRunning sync.Map // "channelId/model" -> 开始时间
+	modelCheckRunning sync.Map // "channelId/model" -> true
 	modelCheckSlots   = make(chan struct{}, 2)
 
 	claudeVersionPattern = regexp.MustCompile(`(\d)-(\d)`)
@@ -84,13 +79,12 @@ func loadModelCheckReference() (*lmfpd.Detector, []string, error) {
 		models, err = readModelCheckReferenceModels(path)
 	}
 	if err != nil {
-		ref.err = err.Error()
 		if ref.detector != nil {
 			return ref.detector, ref.models, nil
 		}
 		return nil, nil, err
 	}
-	ref.detector, ref.models, ref.loadedAt, ref.err = detector, models, time.Now(), ""
+	ref.detector, ref.models, ref.loadedAt = detector, models, time.Now()
 	return detector, models, nil
 }
 
@@ -171,17 +165,15 @@ func modelCheckReplyText(body []byte) string {
 }
 
 // askModelForCheck 走站内渠道测试链路发一次请求，不写使用日志。
-func askModelForCheck(ctx context.Context, channel *model.Channel, userId int, modelName, prompt, effort string) testResult {
+func askModelForCheck(ctx context.Context, channel *model.Channel, userId int, row *model.ModelCheck, prompt, effort string) testResult {
 	ctx, cancel := context.WithTimeout(ctx, modelCheckTimeout)
 	defer cancel()
-	lowName := strings.ToLower(modelName)
+	lowName := strings.ToLower(row.ModelName)
 	opts := channelTestOptions{
 		skipConsumeLog: true,
 		maxTokens:      8192,
 		prompt:         prompt,
-	}
-	if groups := channel.GetGroups(); len(groups) > 0 {
-		opts.usingGroup = groups[0]
+		usingGroup:     row.ChannelGroup,
 	}
 	endpoint := constant.EndpointTypeOpenAI
 	switch {
@@ -196,7 +188,7 @@ func askModelForCheck(ctx context.Context, channel *model.Channel, userId int, m
 		endpoint = constant.EndpointTypeOpenAIResponse
 		opts.reasoningEffort = effort
 	}
-	return testChannelWithOptions(ctx, channel, userId, modelName, string(endpoint), true, opts)
+	return testChannelWithOptions(ctx, channel, userId, row.ModelName, string(endpoint), true, opts)
 }
 
 func modelCheckFailure(res testResult) string {
@@ -271,7 +263,7 @@ func runFingerprintCheck(ctx context.Context, channel *model.Channel, userId int
 		}
 		outputs := make([]lmfpd.Output, 0, len(challenges))
 		for _, challenge := range challenges {
-			res := askModelForCheck(ctx, channel, userId, row.ModelName, challenge.Prompt, "low")
+			res := askModelForCheck(ctx, channel, userId, row, challenge.Prompt, "low")
 			row.Quota += int64(max(res.quota, 0))
 			row.BaseQuota += int64(max(res.baseQuota, 0))
 			if msg := modelCheckFailure(res); msg != "" {
@@ -346,7 +338,7 @@ func runThinkingCheck(ctx context.Context, channel *model.Channel, userId int, r
 		round := modelCheckRound{Total: 3}
 		for range round.Total {
 			prompt, answer := newThinkingQuestion(rng)
-			res := askModelForCheck(ctx, channel, userId, row.ModelName, prompt, "high")
+			res := askModelForCheck(ctx, channel, userId, row, prompt, "high")
 			row.Quota += int64(max(res.quota, 0))
 			row.BaseQuota += int64(max(res.baseQuota, 0))
 			if msg := modelCheckFailure(res); msg != "" {
@@ -375,7 +367,7 @@ func runThinkingCheck(ctx context.Context, channel *model.Channel, userId int, r
 }
 
 // checkChannelModel 检测一个渠道的一个模型并保存结论。调用前须已占用 modelCheckRunning。
-func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, modelName string) {
+func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, group, modelName string) {
 	key := modelCheckKey(channel.Id, modelName)
 	defer modelCheckRunning.Delete(key)
 	defer func() {
@@ -386,10 +378,7 @@ func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, 
 	modelCheckSlots <- struct{}{}
 	defer func() { <-modelCheckSlots }()
 
-	base := model.ModelCheck{ChannelId: channel.Id, ChannelName: channel.Name, ModelName: modelName}
-	if groups := channel.GetGroups(); len(groups) > 0 {
-		base.ChannelGroup = groups[0]
-	}
+	base := model.ModelCheck{ChannelId: channel.Id, ChannelName: channel.Name, ChannelGroup: group, ModelName: modelName}
 	var rows []model.ModelCheck
 	detector, reference, err := loadModelCheckReference()
 	if err != nil {
@@ -401,7 +390,7 @@ func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, 
 		rows = append(rows, row)
 	}
 	failed := len(rows) > 0 && rows[0].Status == model.ModelCheckStatusError
-	if !failed && operation_setting.GetModelCheckSetting().ThinkingEnabled && strings.HasPrefix(strings.ToLower(modelName), "gpt-") {
+	if !failed && strings.HasPrefix(strings.ToLower(modelName), "gpt-") {
 		row := base
 		row.Kind = model.ModelCheckKindThinking
 		runThinkingCheck(ctx, channel, userId, &row)
@@ -419,275 +408,80 @@ func modelCheckKey(channelId int, modelName string) string {
 	return strconv.Itoa(channelId) + "/" + modelName
 }
 
-// modelCheckTarget 是需要检测的渠道与模型。
-type modelCheckTarget struct {
-	channel  *model.Channel
-	model    string
-	requests int64
-}
-
-// collectModelCheckTargets 取每个启用渠道近三天用量最高、且渠道现在仍提供的文本模型。
-func collectModelCheckTargets(perChannel int) ([]modelCheckTarget, error) {
-	usage, err := model.GetModelCheckUsage(time.Now().Add(-modelCheckUsageWindow).Unix())
-	if err != nil {
-		return nil, err
-	}
-	channels, err := model.GetAllChannels(0, 0, true, false)
-	if err != nil {
-		return nil, err
-	}
-	byId := make(map[int]*model.Channel, len(channels))
-	for _, ch := range channels {
-		if ch.Status == common.ChannelStatusEnabled {
-			byId[ch.Id] = ch
-		}
-	}
-	picked := map[int]int{}
-	var targets []modelCheckTarget
-	for _, u := range usage {
-		ch := byId[u.ChannelId]
-		if ch == nil || picked[u.ChannelId] >= perChannel || imageModelPattern.MatchString(u.ModelName) ||
-			strings.HasPrefix(u.ModelName, "codex-") || !slices.Contains(ch.GetModels(), u.ModelName) {
-			continue
-		}
-		picked[u.ChannelId]++
-		targets = append(targets, modelCheckTarget{channel: ch, model: u.ModelName, requests: u.Requests})
-	}
-	return targets, nil
-}
-
-// StartModelCheckTask 每 5 分钟找出到期的渠道检测一次，只在主节点运行。
-func StartModelCheckTask() {
-	if !common.IsMasterNode {
-		return
-	}
-	go func() {
-		ticker := time.NewTicker(5 * time.Minute)
-		defer ticker.Stop()
-		for range ticker.C {
-			runDueModelChecks()
-		}
-	}()
-}
-
-func runDueModelChecks() {
-	cfg := operation_setting.GetModelCheckSetting()
-	if !cfg.Enabled {
-		return
-	}
-	targets, err := collectModelCheckTargets(cfg.ModelsPerChannel)
-	if err != nil {
-		common.SysError("model check skipped: " + err.Error())
-		return
-	}
-	latest, err := model.GetLatestModelChecks()
-	if err != nil {
-		common.SysError("model check skipped: " + err.Error())
-		return
-	}
-	userId, err := resolveChannelTestUserID(nil)
-	if err != nil {
-		common.SysError("model check skipped: " + err.Error())
-		return
-	}
+// startGroupModelChecks 在分组拨测通过后，对该分组提供监控模型的每个渠道做降智检测。
+// 检测在后台进行；force 为 false 时跳过间隔内已检测过的渠道。
+func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
+	configs := operation_setting.GetGroupHealthGroupConfigMap()
 	lastRun := map[string]int64{}
-	for _, row := range latest {
-		key := modelCheckKey(row.ChannelId, row.ModelName)
-		lastRun[key] = max(lastRun[key], row.CreatedAt)
-	}
-	dueBefore := time.Now().Add(-time.Duration(cfg.IntervalHours) * time.Hour).Unix()
-	var wg sync.WaitGroup
-	for _, t := range targets {
-		key := modelCheckKey(t.channel.Id, t.model)
-		if lastRun[key] > dueBefore {
+	loaded := false
+	dueBefore := time.Now().Add(-time.Duration(operation_setting.GetModelCheckIntervalHours()) * time.Hour).Unix()
+	for _, item := range items {
+		cfg := configs[item.Group]
+		if !cfg.ModelCheck || cfg.Mode == operation_setting.GroupHealthModePassive || item.Kind != "chat" || !item.Success {
 			continue
 		}
-		if _, busy := modelCheckRunning.LoadOrStore(key, time.Now().Unix()); busy {
+		if !loaded {
+			latest, err := model.GetLatestModelChecks()
+			if err != nil {
+				common.SysError("model check skipped: " + err.Error())
+				return
+			}
+			for _, row := range latest {
+				key := modelCheckKey(row.ChannelId, row.ModelName)
+				lastRun[key] = max(lastRun[key], row.CreatedAt)
+			}
+			loaded = true
+		}
+		channels, err := model.GetEnabledChannelsForGroup(item.Group, item.Model)
+		if err != nil {
+			common.SysError("model check skipped: " + err.Error())
 			continue
 		}
-		wg.Go(func() { checkChannelModel(context.Background(), t.channel, userId, t.model) })
-	}
-	wg.Wait()
-	model.DeleteModelChecksBefore(time.Now().Add(-modelCheckRetention).Unix())
-}
-
-// warmModelCheckReference 在后台加载参考库，避免页面首次打开时等待下载。
-func warmModelCheckReference() {
-	ref := &modelCheckReference
-	if !ref.TryLock() {
-		return
-	}
-	start := ref.detector == nil && !ref.loading
-	if start {
-		ref.loading = true
-	}
-	ref.Unlock()
-	if !start {
-		return
-	}
-	go func() {
-		_, _, _ = loadModelCheckReference()
-		ref.Lock()
-		ref.loading = false
-		ref.Unlock()
-	}()
-}
-
-type modelCheckTargetView struct {
-	ChannelId   int               `json:"channel_id"`
-	ChannelName string            `json:"channel_name"`
-	Groups      []string          `json:"groups"`
-	Model       string            `json:"model"`
-	Requests    int64             `json:"requests"`
-	Running     bool              `json:"running"`
-	Supported   bool              `json:"supported"`
-	Fingerprint *model.ModelCheck `json:"fingerprint"`
-	Thinking    *model.ModelCheck `json:"thinking"`
-}
-
-// GetModelCheckOverview 返回降智检测的配置、各渠道最新结论和最近记录（仅管理员）。
-func GetModelCheckOverview(c *gin.Context) {
-	cfg := operation_setting.GetModelCheckSetting()
-	targets, err := collectModelCheckTargets(cfg.ModelsPerChannel)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	latest, err := model.GetLatestModelChecks()
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	recent, err := model.GetRecentModelChecks(100)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	now := time.Now().Unix()
-	dayQuota, _, err := model.GetModelCheckQuotaSince(now - 86400)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	weekQuota, _, err := model.GetModelCheckQuotaSince(now - 7*86400)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-
-	warmModelCheckReference()
-	var reference []string
-	builtAt, refErr, ready := "", "", false
-	if modelCheckReference.TryLock() {
-		reference, refErr = modelCheckReference.models, modelCheckReference.err
-		if ready = modelCheckReference.detector != nil; ready {
-			builtAt = modelCheckReference.detector.BuiltAt()
+		for _, ch := range channels {
+			key := modelCheckKey(ch.Id, item.Model)
+			if !force && lastRun[key] > dueBefore {
+				continue
+			}
+			if _, busy := modelCheckRunning.LoadOrStore(key, true); busy {
+				continue
+			}
+			go checkChannelModel(context.Background(), ch, userId, item.Group, item.Model)
 		}
-		modelCheckReference.Unlock()
 	}
-
-	latestByKey := make(map[string]*model.ModelCheck, len(latest))
-	for i := range latest {
-		row := &latest[i]
-		latestByKey[modelCheckKey(row.ChannelId, row.ModelName)+"/"+row.Kind] = row
-	}
-	views := make([]modelCheckTargetView, 0, len(targets))
-	for _, t := range targets {
-		key := modelCheckKey(t.channel.Id, t.model)
-		_, running := modelCheckRunning.Load(key)
-		views = append(views, modelCheckTargetView{
-			ChannelId:   t.channel.Id,
-			ChannelName: t.channel.Name,
-			Groups:      t.channel.GetGroups(),
-			Model:       t.model,
-			Requests:    t.requests,
-			Running:     running,
-			Supported:   !ready || modelCheckExpected(t.model, reference) != "",
-			Fingerprint: latestByKey[key+"/"+model.ModelCheckKindFingerprint],
-			Thinking:    latestByKey[key+"/"+model.ModelCheckKindThinking],
-		})
-	}
-	slices.SortStableFunc(views, func(a, b modelCheckTargetView) int { return a.ChannelId - b.ChannelId })
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
-		"config":  cfg,
-		"targets": views,
-		"recent":  recent,
-		"cost":    gin.H{"day_usd": quotaToUSD(dayQuota), "week_usd": quotaToUSD(weekQuota)},
-		"reference": gin.H{
-			"ready": ready, "built_at": builtAt, "models": len(reference), "error": refErr,
-		},
-	}})
 }
 
-type updateModelCheckConfigRequest struct {
-	Enabled          bool `json:"enabled"`
-	IntervalHours    int  `json:"interval_hours"`
-	ModelsPerChannel int  `json:"models_per_channel"`
-	ThinkingEnabled  bool `json:"thinking_enabled"`
+// groupModelCheckView 汇总一个分组当前监控模型的降智检测结果。
+type groupModelCheckView struct {
+	Status    string             `json:"status"` // ok | abnormal | none
+	CheckedAt int64              `json:"checked_at"`
+	Running   bool               `json:"running"`
+	Checks    []model.ModelCheck `json:"checks"`
 }
 
-func UpdateModelCheckConfig(c *gin.Context) {
-	var req updateModelCheckConfigRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if req.IntervalHours < 1 || req.IntervalHours > 168 || req.ModelsPerChannel < 1 || req.ModelsPerChannel > 5 {
-		common.ApiErrorMsg(c, "检测间隔须为 1 至 168 小时，每个渠道须检测 1 至 5 个模型")
-		return
-	}
-	updates := []struct{ key, value string }{
-		{"model_check_setting.interval_hours", strconv.Itoa(req.IntervalHours)},
-		{"model_check_setting.models_per_channel", strconv.Itoa(req.ModelsPerChannel)},
-		{"model_check_setting.thinking_enabled", strconv.FormatBool(req.ThinkingEnabled)},
-		{"model_check_setting.enabled", strconv.FormatBool(req.Enabled)},
-	}
-	for _, u := range updates {
-		if err := model.UpdateOption(u.key, u.value); err != nil {
-			common.ApiError(c, err)
-			return
+// summarizeGroupModelChecks 只统计仍在该分组启用的渠道；任一渠道确认异常即为异常。
+func summarizeGroupModelChecks(channels []*model.Channel, modelName string, latest []model.ModelCheck) groupModelCheckView {
+	view := groupModelCheckView{Status: "none", Checks: []model.ModelCheck{}}
+	for _, ch := range channels {
+		if _, running := modelCheckRunning.Load(modelCheckKey(ch.Id, modelName)); running {
+			view.Running = true
 		}
-		recordManageAudit(c, "option.update", map[string]any{"key": u.key})
-	}
-	GetModelCheckOverview(c)
-}
-
-type runModelCheckRequest struct {
-	ChannelId int    `json:"channel_id"`
-	Model     string `json:"model"`
-}
-
-// RunModelCheck 立即在后台检测；不指定渠道时检测列表里的全部渠道。
-func RunModelCheck(c *gin.Context) {
-	var req runModelCheckRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	targets, err := collectModelCheckTargets(operation_setting.GetModelCheckSetting().ModelsPerChannel)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	userId, err := resolveChannelTestUserID(c)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	started := 0
-	for _, t := range targets {
-		if req.ChannelId > 0 && (t.channel.Id != req.ChannelId || t.model != req.Model) {
-			continue
+		for _, row := range latest {
+			if row.ChannelId != ch.Id || row.ModelName != modelName {
+				continue
+			}
+			view.Checks = append(view.Checks, row)
+			switch row.Status {
+			case model.ModelCheckStatusMismatch, model.ModelCheckStatusLow:
+				view.Status = "abnormal"
+			case model.ModelCheckStatusOK:
+				if view.Status == "none" {
+					view.Status = "ok"
+				}
+			default:
+				continue
+			}
+			view.CheckedAt = max(view.CheckedAt, row.CreatedAt)
 		}
-		if _, busy := modelCheckRunning.LoadOrStore(modelCheckKey(t.channel.Id, t.model), time.Now().Unix()); busy {
-			continue
-		}
-		started++
-		go checkChannelModel(context.Background(), t.channel, userId, t.model)
 	}
-	if started == 0 {
-		common.ApiErrorMsg(c, "没有可检测的渠道，或检测正在进行")
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"started": started}})
+	return view
 }

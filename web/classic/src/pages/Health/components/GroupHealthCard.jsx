@@ -19,6 +19,12 @@ function formatCompactTime(ts) {
   return full.length >= 19 ? full.slice(5) : full;
 }
 
+const MODEL_CHECK_LABELS = {
+  ok: '正常',
+  abnormal: '异常',
+  none: '暂无结果',
+};
+
 const GroupHealthCard = memo(
   ({ item, onOpenDetail, onOpenModels, onCreateToken }) => {
     const { t } = useTranslation();
@@ -140,6 +146,20 @@ const GroupHealthCard = memo(
             </div>
           </div>
         </div>
+
+        {item.model_check ? (
+          <div className='ch-card-check'>
+            <span>{t('降智检测')}</span>
+            <strong className={`is-${item.model_check.status}`}>
+              {t(MODEL_CHECK_LABELS[item.model_check.status] || '暂无结果')}
+            </strong>
+            {item.model_check.checked_at > 0 ? (
+              <span className='ch-card-check-time'>
+                {formatCompactTime(item.model_check.checked_at)}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* Footer: timestamp + action buttons + 24h heartbeat bar */}
         <div className='ch-card-foot'>

@@ -39,27 +39,8 @@ type ModelCheck struct {
 	CreatedAt       int64   `json:"created_at" gorm:"index"`
 }
 
-// ModelCheckTarget 是某渠道近期有真实用量的一个模型。
-type ModelCheckTarget struct {
-	ChannelId int    `gorm:"column:channel_id"`
-	ModelName string `gorm:"column:model_name"`
-	Requests  int64  `gorm:"column:requests"`
-}
-
 func CreateModelCheck(row *ModelCheck) error {
 	return DB.Create(row).Error
-}
-
-// GetModelCheckUsage 按用量从高到低返回各渠道的模型。
-func GetModelCheckUsage(since int64) ([]ModelCheckTarget, error) {
-	var rows []ModelCheckTarget
-	err := DB.Model(&QuotaData{}).
-		Select("channel_id, model_name, SUM(count) AS requests").
-		Where("created_at >= ? AND channel_id > 0", since).
-		Group("channel_id, model_name").
-		Order("requests DESC, channel_id ASC, model_name ASC").
-		Scan(&rows).Error
-	return rows, err
 }
 
 // GetLatestModelChecks 返回每个渠道、模型、检测项的最近一条结论。

@@ -623,6 +623,7 @@ html.dark .ch-kpi-hover-tip {
 
 /* Card Footer */
 .ch-card-foot {
+  margin-top: auto;
   border-top: 1px solid var(--ch-divider);
   padding-top: 9px;
   display: flex;
@@ -1721,8 +1722,24 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
   color: var(--ch-warn);
 }
 
+.ch-mc-cell {
+  display: grid;
+  gap: 6px;
+}
+
+.ch-mc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ch-mc-public {
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
 .ch-mc-table {
-  min-width: 940px;
+  min-width: 980px;
   table-layout: fixed;
 }
 
@@ -1731,9 +1748,34 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
 }
 
 .ch-mc-text {
-  overflow: hidden;
+  margin-top: 4px;
   font-size: 12px;
   color: var(--ch-text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.ch-card-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-card-check .is-ok {
+  color: var(--ch-success);
+}
+
+.ch-card-check .is-abnormal {
+  color: var(--ch-error);
+}
+
+.ch-card-check-time {
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  .ch-header-right {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
 }

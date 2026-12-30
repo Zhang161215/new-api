@@ -98,3 +98,21 @@ func TestBuildTestRequestCarriesPrompt(t *testing.T) {
 	assert.JSONEq(t, `[{"role":"user","content":"hi"}]`, string(probe.Input))
 	assert.Nil(t, probe.Reasoning, "existing health probes keep their request unchanged")
 }
+
+func TestSummarizeGroupModelChecks(t *testing.T) {
+	channels := []*model.Channel{{Id: 1}, {Id: 2}}
+	rows := []model.ModelCheck{
+		{ChannelId: 1, ModelName: "m", Kind: "fingerprint", Status: "ok", CreatedAt: 10},
+		{ChannelId: 2, ModelName: "m", Kind: "fingerprint", Status: "error", CreatedAt: 30},
+		{ChannelId: 2, ModelName: "old-model", Kind: "fingerprint", Status: "mismatch", CreatedAt: 40},
+		{ChannelId: 9, ModelName: "m", Kind: "fingerprint", Status: "mismatch", CreatedAt: 50},
+	}
+	view := summarizeGroupModelChecks(channels, "m", rows)
+	assert.Equal(t, "ok", view.Status, "other models and channels outside the group are ignored")
+	assert.EqualValues(t, 10, view.CheckedAt)
+	assert.Len(t, view.Checks, 2)
+
+	rows = append(rows, model.ModelCheck{ChannelId: 2, ModelName: "m", Kind: "thinking", Status: "low", CreatedAt: 60})
+	assert.Equal(t, "abnormal", summarizeGroupModelChecks(channels, "m", rows).Status)
+	assert.Equal(t, "none", summarizeGroupModelChecks(channels, "m", nil).Status)
+}

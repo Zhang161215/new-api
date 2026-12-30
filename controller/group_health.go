@@ -53,6 +53,13 @@ type groupHealthCardResponse struct {
 	CacheHitRate *float64                        `json:"cache_hit_rate"`
 	LastActiveAt int64                           `json:"last_active_at"`
 	Buckets      []perfmetrics.GroupHealthBucket `json:"buckets"`
+	ModelCheck   *groupHealthModelCheck          `json:"model_check,omitempty"`
+}
+
+// groupHealthModelCheck 是公开展示的降智检测结论，不含渠道和识别明细。
+type groupHealthModelCheck struct {
+	Status    string `json:"status"` // ok | abnormal | none
+	CheckedAt int64  `json:"checked_at"`
 }
 
 type groupHealthSummaryResponse struct {
@@ -189,6 +196,15 @@ func GetGroupHealth(c *gin.Context) {
 		}
 	}
 
+	groupConfigs := operation_setting.GetGroupHealthGroupConfigMap()
+	var latestChecks []model.ModelCheck
+	for _, g := range targetGroups {
+		if groupConfigs[g].ModelCheck && groupConfigs[g].ModelCheckPublic {
+			latestChecks, _ = model.GetLatestModelChecks()
+			break
+		}
+	}
+
 	cards := make([]groupHealthCardResponse, 0, len(targetGroups))
 	summary := groupHealthSummaryResponse{Total: len(targetGroups)}
 
@@ -245,6 +261,11 @@ func GetGroupHealth(c *gin.Context) {
 			LastActiveAt: m.LastActiveAt,
 			Buckets:      m.Buckets,
 		})
+		if cfg := groupConfigs[g]; cfg.ModelCheck && cfg.ModelCheckPublic && probeModel != "" {
+			checkChannels, _ := model.GetEnabledChannelsForGroup(g, probeModel)
+			view := summarizeGroupModelChecks(checkChannels, probeModel, latestChecks)
+			cards[len(cards)-1].ModelCheck = &groupHealthModelCheck{Status: view.Status, CheckedAt: view.CheckedAt}
+		}
 	}
 
 	overallStatus := "no_data"

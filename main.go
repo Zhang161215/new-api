@@ -196,9 +196,6 @@ func main() {
 	// 本站：渠道状态页定时主动拨测（默认每 30 分钟，后台可配置开关、间隔与各分组监控模型）
 	controller.StartGroupHealthProbeTask()
 
-	// 本站：降智检测（默认关闭，在渠道状态页开启）
-	controller.StartModelCheckTask()
-
 	// Report this process as a system instance so the System Info page can show
 	// all currently alive nodes in multi-instance deployments.
 	service.StartSystemInstanceReporter()

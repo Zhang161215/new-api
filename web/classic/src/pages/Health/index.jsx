@@ -15,7 +15,6 @@ import {
   ChevronsUpDown,
   Play,
   RefreshCw,
-  ScanSearch,
   SlidersHorizontal,
 } from 'lucide-react';
 import { API, isAdmin, showError, showSuccess } from '../../helpers';
@@ -23,24 +22,8 @@ import GroupHealthCard from './components/GroupHealthCard';
 import GroupDetailModal from './components/GroupDetailModal';
 import SupportedModelsModal from './components/SupportedModelsModal';
 import GroupHealthManagePanel from './components/GroupHealthManagePanel';
-import ModelCheckPanel from './components/ModelCheckPanel';
 import { PLATFORM_ORDER, renderPlatformIcon } from './utils';
 import './health.css';
-
-const ADMIN_TABS = ['manage', 'check'];
-const TAB_TITLES = {
-  overview: '渠道状态',
-  manage: '渠道监测管理',
-  check: '降智检测',
-};
-const TAB_SUBTITLES = {
-  overview:
-    '仅展示服务健康概况，不公开站点请求数量、逐请求记录或内部渠道信息。',
-  manage:
-    '管理各分组公开展示、监控模型、探测方式、独立间隔，并查看最近主动探测与故障诊断。',
-  check:
-    '核对各渠道实际返回的模型与所售型号是否一致，并检测 GPT 思考能力是否下降。',
-};
 
 const REFRESH_INTERVALS = [60, 120, 300];
 
@@ -155,8 +138,7 @@ const HealthPage = () => {
   const initialTab = useMemo(() => {
     if (!adminUser) return 'overview';
     const params = new URLSearchParams(location.search);
-    const tab = params.get('tab');
-    return ADMIN_TABS.includes(tab) ? tab : 'overview';
+    return params.get('tab') === 'manage' ? 'manage' : 'overview';
   }, [adminUser, location.search]);
 
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -166,18 +148,19 @@ const HealthPage = () => {
 
   const switchTab = useCallback(
     (nextTab) => {
-      if (ADMIN_TABS.includes(nextTab) && !adminUser) return;
+      if (nextTab === 'manage' && !adminUser) return;
       setActiveTab(nextTab);
       const params = new URLSearchParams(location.search);
-      if (ADMIN_TABS.includes(nextTab)) {
-        params.set('tab', nextTab);
+      if (nextTab === 'manage') {
+        params.set('tab', 'manage');
       } else {
         params.delete('tab');
       }
       const searchStr = params.toString();
-      navigate(`${location.pathname}${searchStr ? `?${searchStr}` : ''}`, {
-        replace: true,
-      });
+      navigate(
+        `${location.pathname}${searchStr ? `?${searchStr}` : ''}`,
+        { replace: true },
+      );
     },
     [adminUser, location.pathname, location.search, navigate],
   );
@@ -293,11 +276,7 @@ const HealthPage = () => {
     if (probingNow) return;
     setProbingNow(true);
     try {
-      const res = await API.post(
-        '/api/group-health/probe',
-        {},
-        { skipErrorHandler: true },
-      );
+      const res = await API.post('/api/group-health/probe', {}, { skipErrorHandler: true });
       if (res?.data?.success) {
         const d = res.data.data || {};
         showSuccess(
@@ -433,8 +412,18 @@ const HealthPage = () => {
         {/* Top Header */}
         <div className='ch-header'>
           <div className='ch-header-left'>
-            <h1 className='ch-title'>{t(TAB_TITLES[activeTab])}</h1>
-            <p className='ch-subtitle'>{t(TAB_SUBTITLES[activeTab])}</p>
+            <h1 className='ch-title'>
+              {activeTab === 'manage' ? t('渠道监测管理') : t('渠道状态')}
+            </h1>
+            <p className='ch-subtitle'>
+              {activeTab === 'manage'
+                ? t(
+                    '管理各分组公开展示、监控模型、探测方式、独立间隔，并查看最近主动探测与故障诊断。',
+                  )
+                : t(
+                    '仅展示服务健康概况，不公开站点请求数量、逐请求记录或内部渠道信息。',
+                  )}
+            </p>
           </div>
 
           <div className='ch-header-right'>
@@ -459,16 +448,6 @@ const HealthPage = () => {
                 >
                   <SlidersHorizontal size={13.5} />
                   <span>{t('监测管理')}</span>
-                </button>
-                <button
-                  type='button'
-                  role='tab'
-                  aria-selected={activeTab === 'check'}
-                  className={`ch-view-tab ${activeTab === 'check' ? 'is-active' : ''}`}
-                  onClick={() => switchTab('check')}
-                >
-                  <ScanSearch size={13.5} />
-                  <span>{t('降智检测')}</span>
                 </button>
               </div>
             )}
@@ -545,9 +524,7 @@ const HealthPage = () => {
           </div>
         </div>
 
-        {activeTab === 'check' && adminUser ? (
-          <ModelCheckPanel />
-        ) : activeTab === 'manage' && adminUser ? (
+        {activeTab === 'manage' && adminUser ? (
           <GroupHealthManagePanel
             onConfigSaved={() =>
               fetchHealth({ silent: true, refreshLong: true })
@@ -558,182 +535,170 @@ const HealthPage = () => {
           />
         ) : (
           <>
-            <div className='ch-filter-row'>
-              {/* Platform Filter Pills */}
-              <div
-                className='ch-platform-bar'
-                role='group'
-                aria-label={t('平台')}
+        <div className='ch-filter-row'>
+        {/* Platform Filter Pills */}
+        <div className='ch-platform-bar' role='group' aria-label={t('平台')}>
+          <button
+            type='button'
+            aria-pressed={selectedPlatform === 'all'}
+            className={`ch-plat-pill ${selectedPlatform === 'all' ? 'is-active' : ''}`}
+            onClick={() => setSelectedPlatform('all')}
+          >
+            <span>{t('全部平台')}</span>
+            <span className='ch-plat-count'>{groups.length}</span>
+          </button>
+
+          {platformPills.map((p) => {
+            const active = selectedPlatform === p.key;
+            return (
+              <button
+                key={p.key}
+                type='button'
+                aria-pressed={active}
+                className={`ch-plat-pill ${active ? 'is-active' : ''}`}
+                onClick={() => setSelectedPlatform(p.key)}
+              >
+                {p.key !== 'other' ? (
+                  <span className='ch-plat-icon' aria-hidden='true'>
+                    {renderPlatformIcon(p.key, 14)}
+                  </span>
+                ) : null}
+                <span>{t(p.label)}</span>
+                <span className='ch-plat-count'>{p.count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Multi-Dimension Sort Row */}
+        <div className='ch-sort-bar'>
+          {METRIC_SORTS.map((cfg) => {
+            const isActive = metricSort.key === cfg.key;
+            const currentDir = isActive ? metricSort.dir : cfg.options[0].dir;
+            const currentDirLabel =
+              cfg.options.find((o) => o.dir === currentDir)?.label ||
+              cfg.options[0].label;
+
+            return (
+              <Dropdown
+                key={cfg.key}
+                trigger='click'
+                position='bottomRight'
+                render={
+                  <Dropdown.Menu className='ch-dropdown-menu'>
+                    {cfg.options.map((opt) => {
+                      const selected = isActive && metricSort.dir === opt.dir;
+                      return (
+                        <Dropdown.Item
+                          key={opt.dir}
+                          active={selected}
+                          onClick={() =>
+                            setMetricSort({ key: cfg.key, dir: opt.dir })
+                          }
+                        >
+                          <span className='ch-dd-item'>
+                            <span>
+                              {t(cfg.label)} {t(opt.label)}
+                            </span>
+                            {selected ? <Check size={13} /> : null}
+                          </span>
+                        </Dropdown.Item>
+                      );
+                    })}
+                  </Dropdown.Menu>
+                }
               >
                 <button
                   type='button'
-                  aria-pressed={selectedPlatform === 'all'}
-                  className={`ch-plat-pill ${selectedPlatform === 'all' ? 'is-active' : ''}`}
-                  onClick={() => setSelectedPlatform('all')}
+                  className={`ch-sort-pill ${isActive ? 'is-active' : ''}`}
+                  aria-label={t('按{{label}}排序', { label: t(cfg.label) })}
                 >
-                  <span>{t('全部平台')}</span>
-                  <span className='ch-plat-count'>{groups.length}</span>
+                  <span className='ch-sort-label'>{t(cfg.label)}</span>
+                  <span className='ch-sort-dir'>{t(currentDirLabel)}</span>
+                  <ChevronsUpDown size={12.5} />
                 </button>
+              </Dropdown>
+            );
+          })}
 
-                {platformPills.map((p) => {
-                  const active = selectedPlatform === p.key;
+          <Dropdown
+            trigger='click'
+            position='bottomRight'
+            render={
+              <Dropdown.Menu className='ch-dropdown-menu'>
+                {STATUS_SORT_OPTIONS.map((opt) => {
+                  const selected = statusSort === opt.dir;
                   return (
-                    <button
-                      key={p.key}
-                      type='button'
-                      aria-pressed={active}
-                      className={`ch-plat-pill ${active ? 'is-active' : ''}`}
-                      onClick={() => setSelectedPlatform(p.key)}
+                    <Dropdown.Item
+                      key={opt.dir}
+                      active={selected}
+                      onClick={() => setStatusSort(opt.dir)}
                     >
-                      {p.key !== 'other' ? (
-                        <span className='ch-plat-icon' aria-hidden='true'>
-                          {renderPlatformIcon(p.key, 14)}
+                      <span className='ch-dd-item'>
+                        <span>
+                          {t('状态')} {t(opt.label)}
                         </span>
-                      ) : null}
-                      <span>{t(p.label)}</span>
-                      <span className='ch-plat-count'>{p.count}</span>
-                    </button>
+                        {selected ? <Check size={13} /> : null}
+                      </span>
+                    </Dropdown.Item>
                   );
                 })}
-              </div>
+              </Dropdown.Menu>
+            }
+          >
+            <button
+              type='button'
+              className='ch-sort-pill is-active'
+              aria-label={t('按状态排序')}
+            >
+              <span className='ch-sort-label'>{t('状态')}</span>
+              <span className='ch-sort-dir'>
+                {t(
+                  STATUS_SORT_OPTIONS.find((o) => o.dir === statusSort)
+                    ?.label || '正常在前',
+                )}
+              </span>
+              <ChevronsUpDown size={12.5} />
+            </button>
+          </Dropdown>
+        </div>
 
-              {/* Multi-Dimension Sort Row */}
-              <div className='ch-sort-bar'>
-                {METRIC_SORTS.map((cfg) => {
-                  const isActive = metricSort.key === cfg.key;
-                  const currentDir = isActive
-                    ? metricSort.dir
-                    : cfg.options[0].dir;
-                  const currentDirLabel =
-                    cfg.options.find((o) => o.dir === currentDir)?.label ||
-                    cfg.options[0].label;
+        </div>
 
-                  return (
-                    <Dropdown
-                      key={cfg.key}
-                      trigger='click'
-                      position='bottomRight'
-                      render={
-                        <Dropdown.Menu className='ch-dropdown-menu'>
-                          {cfg.options.map((opt) => {
-                            const selected =
-                              isActive && metricSort.dir === opt.dir;
-                            return (
-                              <Dropdown.Item
-                                key={opt.dir}
-                                active={selected}
-                                onClick={() =>
-                                  setMetricSort({ key: cfg.key, dir: opt.dir })
-                                }
-                              >
-                                <span className='ch-dd-item'>
-                                  <span>
-                                    {t(cfg.label)} {t(opt.label)}
-                                  </span>
-                                  {selected ? <Check size={13} /> : null}
-                                </span>
-                              </Dropdown.Item>
-                            );
-                          })}
-                        </Dropdown.Menu>
-                      }
-                    >
-                      <button
-                        type='button'
-                        className={`ch-sort-pill ${isActive ? 'is-active' : ''}`}
-                        aria-label={t('按{{label}}排序', {
-                          label: t(cfg.label),
-                        })}
-                      >
-                        <span className='ch-sort-label'>{t(cfg.label)}</span>
-                        <span className='ch-sort-dir'>
-                          {t(currentDirLabel)}
-                        </span>
-                        <ChevronsUpDown size={12.5} />
-                      </button>
-                    </Dropdown>
-                  );
-                })}
-
-                <Dropdown
-                  trigger='click'
-                  position='bottomRight'
-                  render={
-                    <Dropdown.Menu className='ch-dropdown-menu'>
-                      {STATUS_SORT_OPTIONS.map((opt) => {
-                        const selected = statusSort === opt.dir;
-                        return (
-                          <Dropdown.Item
-                            key={opt.dir}
-                            active={selected}
-                            onClick={() => setStatusSort(opt.dir)}
-                          >
-                            <span className='ch-dd-item'>
-                              <span>
-                                {t('状态')} {t(opt.label)}
-                              </span>
-                              {selected ? <Check size={13} /> : null}
-                            </span>
-                          </Dropdown.Item>
-                        );
-                      })}
-                    </Dropdown.Menu>
+        {/* Cards Grid / Loading / Empty */}
+        {loading ? (
+          <div className='ch-grid'>
+            {[1, 2, 3, 4].map((idx) => (
+              <div key={idx} className='ch-card ch-card-skeleton'>
+                <Skeleton
+                  active
+                  placeholder={
+                    <div>
+                      <Skeleton.Title style={{ width: '42%', marginBottom: 12 }} />
+                      <Skeleton.Paragraph rows={3} />
+                    </div>
                   }
-                >
-                  <button
-                    type='button'
-                    className='ch-sort-pill is-active'
-                    aria-label={t('按状态排序')}
-                  >
-                    <span className='ch-sort-label'>{t('状态')}</span>
-                    <span className='ch-sort-dir'>
-                      {t(
-                        STATUS_SORT_OPTIONS.find((o) => o.dir === statusSort)
-                          ?.label || '正常在前',
-                      )}
-                    </span>
-                    <ChevronsUpDown size={12.5} />
-                  </button>
-                </Dropdown>
+                />
               </div>
-            </div>
-
-            {/* Cards Grid / Loading / Empty */}
-            {loading ? (
-              <div className='ch-grid'>
-                {[1, 2, 3, 4].map((idx) => (
-                  <div key={idx} className='ch-card ch-card-skeleton'>
-                    <Skeleton
-                      active
-                      placeholder={
-                        <div>
-                          <Skeleton.Title
-                            style={{ width: '42%', marginBottom: 12 }}
-                          />
-                          <Skeleton.Paragraph rows={3} />
-                        </div>
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : filteredAndSortedGroups.length === 0 ? (
-              <div className='ch-empty-wrap'>
-                <Empty description={t('暂无可展示的渠道状态数据')} />
-              </div>
-            ) : (
-              <div className='ch-grid'>
-                {filteredAndSortedGroups.map((item) => (
-                  <GroupHealthCard
-                    key={item.group}
-                    item={item}
-                    onOpenDetail={setDetailGroup}
-                    onOpenModels={setModelsGroup}
-                    onCreateToken={handleCreateToken}
-                  />
-                ))}
-              </div>
-            )}
+            ))}
+          </div>
+        ) : filteredAndSortedGroups.length === 0 ? (
+          <div className='ch-empty-wrap'>
+            <Empty description={t('暂无可展示的渠道状态数据')} />
+          </div>
+        ) : (
+          <div className='ch-grid'>
+            {filteredAndSortedGroups.map((item) => (
+              <GroupHealthCard
+                key={item.group}
+                item={item}
+                onOpenDetail={setDetailGroup}
+                onOpenModels={setModelsGroup}
+                onCreateToken={handleCreateToken}
+              />
+            ))}
+          </div>
+        )}
           </>
         )}
       </div>
