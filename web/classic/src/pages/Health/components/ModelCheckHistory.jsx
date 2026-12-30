@@ -18,15 +18,28 @@ export const ModelCheckPill = ({ status }) => {
   );
 };
 
-// 分组详情中的降智检测结论与近 7 天记录
+const BAR_SLOTS = 24;
+
+// 一次检测的总结论：任一项异常即为异常
+const overallStatus = (r) => {
+  const results = [r.fingerprint, r.thinking];
+  if (results.includes('abnormal')) return 'abnormal';
+  return results.includes('ok') ? 'ok' : 'none';
+};
+
+const BAR_CLASS = { ok: 'healthy', abnormal: 'error', none: 'no_data' };
+
+// 分组详情中的降智检测：默认只显示红绿方块，点击方块查看该次时间和结果
 const ModelCheckHistory = ({ group, check }) => {
   const { t } = useTranslation();
   const [latest, setLatest] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [selected, setSelected] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     setLatest(null);
+    setSelected(null);
     API.get('/api/group-health', {
       params: { range: 'hour', group },
       skipErrorHandler: true,
@@ -44,11 +57,14 @@ const ModelCheckHistory = ({ group, check }) => {
   }, [group, check]);
 
   const current = latest || check;
-  const rows = latest?.history || [];
+  // 左旧右新，与下方健康状态条方向一致
+  const rows = (latest?.history || []).slice(0, BAR_SLOTS).reverse();
+  const picked = rows.find((r) => r.checked_at === selected);
   const drawings = latest?.drawings || [];
-  let emptyText = t('近 7 天暂无检测记录');
-  if (!latest) emptyText = t('加载中...');
-  else if (latest.failed) emptyText = t('加载检测记录失败');
+  let hint = t('点击方块查看检测时间和结果');
+  if (!latest) hint = t('加载中...');
+  else if (latest.failed) hint = t('加载检测记录失败');
+  else if (rows.length === 0) hint = t('近 7 天暂无检测记录');
 
   return (
     <section className='ch-mc-detail'>
@@ -61,59 +77,60 @@ const ModelCheckHistory = ({ group, check }) => {
           </span>
         )}
       </div>
-      <p className='ch-mc-detail-desc'>
-        {t(
-          '定期核对分组实际返回的模型与所售型号是否一致，GPT 模型另外检测思考能力。',
-        )}
-      </p>
-      <div className='ch-detail-table-wrap ch-mc-detail-table'>
-        <table className='ch-detail-table'>
-          <thead>
-            <tr>
-              <th>{t('检测时间')}</th>
-              <th>{t('检测模型')}</th>
-              <th>{t('模型核对')}</th>
-              <th>{t('思考能力')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={4} className='ch-detail-empty'>
-                  {emptyText}
-                </td>
-              </tr>
+      <div className='ch-hb-wrap ch-hb-modal'>
+        <div className='ch-hb-bars'>
+          {Array.from({ length: BAR_SLOTS - rows.length }, (_, i) => (
+            <span key={i} className='ch-hb-seg ch-hb-seg-no_data' />
+          ))}
+          {rows.map((r) => (
+            <button
+              key={r.checked_at}
+              type='button'
+              className={`ch-hb-seg ch-mc-seg ch-hb-seg-${BAR_CLASS[overallStatus(r)]}`}
+              aria-pressed={selected === r.checked_at}
+              aria-label={`${formatFullDateTime(r.checked_at)} ${t(STATUS_META[overallStatus(r)].label)}`}
+              onClick={() =>
+                setSelected(selected === r.checked_at ? null : r.checked_at)
+              }
+            />
+          ))}
+        </div>
+        <div className='ch-hb-axis'>
+          <span>{t('过去')}</span>
+          <span>{t('现在')}</span>
+        </div>
+      </div>
+      <div className='ch-mc-picked' aria-live='polite'>
+        {picked ? (
+          <>
+            <strong>
+              {formatFullDateTime(picked.checked_at).slice(5, 16)}
+            </strong>
+            <span>{picked.model}</span>
+            {picked.fingerprint && (
+              <span>
+                {t('模型核对')} <ModelCheckPill status={picked.fingerprint} />
+              </span>
             )}
-            {rows.map((r) => (
-              <tr key={r.checked_at}>
-                <td className='ch-td-time'>
-                  {formatFullDateTime(r.checked_at).slice(5, 16)}
-                </td>
-                <td>{r.model}</td>
-                <td>
-                  {r.fingerprint ? (
-                    <ModelCheckPill status={r.fingerprint} />
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td>
-                  {r.thinking ? <ModelCheckPill status={r.thinking} /> : '—'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            {picked.thinking && (
+              <span>
+                {t('思考能力')} <ModelCheckPill status={picked.thinking} />
+              </span>
+            )}
+          </>
+        ) : (
+          hint
+        )}
       </div>
       {drawings.length > 0 && (
         <div className='ch-pelican'>
-          <strong>{t('鹈鹕测试')}</strong>
-          <p className='ch-mc-detail-desc'>
-            {t(
-              '让模型绘制「骑自行车的鹈鹕」，画面越完整说明能力越好。仅供对比，不参与上方结论。',
-            )}
-          </p>
-          <div className='ch-pelican-grid'>
+          <div className='ch-mc-detail-head'>
+            <strong>{t('鹈鹕测试')}</strong>
+            <span className='ch-card-check-time'>
+              {t('仅供对比，点击图片放大')}
+            </span>
+          </div>
+          <div className='ch-pelican-row'>
             {drawings.map((d) => (
               <PelicanThumb
                 key={`${d.created_at}-${d.svg.length}`}

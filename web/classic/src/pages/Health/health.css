@@ -1769,6 +1769,38 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
   color: var(--ch-text);
 }
 
+/* 可点击的检测方块 */
+.ch-mc-seg {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.ch-mc-seg[aria-pressed='true'],
+.ch-mc-seg:focus-visible {
+  outline: 2px solid var(--ch-text);
+  outline-offset: 1px;
+}
+
+.ch-mc-detail .ch-hb-wrap {
+  margin-top: 10px;
+}
+
+.ch-mc-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 24px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mc-picked strong {
+  color: var(--ch-text);
+}
+
 .ch-mc-detail {
   padding-bottom: 16px;
   margin-bottom: 4px;
@@ -1786,17 +1818,6 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
 .ch-mc-detail-head .ch-card-check-time {
   font-size: 12px;
   color: var(--ch-text-secondary);
-}
-
-.ch-mc-detail-desc {
-  margin: 6px 0 10px;
-  font-size: 12px;
-  color: var(--ch-text-secondary);
-}
-
-.ch-mc-detail-table {
-  max-height: 200px;
-  overflow: auto;
 }
 
 .ch-card-check-time {
@@ -1825,32 +1846,35 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
   color: var(--ch-text);
 }
 
-.ch-pelican-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.ch-pelican-row {
+  display: flex;
   gap: 8px;
+  margin-top: 8px;
+  overflow-x: auto;
 }
 
 .ch-pelican-thumb {
+  flex: 0 0 calc((100% - 40px) / 6);
+  min-width: 92px;
   padding: 0;
   border: 1px solid var(--ch-border);
   border-radius: 8px;
   overflow: hidden;
   background: #fff;
-  cursor: pointer;
+  cursor: zoom-in;
 }
 
 .ch-pelican-thumb img {
   display: block;
   width: 100%;
-  height: 120px;
+  aspect-ratio: 4 / 3;
   object-fit: contain;
 }
 
 .ch-pelican-thumb span {
   display: block;
-  padding: 4px 0;
-  font-size: 12px;
+  padding: 3px 0;
+  font-size: 11px;
   color: #475569;
 }
 
@@ -1868,17 +1892,4 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
   font-size: 12px;
   text-align: center;
   color: var(--ch-text-secondary);
-}
-
-.ch-mc-detail-table .ch-mgr-status-pill,
-.ch-mc-detail-table th {
-  white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  .ch-mc-detail-table th,
-  .ch-mc-detail-table td {
-    padding-left: 8px;
-    padding-right: 8px;
-  }
 }
