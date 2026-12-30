@@ -60,6 +60,7 @@ type groupHealthCardResponse struct {
 type groupHealthModelCheck struct {
 	Status    string `json:"status"` // ok | abnormal | none
 	CheckedAt int64  `json:"checked_at"`
+	Running   bool   `json:"running"`
 	// History 只在查询单个分组时返回，按小时合并组内各渠道的结论。
 	History  []modelCheckHour    `json:"history,omitempty"`
 	Drawings []modelCheckDrawing `json:"drawings,omitempty"`
@@ -267,7 +268,7 @@ func GetGroupHealth(c *gin.Context) {
 		if cfg := groupConfigs[g]; cfg.ModelCheck && cfg.ModelCheckPublic && probeModel != "" {
 			checkChannels, _ := model.GetEnabledChannelsForGroup(g, probeModel)
 			view := summarizeGroupModelChecks(checkChannels, probeModel, latestChecks)
-			check := &groupHealthModelCheck{Status: view.Status, CheckedAt: view.CheckedAt}
+			check := &groupHealthModelCheck{Status: view.Status, CheckedAt: view.CheckedAt, Running: view.Running}
 			if filterGroup != "" {
 				channelIds := make([]int, 0, len(checkChannels))
 				for _, ch := range checkChannels {

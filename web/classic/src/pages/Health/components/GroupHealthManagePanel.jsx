@@ -27,7 +27,7 @@ import {
   TrendingUp,
   XCircle,
 } from 'lucide-react';
-import { API, showError, showSuccess } from '../../../helpers';
+import { API, showError, showInfo, showSuccess } from '../../../helpers';
 import { ModelCheckLog, ModelCheckResult } from './ModelCheckResult';
 import {
   formatFullDateTime,
@@ -548,6 +548,12 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
               cost: costPart,
             }),
           );
+          if (
+            serverGroups.find((g) => g.group === groupName)?.model_check &&
+            item.kind === 'chat'
+          ) {
+            showInfo(t('降智检测已开始，约需几分钟，结果会自动更新'));
+          }
         } else {
           showError(
             t('{{group}} 探测失败：{{err}}', {

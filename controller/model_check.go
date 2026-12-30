@@ -203,6 +203,32 @@ func askModelForCheck(ctx context.Context, channel *model.Channel, userId int, r
 	return testChannelWithOptions(ctx, channel, userId, row.ModelName, string(endpoint), true, opts)
 }
 
+// askAllForCheck 同时发出同一轮的几道题，费用累加到 row；任一失败时返回错误信息。
+func askAllForCheck(ctx context.Context, channel *model.Channel, userId int, row *model.ModelCheck, prompts []string, effort string) ([]testResult, string) {
+	results := make([]testResult, len(prompts))
+	var wg sync.WaitGroup
+	for i, prompt := range prompts {
+		wg.Go(func() {
+			defer func() {
+				if r := recover(); r != nil {
+					results[i] = testResult{localErr: fmt.Errorf("model check panic: %v", r)}
+				}
+			}()
+			results[i] = askModelForCheck(ctx, channel, userId, row, prompt, effort)
+		})
+	}
+	wg.Wait()
+	failure := ""
+	for _, res := range results {
+		row.Quota += int64(max(res.quota, 0))
+		row.BaseQuota += int64(max(res.baseQuota, 0))
+		if failure == "" {
+			failure = modelCheckFailure(res)
+		}
+	}
+	return results, failure
+}
+
 func modelCheckFailure(res testResult) string {
 	msg := ""
 	if res.newAPIError != nil {
@@ -273,16 +299,18 @@ func runFingerprintCheck(ctx context.Context, channel *model.Channel, userId int
 			row.Status, row.Message = model.ModelCheckStatusError, err.Error()
 			return
 		}
-		outputs := make([]lmfpd.Output, 0, len(challenges))
-		for _, challenge := range challenges {
-			res := askModelForCheck(ctx, channel, userId, row, challenge.Prompt, "low")
-			row.Quota += int64(max(res.quota, 0))
-			row.BaseQuota += int64(max(res.baseQuota, 0))
-			if msg := modelCheckFailure(res); msg != "" {
-				row.Status, row.Message = model.ModelCheckStatusError, msg
-				return
-			}
-			outputs = append(outputs, lmfpd.Output{Text: res.text, ExpectedCount: challenge.ExpectedCount})
+		prompts := make([]string, len(challenges))
+		for i, challenge := range challenges {
+			prompts[i] = challenge.Prompt
+		}
+		results, failure := askAllForCheck(ctx, channel, userId, row, prompts, "low")
+		if failure != "" {
+			row.Status, row.Message = model.ModelCheckStatusError, failure
+			return
+		}
+		outputs := make([]lmfpd.Output, len(challenges))
+		for i, challenge := range challenges {
+			outputs[i] = lmfpd.Output{Text: results[i].text, ExpectedCount: challenge.ExpectedCount}
 		}
 		analysis, err := detector.Analyze(outputs, true)
 		if err != nil {
@@ -346,20 +374,21 @@ func runThinkingCheck(ctx context.Context, channel *model.Channel, userId int, r
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	var rounds []modelCheckRound
 	for range 2 {
-		var tokens []int
 		round := modelCheckRound{Total: 3}
-		for range round.Total {
-			prompt, answer := newThinkingQuestion(rng)
-			res := askModelForCheck(ctx, channel, userId, row, prompt, "high")
-			row.Quota += int64(max(res.quota, 0))
-			row.BaseQuota += int64(max(res.baseQuota, 0))
-			if msg := modelCheckFailure(res); msg != "" {
-				row.Status, row.Message = model.ModelCheckStatusError, msg
-				return
-			}
+		prompts, answers := make([]string, round.Total), make([]int, round.Total)
+		for i := range prompts {
+			prompts[i], answers[i] = newThinkingQuestion(rng)
+		}
+		results, failure := askAllForCheck(ctx, channel, userId, row, prompts, "high")
+		if failure != "" {
+			row.Status, row.Message = model.ModelCheckStatusError, failure
+			return
+		}
+		tokens := make([]int, 0, round.Total)
+		for i, res := range results {
 			tokens = append(tokens, res.reasoningTokens)
 			found := modelCheckAnswer.FindAllStringSubmatch(res.text, -1)
-			if len(found) > 0 && found[len(found)-1][1] == strconv.Itoa(answer) {
+			if len(found) > 0 && found[len(found)-1][1] == strconv.Itoa(answers[i]) {
 				round.Correct++
 			}
 		}
@@ -442,18 +471,31 @@ func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, 
 		save(row)
 		failed = row.Status == model.ModelCheckStatusError
 	}
-	if !failed && strings.HasPrefix(strings.ToLower(modelName), "gpt-") {
-		row := base
-		row.Kind = model.ModelCheckKindThinking
-		runThinkingCheck(ctx, channel, userId, &row)
-		save(row)
+	if failed {
+		return
 	}
-	if !failed && pelican {
-		row := base
-		row.Kind = model.ModelCheckKindPelican
-		runPelicanCheck(ctx, channel, userId, &row)
-		save(row)
+	// 思考检测和鹈鹕测试互不依赖，同时进行；各自完成就保存，页面能尽早看到
+	var wg sync.WaitGroup
+	run := func(kind string, check func(context.Context, *model.Channel, int, *model.ModelCheck)) {
+		wg.Go(func() {
+			defer func() {
+				if r := recover(); r != nil {
+					common.SysError(fmt.Sprintf("model check panic: channel=%d model=%s: %v", channel.Id, modelName, r))
+				}
+			}()
+			row := base
+			row.Kind = kind
+			check(ctx, channel, userId, &row)
+			save(row)
+		})
 	}
+	if strings.HasPrefix(strings.ToLower(modelName), "gpt-") {
+		run(model.ModelCheckKindThinking, runThinkingCheck)
+	}
+	if pelican {
+		run(model.ModelCheckKindPelican, runPelicanCheck)
+	}
+	wg.Wait()
 }
 
 func modelCheckKey(channelId int, modelName string) string {

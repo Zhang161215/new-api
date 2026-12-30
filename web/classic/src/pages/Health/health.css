@@ -1906,3 +1906,24 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
     gap: 3px;
   }
 }
+
+.ch-mc-running {
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-check-dot.is-running {
+  animation: ch-check-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ch-check-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-check-dot.is-running {
+    animation: none;
+  }
+}

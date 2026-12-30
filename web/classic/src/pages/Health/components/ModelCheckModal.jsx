@@ -21,6 +21,9 @@ const ModelCheckPill = ({ status }) => {
 
 const BAR_SLOTS = 24;
 
+// 同一小时的结果会合并，检测过程中时间会更新，用小时作标识
+const hourOf = (r) => Math.floor(r.checked_at / 3600);
+
 // 一次检测的总结论：任一项异常即为异常
 const overallStatus = (r) => {
   const results = [r.fingerprint, r.thinking];
@@ -39,32 +42,45 @@ const ModelCheckContent = ({ group, check }) => {
 
   useEffect(() => {
     let cancelled = false;
+    let timer;
+    const load = async () => {
+      let next;
+      try {
+        const res = await API.get('/api/group-health', {
+          params: { range: 'hour', group },
+          skipErrorHandler: true,
+        });
+        next = res?.data?.data?.groups?.[0]?.model_check || {
+          ...check,
+          running: false,
+        };
+      } catch {
+        next = null;
+      }
+      if (cancelled) return;
+      setLatest((prev) => next || prev || { ...check, failed: true });
+      // 检测未完成时每 5 秒取一次结果
+      if (next ? next.running : check.running) timer = setTimeout(load, 5000);
+    };
     setLatest(null);
     setSelected(null);
-    API.get('/api/group-health', {
-      params: { range: 'hour', group },
-      skipErrorHandler: true,
-    })
-      .then((res) => {
-        const found = res?.data?.data?.groups?.[0]?.model_check;
-        if (!cancelled) setLatest(found || { ...check, history: [] });
-      })
-      .catch(() => {
-        if (!cancelled) setLatest({ ...check, failed: true });
-      });
+    load();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [group, check]);
 
   const current = latest || check;
   // 左旧右新，与卡片上的健康状态条方向一致
   const rows = (latest?.history || []).slice(0, BAR_SLOTS).reverse();
-  const picked = rows.find((r) => r.checked_at === selected);
+  const picked = rows.find((r) => hourOf(r) === selected);
   const drawings = latest?.drawings || [];
   let hint = t('点击方块查看检测时间和结果');
   if (!latest) hint = t('加载中...');
   else if (latest.failed) hint = t('加载检测记录失败');
+  else if (rows.length === 0 && latest.running)
+    hint = t('首次检测需要几分钟，请稍候');
   else if (rows.length === 0) hint = t('近 7 天暂无检测记录');
 
   return (
@@ -72,6 +88,11 @@ const ModelCheckContent = ({ group, check }) => {
       <div className='ch-mc-detail-head'>
         <strong>{t('检测结果')}</strong>
         <ModelCheckPill status={current.status} />
+        {current.running && (
+          <span className='ch-mc-running'>
+            {t('检测中，结果会自动更新')}
+          </span>
+        )}
         {current.checked_at > 0 && (
           <span className='ch-card-check-time'>
             {t('最近检测')} {formatFullDateTime(current.checked_at)}
@@ -85,13 +106,13 @@ const ModelCheckContent = ({ group, check }) => {
           ))}
           {rows.map((r) => (
             <button
-              key={r.checked_at}
+              key={hourOf(r)}
               type='button'
               className={`ch-hb-seg ch-mc-seg ch-hb-seg-${BAR_CLASS[overallStatus(r)]}`}
-              aria-pressed={selected === r.checked_at}
+              aria-pressed={selected === hourOf(r)}
               aria-label={`${formatFullDateTime(r.checked_at)} ${t(MODEL_CHECK_STATUS[overallStatus(r)].label)}`}
               onClick={() =>
-                setSelected(selected === r.checked_at ? null : r.checked_at)
+                setSelected(selected === hourOf(r) ? null : hourOf(r))
               }
             />
           ))}

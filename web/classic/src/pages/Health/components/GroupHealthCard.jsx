@@ -161,10 +161,12 @@ const GroupHealthCard = memo(
                   onClick={() => onOpenCheck(item)}
                 >
                   <span
-                    className={`ch-check-dot is-${item.model_check.status}`}
+                    className={`ch-check-dot is-${item.model_check.status}${item.model_check.running ? ' is-running' : ''}`}
                     aria-hidden='true'
                   />
-                  <span>{t('降智检测')}</span>
+                  <span>
+                    {item.model_check.running ? t('检测中') : t('降智检测')}
+                  </span>
                 </button>
               ) : null}
               <button

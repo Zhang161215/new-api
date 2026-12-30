@@ -265,6 +265,14 @@ const HealthPage = () => {
     };
   }, [fetchHealth]);
 
+  // 有降智检测正在进行时，每 10 秒更新一次卡片
+  useEffect(() => {
+    if (activeTab !== 'overview') return undefined;
+    if (!groups.some((g) => g.model_check?.running)) return undefined;
+    const timer = setTimeout(() => fetchHealth({ silent: true }), 10000);
+    return () => clearTimeout(timer);
+  }, [activeTab, groups, fetchHealth]);
+
   const handleAutoRefresh = useCallback(() => {
     fetchHealth({ silent: true, refreshLong: true });
   }, [fetchHealth]);
