@@ -127,6 +127,9 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/group-health/probe":             accessTokenScopeRule("ops:write"),
 	"GET /api/group-health/admin/config":       accessTokenScopeRule("option:read"),
 	"PUT /api/group-health/admin/config":       accessTokenScopeRule("option:write"),
+	"GET /api/model-check":                     accessTokenScopeRule("option:read"),
+	"PUT /api/model-check/config":              accessTokenScopeRule("option:write"),
+	"POST /api/model-check/run":                accessTokenScopeRule("ops:write"),
 }
 
 func init() {

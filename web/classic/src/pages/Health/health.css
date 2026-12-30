@@ -1714,3 +1714,26 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
     margin-left: 0;
   }
 }
+
+/* 降智检测 */
+.ch-mgr-status-pill.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--ch-warn);
+}
+
+.ch-mc-table {
+  min-width: 940px;
+  table-layout: fixed;
+}
+
+.ch-mc-table td {
+  overflow-wrap: anywhere;
+}
+
+.ch-mc-text {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

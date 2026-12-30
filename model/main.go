@@ -385,6 +385,8 @@ func migrateDB() error {
 		&OpsUsageDay{},
 		&PerfMetric{},
 		&GroupHealthProbe{},
+		// 本站：降智检测
+		&ModelCheck{},
 		&SystemInstance{},
 		&SystemTask{},
 		&SystemTaskLock{},

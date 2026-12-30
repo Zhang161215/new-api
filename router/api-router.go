@@ -43,6 +43,10 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.POST("/group-health/probe", middleware.AdminAuth(), controller.TriggerGroupHealthProbe)
 		apiRouter.GET("/group-health/admin/config", middleware.AdminAuth(), controller.GetGroupHealthAdminConfig)
 		apiRouter.PUT("/group-health/admin/config", middleware.AdminAuth(), controller.UpdateGroupHealthAdminConfig)
+		// 本站：降智检测
+		apiRouter.GET("/model-check", middleware.AdminAuth(), controller.GetModelCheckOverview)
+		apiRouter.PUT("/model-check/config", middleware.AdminAuth(), controller.UpdateModelCheckConfig)
+		apiRouter.POST("/model-check/run", middleware.AdminAuth(), controller.RunModelCheck)
 		perfMetricsRoute := apiRouter.Group("/perf-metrics")
 		perfMetricsRoute.Use(middleware.HeaderNavModulePublicOrUserAuth("pricing"))
 		{
