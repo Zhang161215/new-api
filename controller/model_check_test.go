@@ -116,3 +116,17 @@ func TestSummarizeGroupModelChecks(t *testing.T) {
 	assert.Equal(t, "abnormal", summarizeGroupModelChecks(channels, "m", rows).Status)
 	assert.Equal(t, "none", summarizeGroupModelChecks(channels, "m", nil).Status)
 }
+
+func TestMergeModelChecksByHour(t *testing.T) {
+	hours := mergeModelChecksByHour([]model.ModelCheck{
+		{ModelName: "m", Kind: "fingerprint", Status: "error", CreatedAt: 7300},
+		{ModelName: "m", Kind: "thinking", Status: "ok", CreatedAt: 3700},
+		{ModelName: "m", Kind: "fingerprint", Status: "ok", CreatedAt: 3690},
+		{ModelName: "m", Kind: "fingerprint", Status: "mismatch", CreatedAt: 3680},
+		{ModelName: "m", Kind: "fingerprint", Status: "ok", CreatedAt: 3670},
+	})
+	assert.Equal(t, []modelCheckHour{
+		{CheckedAt: 7300, Model: "m", Fingerprint: "none"},
+		{CheckedAt: 3700, Model: "m", Fingerprint: "abnormal", Thinking: "ok"},
+	}, hours)
+}

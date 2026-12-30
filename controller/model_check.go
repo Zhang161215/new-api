@@ -485,3 +485,41 @@ func summarizeGroupModelChecks(channels []*model.Channel, modelName string, late
 	}
 	return view
 }
+
+const modelCheckHistoryWindow = 7 * 24 * time.Hour
+
+// modelCheckHour 是一小时内组内各渠道合并后的公开结论，不含渠道信息；空字符串表示没有做该项检测。
+type modelCheckHour struct {
+	CheckedAt   int64  `json:"checked_at"`
+	Model       string `json:"model"`
+	Fingerprint string `json:"fingerprint"` // ok | abnormal | none | ""
+	Thinking    string `json:"thinking"`    // ok | abnormal | none | ""
+}
+
+// mergeModelChecksByHour 按小时合并检测记录（rows 新的在前），任一渠道异常即为异常。
+func mergeModelChecksByHour(rows []model.ModelCheck) []modelCheckHour {
+	hours := []modelCheckHour{}
+	for _, row := range rows {
+		if n := len(hours); n == 0 || hours[n-1].CheckedAt/3600 != row.CreatedAt/3600 {
+			hours = append(hours, modelCheckHour{CheckedAt: row.CreatedAt, Model: row.ModelName})
+		}
+		hour := &hours[len(hours)-1]
+		result := &hour.Fingerprint
+		if row.Kind == model.ModelCheckKindThinking {
+			result = &hour.Thinking
+		}
+		switch row.Status {
+		case model.ModelCheckStatusMismatch, model.ModelCheckStatusLow:
+			*result = "abnormal"
+		case model.ModelCheckStatusOK:
+			if *result != "abnormal" {
+				*result = "ok"
+			}
+		default:
+			if *result == "" {
+				*result = "none"
+			}
+		}
+	}
+	return hours
+}

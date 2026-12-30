@@ -1761,12 +1761,42 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
   color: var(--ch-text-secondary);
 }
 
-.ch-card-check .is-ok {
-  color: var(--ch-success);
+.ch-card-check-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--ch-text);
 }
 
-.ch-card-check .is-abnormal {
-  color: var(--ch-error);
+.ch-mc-detail {
+  padding-bottom: 16px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ch-divider);
+}
+
+.ch-mc-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ch-text);
+}
+
+.ch-mc-detail-head .ch-card-check-time {
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mc-detail-desc {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mc-detail-table {
+  max-height: 200px;
+  overflow: auto;
 }
 
 .ch-card-check-time {

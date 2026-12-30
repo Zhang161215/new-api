@@ -1,7 +1,8 @@
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Activity, Clock, Database, KeyRound, List } from 'lucide-react';
+import { Activity, ChevronRight, Clock, Database, KeyRound, List } from 'lucide-react';
 import HeartbeatBar from './HeartbeatBar';
+import { ModelCheckPill } from './ModelCheckHistory';
 import {
   formatFullDateTime,
   formatLatency,
@@ -18,12 +19,6 @@ function formatCompactTime(ts) {
   // MM-DD HH:mm:ss keeps footer crisp on compact 4-column cards
   return full.length >= 19 ? full.slice(5) : full;
 }
-
-const MODEL_CHECK_LABELS = {
-  ok: '正常',
-  abnormal: '异常',
-  none: '暂无结果',
-};
 
 const GroupHealthCard = memo(
   ({ item, onOpenDetail, onOpenModels, onCreateToken }) => {
@@ -150,14 +145,11 @@ const GroupHealthCard = memo(
         {item.model_check ? (
           <div className='ch-card-check'>
             <span>{t('降智检测')}</span>
-            <strong className={`is-${item.model_check.status}`}>
-              {t(MODEL_CHECK_LABELS[item.model_check.status] || '暂无结果')}
-            </strong>
-            {item.model_check.checked_at > 0 ? (
-              <span className='ch-card-check-time'>
-                {formatCompactTime(item.model_check.checked_at)}
-              </span>
-            ) : null}
+            <ModelCheckPill status={item.model_check.status} />
+            <span className='ch-card-check-link'>
+              {t('查看结果')}
+              <ChevronRight size={13} />
+            </span>
           </div>
         ) : null}
 

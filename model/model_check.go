@@ -84,3 +84,14 @@ func DeleteModelChecksBefore(ts int64) {
 		common.SysError("failed to clean model checks: " + err.Error())
 	}
 }
+
+// GetModelCheckHistory 返回指定渠道、模型在 since 之后的检测记录，新的在前。
+func GetModelCheckHistory(channelIds []int, modelName string, since int64) ([]ModelCheck, error) {
+	var rows []ModelCheck
+	if len(channelIds) == 0 {
+		return rows, nil
+	}
+	err := DB.Where("channel_id IN ? AND model_name = ? AND created_at >= ?", channelIds, modelName, since).
+		Order("id desc").Limit(500).Find(&rows).Error
+	return rows, err
+}
