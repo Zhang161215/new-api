@@ -623,6 +623,7 @@ html.dark .ch-kpi-hover-tip {
 
 /* Card Footer */
 .ch-card-foot {
+  margin-top: auto;
   border-top: 1px solid var(--ch-divider);
   padding-top: 9px;
   display: flex;
@@ -656,13 +657,13 @@ html.dark .ch-kpi-hover-tip {
 .ch-card-actions {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
 .ch-action-pill {
   height: 25px;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 999px;
   border: 1px solid var(--ch-border);
   background: var(--ch-pill-bg);
@@ -1712,5 +1713,196 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
 
   .ch-mgr-cost-hint {
     margin-left: 0;
+  }
+}
+
+/* 降智检测 */
+.ch-mgr-status-pill.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--ch-warn);
+}
+
+.ch-mc-cell {
+  display: grid;
+  gap: 6px;
+}
+
+.ch-mc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ch-mc-public {
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mc-table {
+  min-width: 980px;
+  table-layout: fixed;
+}
+
+.ch-mc-table td {
+  overflow-wrap: anywhere;
+}
+
+.ch-mc-text {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-check-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ch-nodata-bar);
+}
+
+.ch-check-dot.is-ok {
+  background: var(--ch-success-bar);
+}
+
+.ch-check-dot.is-abnormal {
+  background: var(--ch-error-bar);
+}
+
+/* 可点击的检测方块 */
+.ch-mc-seg {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.ch-mc-seg[aria-pressed='true'],
+.ch-mc-seg:focus-visible {
+  outline: 2px solid var(--ch-text);
+  outline-offset: 1px;
+}
+
+.ch-mc-detail .ch-hb-wrap {
+  margin-top: 10px;
+}
+
+.ch-mc-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 24px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mc-picked strong {
+  color: var(--ch-text);
+}
+
+.ch-mc-detail {
+  padding-bottom: 24px;
+}
+
+.ch-mc-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ch-text);
+}
+
+.ch-mc-detail-head .ch-card-check-time {
+  font-size: 12px;
+  color: var(--ch-text-secondary);
+}
+
+.ch-card-check-time {
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  .ch-header-right {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+}
+
+.ch-mc-view {
+  padding: 0;
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--semi-color-primary);
+  cursor: pointer;
+}
+
+.ch-pelican {
+  margin-top: 14px;
+  color: var(--ch-text);
+}
+
+.ch-pelican-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.ch-pelican-thumb {
+  flex: 0 0 calc((100% - 40px) / 6);
+  min-width: 92px;
+  padding: 0;
+  border: 1px solid var(--ch-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  cursor: zoom-in;
+}
+
+.ch-pelican-thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+}
+
+.ch-pelican-thumb span {
+  display: block;
+  padding: 3px 0;
+  font-size: 11px;
+  color: #475569;
+}
+
+.ch-pelican-preview img {
+  display: block;
+  width: 100%;
+  height: min(60vh, 440px);
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ch-pelican-preview p {
+  margin: 10px 0 20px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--ch-text-secondary);
+}
+
+/* 窄卡片时收紧按钮，三个按钮保持一行 */
+.ch-card-foot-top {
+  container-type: inline-size;
+}
+
+@container (max-width: 260px) {
+  .ch-card-actions {
+    gap: 3px;
+  }
+
+  .ch-action-pill {
+    padding: 0 5px;
+    gap: 3px;
   }
 }

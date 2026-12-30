@@ -22,6 +22,12 @@ type GroupHealthGroupConfig struct {
 	Mode string `json:"mode,omitempty"`
 	// IntervalMinutes overrides the global probe interval for this group (0 => inherit global, 5–1440).
 	IntervalMinutes int `json:"interval_minutes,omitempty"`
+	// ModelCheck 开启后，该分组主动拨测通过时顺带做降智检测（只对流式拨测的分组有效）。
+	ModelCheck bool `json:"model_check,omitempty"`
+	// ModelCheckPublic 控制降智检测结果是否展示在公开的渠道状态页。
+	ModelCheckPublic bool `json:"model_check_public,omitempty"`
+	// ModelPelican 让降智检测附带画一张「骑自行车的鹈鹕」，仅供人工对比。
+	ModelPelican bool `json:"model_pelican,omitempty"`
 }
 
 // GroupHealthSetting configures scheduled active probing for /health channel monitoring.
@@ -36,6 +42,8 @@ type GroupHealthSetting struct {
 	// GroupConfigs is a JSON object mapping group name -> GroupHealthGroupConfig
 	// for per-group visibility, probe mode, and custom interval overrides.
 	GroupConfigs string `json:"group_configs"`
+	// ModelCheckIntervalHours 是同一渠道两次降智检测的最短间隔（1–168 小时）。
+	ModelCheckIntervalHours int `json:"model_check_interval_hours"`
 }
 
 var groupHealthSetting = GroupHealthSetting{
@@ -43,6 +51,8 @@ var groupHealthSetting = GroupHealthSetting{
 	ProbeIntervalMinutes: 30,
 	ProbeModels:          `{"default":"deepseek-v4.1-flash"}`,
 	GroupConfigs:         `{}`,
+
+	ModelCheckIntervalHours: 6,
 }
 
 func init() {
@@ -62,6 +72,10 @@ func GetGroupHealthProbeIntervalMinutes() int {
 		return 1440
 	}
 	return v
+}
+
+func GetModelCheckIntervalHours() int {
+	return min(max(groupHealthSetting.ModelCheckIntervalHours, 1), 168)
 }
 
 func NormalizeGroupHealthMode(mode string) string {

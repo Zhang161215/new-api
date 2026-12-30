@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
+  Checkbox,
   Empty,
   InputNumber,
   Select,
@@ -27,6 +28,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { API, showError, showSuccess } from '../../../helpers';
+import { ModelCheckLog, ModelCheckResult } from './ModelCheckResult';
 import {
   formatFullDateTime,
   formatRatioBadge,
@@ -101,9 +103,13 @@ function buildDraftFromServer(data) {
       visible: g.visible !== false,
       mode: g.mode || 'auto',
       interval_minutes: Number(g.interval_minutes || 0),
+      model_check: Boolean(g.model_check),
+      model_check_public: Boolean(g.model_check_public),
+      model_pelican: Boolean(g.model_pelican),
     };
   }
   return {
+    modelCheckIntervalHours: Number(data?.model_check_interval_hours || 6),
     probeEnabled: Boolean(data?.probe_enabled),
     probeIntervalMinutes: Number(data?.probe_interval_minutes || 30),
     probeModels: models,
@@ -116,6 +122,7 @@ function serializeDraft(draft) {
   return JSON.stringify({
     e: Boolean(draft.probeEnabled),
     i: Number(draft.probeIntervalMinutes || 30),
+    h: Number(draft.modelCheckIntervalHours || 6),
     m: draft.probeModels || {},
     c: draft.groupConfigs || {},
   });
@@ -148,11 +155,14 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
   const [draft, setDraft] = useState({
     probeEnabled: true,
     probeIntervalMinutes: 30,
+    modelCheckIntervalHours: 6,
     probeModels: {},
     groupConfigs: {},
   });
 
   const [logFilter, setLogFilter] = useState('all'); // all | failed
+  const [recentChecks, setRecentChecks] = useState([]);
+  const [checkCost, setCheckCost] = useState({ day_usd: 0, week_usd: 0 });
 
   const applyServerPayload = useCallback((payload, resetDraft = true) => {
     const groups = Array.isArray(payload?.groups) ? payload.groups : [];
@@ -161,6 +171,8 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
       : [];
     setServerGroups(groups);
     setRecentProbes(recent);
+    setRecentChecks(payload?.recent_model_checks || []);
+    setCheckCost(payload?.model_check_cost || { day_usd: 0, week_usd: 0 });
     if (payload?.cost_summary) {
       setCostSummary({
         usd_to_cny: Number(payload.cost_summary.usd_to_cny || 1),
@@ -238,6 +250,17 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
     if (!initialSignature) return false;
     return serializeDraft(draft) !== initialSignature;
   }, [draft, initialSignature]);
+
+  // 降智检测在后台进行，未完成时每 5 秒取一次结果
+  const checking = serverGroups.some((g) => g.model_check_result?.running);
+  useEffect(() => {
+    if (!checking) return undefined;
+    const timer = setTimeout(
+      () => fetchConfig({ silent: true, resetDraft: !isDirty }),
+      5000,
+    );
+    return () => clearTimeout(timer);
+  }, [checking, serverGroups, isDirty, fetchConfig]);
 
   const stats = useMemo(() => {
     let visible = 0;
@@ -438,6 +461,9 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
           visible: cfg.visible !== false,
           mode: cfg.mode || 'auto',
           interval_minutes: Number(cfg.interval_minutes || 0),
+          model_check: Boolean(cfg.model_check),
+          model_check_public: Boolean(cfg.model_check_public),
+          model_pelican: Boolean(cfg.model_pelican),
         };
       }
       const interval = Math.max(
@@ -449,6 +475,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
         {
           probe_enabled: Boolean(draft.probeEnabled),
           probe_interval_minutes: interval,
+          model_check_interval_hours: Number(draft.modelCheckIntervalHours) || 6,
           probe_models: cleanModels,
           group_configs: cleanConfigs,
         },
@@ -623,6 +650,26 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className='ch-mgr-control-item'>
+              <span className='ch-mgr-control-label'>
+                {t('降智检测间隔')}
+              </span>
+              <InputNumber
+                size='small'
+                min={1}
+                max={168}
+                suffix={t('小时')}
+                value={draft.modelCheckIntervalHours}
+                onChange={(v) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    modelCheckIntervalHours: Number(v) || 6,
+                  }))
+                }
+                style={{ width: 102 }}
+              />
             </div>
           </div>
 
@@ -916,7 +963,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
             <table className='ch-mgr-table'>
               <thead>
                 <tr>
-                  <th style={{ minWidth: 132 }}>{t('分组 / 可用渠道')}</th>
+                  <th style={{ minWidth: 172 }}>{t('分组 / 可用渠道')}</th>
                   <th style={{ width: 56, textAlign: 'center' }}>
                     {t('公开展示')}
                   </th>
@@ -928,6 +975,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                     {t('间隔(分)')}
                   </th>
                   <th style={{ minWidth: 172 }}>{t('最近探测与诊断')}</th>
+                  <th style={{ width: 124 }}>{t('降智检测')}</th>
                   <th style={{ width: 122, textAlign: 'right' }}>
                     {t('监测消耗')}
                   </th>
@@ -958,6 +1006,10 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                     });
                   }
                   const isPassive = cfg.mode === 'passive';
+                  const canCheck =
+                    !g.is_image_group &&
+                    !isPassive &&
+                    cfg.mode !== 'connectivity';
                   const rowProbing = Boolean(probingGroups[g.group]);
                   const selectModeValue =
                     g.is_image_group && cfg.mode !== 'passive'
@@ -1163,6 +1215,69 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                         </div>
                       </td>
 
+                      {/* 降智检测：随该分组的主动拨测执行 */}
+                      <td>
+                        {canCheck ? (
+                          <div className='ch-mc-cell'>
+                            <div className='ch-mc-row'>
+                              <Switch
+                                size='small'
+                                checked={Boolean(cfg.model_check)}
+                                aria-label={t('{{group}} 启用降智检测', {
+                                  group: g.group,
+                                })}
+                                onChange={(checked) =>
+                                  updateGroupConfig(g.group, {
+                                    model_check: Boolean(checked),
+                                  })
+                                }
+                              />
+                              {cfg.model_check && (
+                                <ModelCheckResult result={g.model_check_result} />
+                              )}
+                            </div>
+                            {cfg.model_check && (
+                              <Checkbox
+                                checked={Boolean(cfg.model_check_public)}
+                                onChange={(e) =>
+                                  updateGroupConfig(g.group, {
+                                    model_check_public: Boolean(
+                                      e.target.checked,
+                                    ),
+                                  })
+                                }
+                              >
+                                <span className='ch-mc-public'>
+                                  {t('展示到状态页')}
+                                </span>
+                              </Checkbox>
+                            )}
+                            {cfg.model_check && (
+                              <Checkbox
+                                checked={Boolean(cfg.model_pelican)}
+                                onChange={(e) =>
+                                  updateGroupConfig(g.group, {
+                                    model_pelican: Boolean(e.target.checked),
+                                  })
+                                }
+                              >
+                                <span className='ch-mc-public'>
+                                  {t('鹈鹕测试')}
+                                </span>
+                              </Checkbox>
+                            )}
+                          </div>
+                        ) : (
+                          <Tooltip
+                            content={t('仅支持使用主动流式拨测的文本分组')}
+                          >
+                            <span className='ch-mgr-cost-cell-sub'>
+                              {t('不适用')}
+                            </span>
+                          </Tooltip>
+                        )}
+                      </td>
+
                       {/* Per-group Monitoring Cost */}
                       <td className='is-num'>
                         {(() => {
@@ -1273,6 +1388,8 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
           </div>
         )}
       </div>
+
+      <ModelCheckLog rows={recentChecks} cost={checkCost} />
 
       {/* Recent Probe Logs & Error Diagnostics */}
       <div className='ch-mgr-card'>

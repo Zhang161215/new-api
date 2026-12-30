@@ -147,6 +147,10 @@ func TriggerGroupHealthProbe(c *gin.Context) {
 		items, err = RunGroupHealthProbeForGroups(ctx, []string{targetGroup}, true)
 	} else {
 		items, err = RunGroupHealthProbeOnce(ctx)
+		if userId, userErr := resolveChannelTestUserID(c); err == nil && userErr == nil {
+			// 管理员点「立即检测全部」时，降智检测不受间隔限制
+			startGroupModelChecks(items, userId, true)
+		}
 	}
 	if err != nil {
 		c.JSON(http.StatusConflict, gin.H{
@@ -322,7 +326,9 @@ func RunGroupHealthProbeForGroups(ctx context.Context, requestedGroups []string,
 	perfmetrics.ClearGroupHealthCache()
 	if !singleManual {
 		_ = model.DeleteGroupHealthProbesBefore(now.Add(-groupProbeRetention).Unix())
+		model.DeleteModelChecksBefore(now.Add(-modelCheckRetention).Unix())
 	}
+	startGroupModelChecks(results, testUserID, singleManual)
 
 	okCnt := 0
 	testedCnt := 0

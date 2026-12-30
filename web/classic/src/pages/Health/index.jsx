@@ -20,6 +20,7 @@ import {
 import { API, isAdmin, showError, showSuccess } from '../../helpers';
 import GroupHealthCard from './components/GroupHealthCard';
 import GroupDetailModal from './components/GroupDetailModal';
+import ModelCheckModal from './components/ModelCheckModal';
 import SupportedModelsModal from './components/SupportedModelsModal';
 import GroupHealthManagePanel from './components/GroupHealthManagePanel';
 import { PLATFORM_ORDER, renderPlatformIcon } from './utils';
@@ -183,6 +184,7 @@ const HealthPage = () => {
 
   const [detailGroup, setDetailGroup] = useState(null);
   const [modelsGroup, setModelsGroup] = useState(null);
+  const [checkGroup, setCheckGroup] = useState(null);
   const mountedRef = useRef(true);
   const prefetchStartedRef = useRef(false);
 
@@ -693,6 +695,7 @@ const HealthPage = () => {
                 key={item.group}
                 item={item}
                 onOpenDetail={setDetailGroup}
+                onOpenCheck={setCheckGroup}
                 onOpenModels={setModelsGroup}
                 onCreateToken={handleCreateToken}
               />
@@ -709,6 +712,11 @@ const HealthPage = () => {
         groupItem={detailGroup}
         prefetchedRanges={prefetchedRanges}
         onClose={() => setDetailGroup(null)}
+      />
+
+      <ModelCheckModal
+        groupItem={checkGroup}
+        onClose={() => setCheckGroup(null)}
       />
 
       <SupportedModelsModal

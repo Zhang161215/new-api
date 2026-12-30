@@ -38,15 +38,15 @@ type groupHealthCostBucket struct {
 }
 
 type groupHealthAdminCostSummary struct {
-	UsdToCny               float64               `json:"usd_to_cny"`
-	Today                  groupHealthCostBucket `json:"today"`
-	Last24h                groupHealthCostBucket `json:"last_24h"`
-	Last7d                 groupHealthCostBucket `json:"last_7d"`
-	Last30d                groupHealthCostBucket `json:"last_30d"`
-	EstimatedDailyUSD      float64               `json:"estimated_daily_usd"`
-	EstimatedMonthlyUSD    float64               `json:"estimated_monthly_usd"`
-	EstimatedDailyBaseUSD  float64               `json:"estimated_daily_base_usd"`
-	EstimatedMonthlyBaseUSD float64              `json:"estimated_monthly_base_usd"`
+	UsdToCny                float64               `json:"usd_to_cny"`
+	Today                   groupHealthCostBucket `json:"today"`
+	Last24h                 groupHealthCostBucket `json:"last_24h"`
+	Last7d                  groupHealthCostBucket `json:"last_7d"`
+	Last30d                 groupHealthCostBucket `json:"last_30d"`
+	EstimatedDailyUSD       float64               `json:"estimated_daily_usd"`
+	EstimatedMonthlyUSD     float64               `json:"estimated_monthly_usd"`
+	EstimatedDailyBaseUSD   float64               `json:"estimated_daily_base_usd"`
+	EstimatedMonthlyBaseUSD float64               `json:"estimated_monthly_base_usd"`
 }
 
 func quotaToUSD(q int64) float64 {
@@ -150,33 +150,38 @@ type groupHealthAdminGroupItem struct {
 	LastChannelId            int      `json:"last_channel_id"`
 	LastChannelName          string   `json:"last_channel_name"`
 	LastError                string   `json:"last_error"`
-	HourProbeCount           int64   `json:"hour_probe_count"`
-	HourSuccessCount         int64   `json:"hour_success_count"`
-	LastPromptTokens         int64   `json:"last_prompt_tokens"`
-	LastCompletionTokens     int64   `json:"last_completion_tokens"`
-	LastCostUSD              float64 `json:"last_cost_usd"`
-	LastBaseCostUSD          float64 `json:"last_base_cost_usd"`
-	TodayCostUSD             float64 `json:"today_cost_usd"`
-	TodayBaseCostUSD         float64 `json:"today_base_cost_usd"`
-	TodayTokens              int64   `json:"today_tokens"`
-	TodayProbeCount          int64   `json:"today_probe_count"`
-	Day24CostUSD             float64 `json:"day24_cost_usd"`
-	Day24BaseCostUSD         float64 `json:"day24_base_cost_usd"`
-	Day24Tokens              int64   `json:"day24_tokens"`
-	Day24ProbeCount          int64   `json:"day24_probe_count"`
-	Day24CostProbeCount      int64   `json:"day24_cost_probe_count"`
-	Day7CostUSD              float64 `json:"day7_cost_usd"`
-	Day7BaseCostUSD          float64 `json:"day7_base_cost_usd"`
-	Day7Tokens               int64   `json:"day7_tokens"`
-	Day7ProbeCount           int64   `json:"day7_probe_count"`
-	Day30CostUSD             float64 `json:"day30_cost_usd"`
-	Day30BaseCostUSD         float64 `json:"day30_base_cost_usd"`
-	Day30Tokens              int64   `json:"day30_tokens"`
-	Day30ProbeCount          int64   `json:"day30_probe_count"`
-	AvgProbeCostUSD          float64 `json:"avg_probe_cost_usd"`
-	AvgProbeBaseCostUSD      float64 `json:"avg_probe_base_cost_usd"`
-	EstimatedSingleProbeUSD  float64 `json:"estimated_single_probe_usd"`
-	EstimatedDailyUSD        float64 `json:"estimated_daily_usd"`
+	HourProbeCount           int64    `json:"hour_probe_count"`
+	HourSuccessCount         int64    `json:"hour_success_count"`
+	LastPromptTokens         int64    `json:"last_prompt_tokens"`
+	LastCompletionTokens     int64    `json:"last_completion_tokens"`
+	LastCostUSD              float64  `json:"last_cost_usd"`
+	LastBaseCostUSD          float64  `json:"last_base_cost_usd"`
+	TodayCostUSD             float64  `json:"today_cost_usd"`
+	TodayBaseCostUSD         float64  `json:"today_base_cost_usd"`
+	TodayTokens              int64    `json:"today_tokens"`
+	TodayProbeCount          int64    `json:"today_probe_count"`
+	Day24CostUSD             float64  `json:"day24_cost_usd"`
+	Day24BaseCostUSD         float64  `json:"day24_base_cost_usd"`
+	Day24Tokens              int64    `json:"day24_tokens"`
+	Day24ProbeCount          int64    `json:"day24_probe_count"`
+	Day24CostProbeCount      int64    `json:"day24_cost_probe_count"`
+	Day7CostUSD              float64  `json:"day7_cost_usd"`
+	Day7BaseCostUSD          float64  `json:"day7_base_cost_usd"`
+	Day7Tokens               int64    `json:"day7_tokens"`
+	Day7ProbeCount           int64    `json:"day7_probe_count"`
+	Day30CostUSD             float64  `json:"day30_cost_usd"`
+	Day30BaseCostUSD         float64  `json:"day30_base_cost_usd"`
+	Day30Tokens              int64    `json:"day30_tokens"`
+	Day30ProbeCount          int64    `json:"day30_probe_count"`
+	AvgProbeCostUSD          float64  `json:"avg_probe_cost_usd"`
+	AvgProbeBaseCostUSD      float64  `json:"avg_probe_base_cost_usd"`
+	EstimatedSingleProbeUSD  float64  `json:"estimated_single_probe_usd"`
+	EstimatedDailyUSD        float64  `json:"estimated_daily_usd"`
+
+	ModelCheck       bool                `json:"model_check"`
+	ModelCheckPublic bool                `json:"model_check_public"`
+	ModelPelican     bool                `json:"model_pelican"`
+	ModelCheckResult groupModelCheckView `json:"model_check_result"`
 }
 
 type groupHealthAdminRecentProbe struct {
@@ -245,6 +250,8 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 	channelCounts, _ := model.GetEnabledChannelCountsByGroup(targetGroups)
 	latestProbes, _ := model.GetLatestGroupHealthProbePerGroup(targetGroups)
 	recentRows, _ := model.GetRecentGroupHealthProbes(40)
+	latestChecks, _ := model.GetLatestModelChecks()
+	recentChecks, _ := model.GetRecentModelChecks(60)
 
 	now := time.Now()
 	nowTs := now.Unix()
@@ -376,6 +383,14 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 			AvgProbeBaseCostUSD:      avgProbeBaseUSD,
 			EstimatedSingleProbeUSD:  estSingleUSD,
 			EstimatedDailyUSD:        estDailyUSD,
+			ModelCheck:               cfg.ModelCheck,
+			ModelCheckPublic:         cfg.ModelCheckPublic,
+			ModelPelican:             cfg.ModelPelican,
+			ModelCheckResult:         groupModelCheckView{Status: "none", Checks: []model.ModelCheck{}},
+		}
+		if cfg.ModelCheck && effectiveModel != "" {
+			checkChannels, _ := model.GetEnabledChannelsForGroup(g, effectiveModel)
+			item.ModelCheckResult = summarizeGroupModelChecks(checkChannels, effectiveModel, latestChecks)
 		}
 
 		if lp, ok := latestProbes[g]; ok && lp.LastProbeAt > 0 {
@@ -475,9 +490,19 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 		EstimatedMonthlyBaseUSD: estDailyBaseTotalUSD * 30,
 	}
 
+	if recentChecks == nil {
+		recentChecks = []model.ModelCheck{}
+	}
+	checkDayQuota, _, _ := model.GetModelCheckQuotaSince(nowTs - 86400)
+	checkWeekQuota, _, _ := model.GetModelCheckQuotaSince(nowTs - 7*86400)
+
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
+			"model_check_interval_hours": operation_setting.GetModelCheckIntervalHours(),
+			"recent_model_checks":        recentChecks,
+			"model_check_cost":           gin.H{"day_usd": quotaToUSD(checkDayQuota), "week_usd": quotaToUSD(checkWeekQuota)},
+
 			"probe_enabled":          probeEnabled,
 			"probe_interval_minutes": globalInterval,
 			"groups":                 items,
@@ -489,10 +514,11 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 }
 
 type updateGroupHealthAdminConfigRequest struct {
-	ProbeEnabled         *bool                                            `json:"probe_enabled"`
-	ProbeIntervalMinutes *int                                             `json:"probe_interval_minutes"`
-	ProbeModels          map[string]string                                `json:"probe_models"`
-	GroupConfigs         map[string]operation_setting.GroupHealthGroupConfig `json:"group_configs"`
+	ProbeEnabled            *bool                                               `json:"probe_enabled"`
+	ProbeIntervalMinutes    *int                                                `json:"probe_interval_minutes"`
+	ModelCheckIntervalHours *int                                                `json:"model_check_interval_hours"`
+	ProbeModels             map[string]string                                   `json:"probe_models"`
+	GroupConfigs            map[string]operation_setting.GroupHealthGroupConfig `json:"group_configs"`
 }
 
 // UpdateGroupHealthAdminConfig atomically updates global & per-group monitoring settings.
@@ -519,6 +545,9 @@ func UpdateGroupHealthAdminConfig(c *gin.Context) {
 			interval = 1440
 		}
 		updates["group_health_setting.probe_interval_minutes"] = strconv.Itoa(interval)
+	}
+	if req.ModelCheckIntervalHours != nil {
+		updates["group_health_setting.model_check_interval_hours"] = strconv.Itoa(min(max(*req.ModelCheckIntervalHours, 1), 168))
 	}
 	if req.ProbeModels != nil {
 		cleaned := make(map[string]string, len(req.ProbeModels))
@@ -554,11 +583,14 @@ func UpdateGroupHealthAdminConfig(c *gin.Context) {
 			}
 			isDefaultVisible := cfg.Visible == nil || *cfg.Visible
 			// Omit completely default entries to keep the option JSON compact.
-			if isDefaultVisible && mode == operation_setting.GroupHealthModeAuto && interval == 0 {
+			if isDefaultVisible && mode == operation_setting.GroupHealthModeAuto && interval == 0 && !cfg.ModelCheck && !cfg.ModelCheckPublic && !cfg.ModelPelican {
 				continue
 			}
 			entry := operation_setting.GroupHealthGroupConfig{
-				IntervalMinutes: interval,
+				IntervalMinutes:  interval,
+				ModelCheck:       cfg.ModelCheck,
+				ModelCheckPublic: cfg.ModelCheckPublic,
+				ModelPelican:     cfg.ModelPelican,
 			}
 			if !isDefaultVisible {
 				f := false

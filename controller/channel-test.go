@@ -48,6 +48,8 @@ type testResult struct {
 	completionTokens int
 	quota            int
 	baseQuota        int
+	text             string
+	reasoningTokens  int
 }
 
 type channelTestOptions struct {
@@ -56,6 +58,8 @@ type channelTestOptions struct {
 	maxTokens       uint
 	reasoningEffort string
 	usingGroup      string
+	// prompt 非空时代替默认的 "hi"，并在 testResult.text 里带回回答正文
+	prompt string
 }
 
 func normalizeChannelTestEndpoint(channel *model.Channel, endpointType string) string {
@@ -557,7 +561,12 @@ func testChannelWithOptions(ctx context.Context, channel *model.Channel, testUse
 		}
 	}
 	result := w.Result()
-	respBody, err := readTestResponseBody(result.Body, isStream)
+	var respBody []byte
+	if opts.prompt != "" {
+		respBody, err = io.ReadAll(io.LimitReader(result.Body, maxModelCheckBodyBytes))
+	} else {
+		respBody, err = readTestResponseBody(result.Body, isStream)
+	}
 	if err != nil {
 		return testResult{
 			context:     c,
@@ -596,6 +605,8 @@ func testChannelWithOptions(ctx context.Context, channel *model.Channel, testUse
 			completionTokens: usage.CompletionTokens,
 			quota:            groupQuota,
 			baseQuota:        baseQuota,
+			text:             modelCheckReplyText(respBody),
+			reasoningTokens:  usage.CompletionTokenDetails.ReasoningTokens,
 		}
 	}
 
@@ -868,6 +879,10 @@ func buildTestRequest(model string, endpointType string, channel *model.Channel,
 
 func buildTestRequestWithOptions(model string, endpointType string, channel *model.Channel, isStream bool, opts channelTestOptions) dto.Request {
 	testResponsesInput := json.RawMessage(`[{"role":"user","content":"hi"}]`)
+	content := "hi"
+	if opts.prompt != "" {
+		content = opts.prompt
+	}
 	claudeMaxTokens := uint(16)
 	if opts.maxTokens > 0 {
 		claudeMaxTokens = opts.maxTokens
@@ -904,11 +919,21 @@ func buildTestRequestWithOptions(model string, endpointType string, channel *mod
 			}
 		case constant.EndpointTypeOpenAIResponse:
 			// 返回 OpenAIResponsesRequest
-			return &dto.OpenAIResponsesRequest{
+			req := &dto.OpenAIResponsesRequest{
 				Model:  model,
-				Input:  json.RawMessage(`[{"role":"user","content":"hi"}]`),
+				Input:  testResponsesInput,
 				Stream: lo.ToPtr(isStream),
 			}
+			if opts.prompt != "" {
+				input, err := common.Marshal([]map[string]string{{"role": "user", "content": content}})
+				if err == nil {
+					req.Input = input
+				}
+				if opts.reasoningEffort != "" {
+					req.Reasoning = &dto.Reasoning{Effort: opts.reasoningEffort}
+				}
+			}
+			return req
 		case constant.EndpointTypeOpenAIResponseCompact:
 			// 返回 OpenAIResponsesCompactionRequest
 			return &dto.OpenAIResponsesCompactionRequest{
@@ -923,7 +948,7 @@ func buildTestRequestWithOptions(model string, endpointType string, channel *mod
 				Messages: []dto.ClaudeMessage{
 					{
 						Role:    "user",
-						Content: "hi",
+						Content: content,
 					},
 				},
 			}
@@ -932,11 +957,11 @@ func buildTestRequestWithOptions(model string, endpointType string, channel *mod
 				Contents: []dto.GeminiChatContent{
 					{
 						Role:  "user",
-						Parts: []dto.GeminiPart{{Text: "hi"}},
+						Parts: []dto.GeminiPart{{Text: content}},
 					},
 				},
 				GenerationConfig: dto.GeminiChatGenerationConfig{
-					MaxOutputTokens: lo.ToPtr(uint(3000)),
+					MaxOutputTokens: lo.ToPtr(max(opts.maxTokens, 3000)),
 				},
 			}
 		case constant.EndpointTypeOpenAI:
@@ -946,7 +971,7 @@ func buildTestRequestWithOptions(model string, endpointType string, channel *mod
 				Messages: []dto.Message{
 					{
 						Role:    "user",
-						Content: "hi",
+						Content: content,
 					},
 				},
 				MaxTokens:       lo.ToPtr(openaiMaxTokens),

@@ -149,7 +149,7 @@ const GroupDetailModal = ({
       visible={visible}
       onCancel={onClose}
       footer={null}
-      width={660}
+      width={Math.min(660, window.innerWidth - 24)}
       centered
       className='ch-modal ch-detail-modal'
       title={
