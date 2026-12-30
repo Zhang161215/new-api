@@ -61,7 +61,8 @@ type groupHealthModelCheck struct {
 	Status    string `json:"status"` // ok | abnormal | none
 	CheckedAt int64  `json:"checked_at"`
 	// History 只在查询单个分组时返回，按小时合并组内各渠道的结论。
-	History []modelCheckHour `json:"history,omitempty"`
+	History  []modelCheckHour    `json:"history,omitempty"`
+	Drawings []modelCheckDrawing `json:"drawings,omitempty"`
 }
 
 type groupHealthSummaryResponse struct {
@@ -274,6 +275,12 @@ func GetGroupHealth(c *gin.Context) {
 				}
 				rows, _ := model.GetModelCheckHistory(channelIds, probeModel, time.Now().Add(-modelCheckHistoryWindow).Unix())
 				check.History = mergeModelChecksByHour(rows)
+				if cfg.ModelPelican {
+					drawings, _ := model.GetModelCheckDrawings(channelIds, probeModel, 6)
+					for _, d := range drawings {
+						check.Drawings = append(check.Drawings, modelCheckDrawing{CreatedAt: d.CreatedAt, Model: d.ModelName, SVG: d.Detail})
+					}
+				}
 			}
 			cards[len(cards)-1].ModelCheck = check
 		}

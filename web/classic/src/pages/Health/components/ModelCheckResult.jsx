@@ -1,14 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Tooltip } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
+import { API, showError } from '../../../helpers';
 import { formatFullDateTime } from '../utils';
+import { PelicanPreview } from './PelicanImage';
 
 const CHECK_META = {
   ok: { cls: 'is-ok', fingerprint: '一致', thinking: '正常' },
   mismatch: { cls: 'is-err', fingerprint: '疑似换模型' },
   low: { cls: 'is-err', thinking: '思考偏低' },
-  unsure: { cls: 'is-warn', fingerprint: '无法判断' },
-  error: { cls: 'is-idle', fingerprint: '请求失败', thinking: '请求失败' },
+  unsure: { cls: 'is-warn', fingerprint: '无法判断', pelican: '未画出' },
+  drawn: { cls: 'is-ok', pelican: '已画出' },
+  error: {
+    cls: 'is-idle',
+    fingerprint: '请求失败',
+    thinking: '请求失败',
+    pelican: '请求失败',
+  },
 };
 
 const quotaPerUnit = () =>
@@ -17,6 +25,9 @@ const formatUSD = (value) => `$${Number(value || 0).toFixed(3)}`;
 
 const describeCheck = (check, t) => {
   if (check.status === 'error') return check.message;
+  if (check.kind === 'pelican') {
+    return check.status === 'drawn' ? '' : t('回答中没有可显示的 SVG');
+  }
   if (check.kind === 'thinking') {
     const text = t('答对 {{correct}}/{{total}}，思考 {{tokens}} token', {
       correct: check.correct,
@@ -77,8 +88,28 @@ export const ModelCheckResult = ({ result }) => {
   );
 };
 
+const KIND_LABELS = {
+  fingerprint: '模型核对',
+  thinking: '思考能力',
+  pelican: '鹈鹕测试',
+};
+
 export const ModelCheckLog = ({ rows, cost }) => {
   const { t } = useTranslation();
+  const [preview, setPreview] = useState(null);
+
+  const openDrawing = async (id) => {
+    try {
+      const res = await API.get('/api/group-health/admin/drawing', {
+        params: { id },
+        skipErrorHandler: true,
+      });
+      setPreview(res.data.data);
+    } catch {
+      showError(t('加载图片失败'));
+    }
+  };
+
   return (
     <div className='ch-mgr-card'>
       <div className='ch-mgr-section-head'>
@@ -131,14 +162,24 @@ export const ModelCheckLog = ({ rows, cost }) => {
                   #{r.channel_id} {r.channel_name}
                 </td>
                 <td className='ch-mgr-mono'>{r.model_name}</td>
-                <td>{r.kind === 'thinking' ? t('思考能力') : t('模型核对')}</td>
+                <td>{t(KIND_LABELS[r.kind] || r.kind)}</td>
                 <td>
                   <span
                     className={`ch-mgr-status-pill ${(CHECK_META[r.status] || CHECK_META.unsure).cls}`}
                   >
                     {checkLabel(r, t)}
                   </span>
-                  <div className='ch-mc-text'>{describeCheck(r, t)}</div>
+                  {r.status === 'drawn' ? (
+                    <button
+                      type='button'
+                      className='ch-mc-view'
+                      onClick={() => openDrawing(r.id)}
+                    >
+                      {t('查看图片')}
+                    </button>
+                  ) : (
+                    <div className='ch-mc-text'>{describeCheck(r, t)}</div>
+                  )}
                 </td>
                 <td className='is-num'>
                   {formatUSD(r.quota / quotaPerUnit())}
@@ -148,6 +189,7 @@ export const ModelCheckLog = ({ rows, cost }) => {
           </tbody>
         </table>
       </div>
+      <PelicanPreview drawing={preview} onClose={() => setPreview(null)} />
     </div>
   );
 };

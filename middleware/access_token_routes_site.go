@@ -126,6 +126,7 @@ var siteAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/group-health":                    accessTokenAnyRule,
 	"POST /api/group-health/probe":             accessTokenScopeRule("ops:write"),
 	"GET /api/group-health/admin/config":       accessTokenScopeRule("option:read"),
+	"GET /api/group-health/admin/drawing":      accessTokenScopeRule("option:read"),
 	"PUT /api/group-health/admin/config":       accessTokenScopeRule("option:write"),
 }
 

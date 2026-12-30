@@ -180,6 +180,7 @@ type groupHealthAdminGroupItem struct {
 
 	ModelCheck       bool                `json:"model_check"`
 	ModelCheckPublic bool                `json:"model_check_public"`
+	ModelPelican     bool                `json:"model_pelican"`
 	ModelCheckResult groupModelCheckView `json:"model_check_result"`
 }
 
@@ -384,6 +385,7 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 			EstimatedDailyUSD:        estDailyUSD,
 			ModelCheck:               cfg.ModelCheck,
 			ModelCheckPublic:         cfg.ModelCheckPublic,
+			ModelPelican:             cfg.ModelPelican,
 			ModelCheckResult:         groupModelCheckView{Status: "none", Checks: []model.ModelCheck{}},
 		}
 		if cfg.ModelCheck && effectiveModel != "" {
@@ -581,13 +583,14 @@ func UpdateGroupHealthAdminConfig(c *gin.Context) {
 			}
 			isDefaultVisible := cfg.Visible == nil || *cfg.Visible
 			// Omit completely default entries to keep the option JSON compact.
-			if isDefaultVisible && mode == operation_setting.GroupHealthModeAuto && interval == 0 && !cfg.ModelCheck && !cfg.ModelCheckPublic {
+			if isDefaultVisible && mode == operation_setting.GroupHealthModeAuto && interval == 0 && !cfg.ModelCheck && !cfg.ModelCheckPublic && !cfg.ModelPelican {
 				continue
 			}
 			entry := operation_setting.GroupHealthGroupConfig{
 				IntervalMinutes:  interval,
 				ModelCheck:       cfg.ModelCheck,
 				ModelCheckPublic: cfg.ModelCheckPublic,
+				ModelPelican:     cfg.ModelPelican,
 			}
 			if !isDefaultVisible {
 				f := false

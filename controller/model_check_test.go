@@ -2,6 +2,7 @@ package controller
 
 import (
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/constant"
@@ -129,4 +130,14 @@ func TestMergeModelChecksByHour(t *testing.T) {
 		{CheckedAt: 7300, Model: "m", Fingerprint: "none"},
 		{CheckedAt: 3700, Model: "m", Fingerprint: "abnormal", Thinking: "ok"},
 	}, hours)
+}
+
+func TestExtractPelicanSVG(t *testing.T) {
+	const ns = `xmlns="http://www.w3.org/2000/svg"`
+	assert.Equal(t, `<svg `+ns+` viewBox="0 0 9 9"><circle r="1"/></svg>`,
+		extractPelicanSVG("Here:\n```svg\n<svg viewBox=\"0 0 9 9\"><circle r=\"1\"/></svg>\n```"))
+	assert.Equal(t, `<svg `+ns+`></svg>`, extractPelicanSVG(`<svg `+ns+`></svg>`))
+	assert.Empty(t, extractPelicanSVG("I cannot draw"))
+	assert.Empty(t, extractPelicanSVG(`<svg><g></svg>`), "broken markup cannot be displayed")
+	assert.Empty(t, extractPelicanSVG("<svg>"+strings.Repeat("a", pelicanMaxSVGBytes)+"</svg>"))
 }

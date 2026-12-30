@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -22,6 +25,7 @@ import (
 
 	lmfpd "github.com/Ikaleio/dubias/sdk/go"
 	"github.com/MoeForge/moego/ojson"
+	"github.com/gin-gonic/gin"
 )
 
 const (
@@ -31,6 +35,10 @@ const (
 	modelCheckMaxRounds    = 3
 	modelCheckConfident    = 0.75
 	modelCheckBaselineMin  = 5
+
+	pelicanInterval    = 24 * time.Hour
+	pelicanMaxSVGBytes = 60000 // MySQL TEXT 上限 65535 字节
+	pelicanPrompt      = "Generate an SVG of a pelican riding a bicycle. Reply with only the SVG code."
 )
 
 var (
@@ -45,6 +53,7 @@ var (
 
 	claudeVersionPattern = regexp.MustCompile(`(\d)-(\d)`)
 	longDatePattern      = regexp.MustCompile(`-\d{8}$`)
+	pelicanSVG           = regexp.MustCompile(`(?s)<svg\b.*</svg>`)
 	modelCheckAnswer     = regexp.MustCompile(`答案\s*[：:]\s*\**\s*(-?\d+)`)
 )
 
@@ -174,6 +183,9 @@ func askModelForCheck(ctx context.Context, channel *model.Channel, userId int, r
 		maxTokens:      8192,
 		prompt:         prompt,
 		usingGroup:     row.ChannelGroup,
+	}
+	if row.Kind == model.ModelCheckKindPelican {
+		opts.maxTokens = 16384
 	}
 	endpoint := constant.EndpointTypeOpenAI
 	switch {
@@ -366,8 +378,42 @@ func runThinkingCheck(ctx context.Context, channel *model.Channel, userId int, r
 	row.Status = model.ModelCheckStatusLow
 }
 
+// extractPelicanSVG 取出回答里的 SVG；格式不完整、无法显示时返回空串。
+func extractPelicanSVG(text string) string {
+	svg := pelicanSVG.FindString(text)
+	if svg == "" || len(svg) > pelicanMaxSVGBytes {
+		return ""
+	}
+	if !strings.Contains(svg, `xmlns="http://www.w3.org/2000/svg"`) {
+		svg = strings.Replace(svg, "<svg", `<svg xmlns="http://www.w3.org/2000/svg"`, 1)
+	}
+	decoder := xml.NewDecoder(strings.NewReader(svg))
+	for {
+		if _, err := decoder.Token(); err == io.EOF {
+			return svg
+		} else if err != nil {
+			return ""
+		}
+	}
+}
+
+func runPelicanCheck(ctx context.Context, channel *model.Channel, userId int, row *model.ModelCheck) {
+	res := askModelForCheck(ctx, channel, userId, row, pelicanPrompt, "")
+	row.Rounds = 1
+	row.Quota, row.BaseQuota = int64(max(res.quota, 0)), int64(max(res.baseQuota, 0))
+	if msg := modelCheckFailure(res); msg != "" {
+		row.Status, row.Message = model.ModelCheckStatusError, msg
+		return
+	}
+	if row.Detail = extractPelicanSVG(res.text); row.Detail == "" {
+		row.Status = model.ModelCheckStatusUnsure
+		return
+	}
+	row.Status = model.ModelCheckStatusDrawn
+}
+
 // checkChannelModel 检测一个渠道的一个模型并保存结论。调用前须已占用 modelCheckRunning。
-func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, group, modelName string) {
+func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, group, modelName string, pelican bool) {
 	key := modelCheckKey(channel.Id, modelName)
 	defer modelCheckRunning.Delete(key)
 	defer func() {
@@ -379,7 +425,13 @@ func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, 
 	defer func() { <-modelCheckSlots }()
 
 	base := model.ModelCheck{ChannelId: channel.Id, ChannelName: channel.Name, ChannelGroup: group, ModelName: modelName}
-	var rows []model.ModelCheck
+	save := func(row model.ModelCheck) {
+		row.CreatedAt = time.Now().Unix()
+		if err := model.CreateModelCheck(&row); err != nil {
+			common.SysError("failed to save model check: " + err.Error())
+		}
+	}
+	failed := false
 	detector, reference, err := loadModelCheckReference()
 	if err != nil {
 		common.SysError("model check reference unavailable: " + err.Error())
@@ -387,20 +439,20 @@ func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, 
 		row := base
 		row.Kind, row.Expected = model.ModelCheckKindFingerprint, expected
 		runFingerprintCheck(ctx, channel, userId, &row, detector)
-		rows = append(rows, row)
+		save(row)
+		failed = row.Status == model.ModelCheckStatusError
 	}
-	failed := len(rows) > 0 && rows[0].Status == model.ModelCheckStatusError
 	if !failed && strings.HasPrefix(strings.ToLower(modelName), "gpt-") {
 		row := base
 		row.Kind = model.ModelCheckKindThinking
 		runThinkingCheck(ctx, channel, userId, &row)
-		rows = append(rows, row)
+		save(row)
 	}
-	for i := range rows {
-		rows[i].CreatedAt = time.Now().Unix()
-		if err := model.CreateModelCheck(&rows[i]); err != nil {
-			common.SysError("failed to save model check: " + err.Error())
-		}
+	if !failed && pelican {
+		row := base
+		row.Kind = model.ModelCheckKindPelican
+		runPelicanCheck(ctx, channel, userId, &row)
+		save(row)
 	}
 }
 
@@ -412,7 +464,7 @@ func modelCheckKey(channelId int, modelName string) string {
 // 检测在后台进行；force 为 false 时跳过间隔内已检测过的渠道。
 func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 	configs := operation_setting.GetGroupHealthGroupConfigMap()
-	lastRun := map[string]int64{}
+	lastRun, lastPelican := map[string]int64{}, map[string]int64{}
 	loaded := false
 	dueBefore := time.Now().Add(-time.Duration(operation_setting.GetModelCheckIntervalHours()) * time.Hour).Unix()
 	for _, item := range items {
@@ -428,6 +480,10 @@ func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 			}
 			for _, row := range latest {
 				key := modelCheckKey(row.ChannelId, row.ModelName)
+				if row.Kind == model.ModelCheckKindPelican {
+					lastPelican[key] = row.CreatedAt
+					continue
+				}
 				lastRun[key] = max(lastRun[key], row.CreatedAt)
 			}
 			loaded = true
@@ -445,7 +501,8 @@ func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 			if _, busy := modelCheckRunning.LoadOrStore(key, true); busy {
 				continue
 			}
-			go checkChannelModel(context.Background(), ch, userId, item.Group, item.Model)
+			pelican := cfg.ModelPelican && (force || time.Since(time.Unix(lastPelican[key], 0)) >= pelicanInterval)
+			go checkChannelModel(context.Background(), ch, userId, item.Group, item.Model, pelican)
 		}
 	}
 }
@@ -466,7 +523,7 @@ func summarizeGroupModelChecks(channels []*model.Channel, modelName string, late
 			view.Running = true
 		}
 		for _, row := range latest {
-			if row.ChannelId != ch.Id || row.ModelName != modelName {
+			if row.ChannelId != ch.Id || row.ModelName != modelName || row.Kind == model.ModelCheckKindPelican {
 				continue
 			}
 			view.Checks = append(view.Checks, row)
@@ -522,4 +579,22 @@ func mergeModelChecksByHour(rows []model.ModelCheck) []modelCheckHour {
 		}
 	}
 	return hours
+}
+
+// modelCheckDrawing 是状态页展示的一张鹈鹕，不含渠道信息。
+type modelCheckDrawing struct {
+	CreatedAt int64  `json:"created_at"`
+	Model     string `json:"model"`
+	SVG       string `json:"svg"`
+}
+
+// GetModelCheckDrawing 返回一条鹈鹕测试的 SVG（管理员）。
+func GetModelCheckDrawing(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Query("id"))
+	row, err := model.GetModelCheckDrawing(id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "Drawing not found"})
+		return
+	}
+	common.ApiSuccess(c, modelCheckDrawing{CreatedAt: row.CreatedAt, Model: row.ModelName, SVG: row.Detail})
 }

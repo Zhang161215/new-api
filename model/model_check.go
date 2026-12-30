@@ -7,15 +7,17 @@ import (
 const (
 	ModelCheckKindFingerprint = "fingerprint"
 	ModelCheckKindThinking    = "thinking"
+	ModelCheckKindPelican     = "pelican"
 
 	ModelCheckStatusOK       = "ok"       // 与所售模型一致 / 思考正常
 	ModelCheckStatusMismatch = "mismatch" // 复测后仍指向另一个模型
 	ModelCheckStatusLow      = "low"      // 复测后答题或思考量仍明显偏低
 	ModelCheckStatusUnsure   = "unsure"   // 证据不足，不报警
 	ModelCheckStatusError    = "error"    // 请求失败，没有得出结论
+	ModelCheckStatusDrawn    = "drawn"    // 鹈鹕测试已画出，只供人工对比
 )
 
-// ModelCheck 是一次降智检测的最终结论。Detail 为各轮明细的 JSON。
+// ModelCheck 是一次降智检测的最终结论。Detail 为各轮明细的 JSON，鹈鹕测试存 SVG；列表查询不带 Detail。
 type ModelCheck struct {
 	Id              int     `json:"id" gorm:"primaryKey"`
 	ChannelId       int     `json:"channel_id" gorm:"index:idx_model_check_target,priority:1"`
@@ -47,13 +49,13 @@ func CreateModelCheck(row *ModelCheck) error {
 func GetLatestModelChecks() ([]ModelCheck, error) {
 	var rows []ModelCheck
 	latest := DB.Model(&ModelCheck{}).Select("MAX(id)").Group("channel_id, model_name, kind")
-	err := DB.Where("id IN (?)", latest).Order("id DESC").Find(&rows).Error
+	err := DB.Omit("detail").Where("id IN (?)", latest).Order("id DESC").Find(&rows).Error
 	return rows, err
 }
 
 func GetRecentModelChecks(limit int) ([]ModelCheck, error) {
 	var rows []ModelCheck
-	err := DB.Order("id DESC").Limit(limit).Find(&rows).Error
+	err := DB.Omit("detail").Order("id DESC").Limit(limit).Find(&rows).Error
 	return rows, err
 }
 
@@ -91,7 +93,26 @@ func GetModelCheckHistory(channelIds []int, modelName string, since int64) ([]Mo
 	if len(channelIds) == 0 {
 		return rows, nil
 	}
-	err := DB.Where("channel_id IN ? AND model_name = ? AND created_at >= ?", channelIds, modelName, since).
+	err := DB.Omit("detail").
+		Where("channel_id IN ? AND model_name = ? AND kind <> ? AND created_at >= ?", channelIds, modelName, ModelCheckKindPelican, since).
 		Order("id desc").Limit(500).Find(&rows).Error
 	return rows, err
+}
+
+// GetModelCheckDrawings 返回指定渠道、模型最近画出的鹈鹕，新的在前。
+func GetModelCheckDrawings(channelIds []int, modelName string, limit int) ([]ModelCheck, error) {
+	var rows []ModelCheck
+	if len(channelIds) == 0 {
+		return rows, nil
+	}
+	err := DB.Where("channel_id IN ? AND model_name = ? AND kind = ? AND status = ?",
+		channelIds, modelName, ModelCheckKindPelican, ModelCheckStatusDrawn).
+		Order("id desc").Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
+func GetModelCheckDrawing(id int) (*ModelCheck, error) {
+	var row ModelCheck
+	err := DB.Where("id = ? AND kind = ? AND status = ?", id, ModelCheckKindPelican, ModelCheckStatusDrawn).First(&row).Error
+	return &row, err
 }

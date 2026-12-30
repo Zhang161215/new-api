@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API } from '../../../helpers';
 import { formatFullDateTime } from '../utils';
+import { PelicanPreview, PelicanThumb } from './PelicanImage';
 
 const STATUS_META = {
   ok: { cls: 'is-ok', label: '正常' },
@@ -21,6 +22,7 @@ export const ModelCheckPill = ({ status }) => {
 const ModelCheckHistory = ({ group, check }) => {
   const { t } = useTranslation();
   const [latest, setLatest] = useState(null);
+  const [preview, setPreview] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +45,7 @@ const ModelCheckHistory = ({ group, check }) => {
 
   const current = latest || check;
   const rows = latest?.history || [];
+  const drawings = latest?.drawings || [];
   let emptyText = t('近 7 天暂无检测记录');
   if (!latest) emptyText = t('加载中...');
   else if (latest.failed) emptyText = t('加载检测记录失败');
@@ -102,6 +105,26 @@ const ModelCheckHistory = ({ group, check }) => {
           </tbody>
         </table>
       </div>
+      {drawings.length > 0 && (
+        <div className='ch-pelican'>
+          <strong>{t('鹈鹕测试')}</strong>
+          <p className='ch-mc-detail-desc'>
+            {t(
+              '让模型绘制「骑自行车的鹈鹕」，画面越完整说明能力越好。仅供对比，不参与上方结论。',
+            )}
+          </p>
+          <div className='ch-pelican-grid'>
+            {drawings.map((d) => (
+              <PelicanThumb
+                key={`${d.created_at}-${d.svg.length}`}
+                drawing={d}
+                onOpen={() => setPreview(d)}
+              />
+            ))}
+          </div>
+          <PelicanPreview drawing={preview} onClose={() => setPreview(null)} />
+        </div>
+      )}
     </section>
   );
 };

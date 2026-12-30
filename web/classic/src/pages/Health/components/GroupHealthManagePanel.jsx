@@ -105,6 +105,7 @@ function buildDraftFromServer(data) {
       interval_minutes: Number(g.interval_minutes || 0),
       model_check: Boolean(g.model_check),
       model_check_public: Boolean(g.model_check_public),
+      model_pelican: Boolean(g.model_pelican),
     };
   }
   return {
@@ -462,6 +463,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
           interval_minutes: Number(cfg.interval_minutes || 0),
           model_check: Boolean(cfg.model_check),
           model_check_public: Boolean(cfg.model_check_public),
+          model_pelican: Boolean(cfg.model_pelican),
         };
       }
       const interval = Math.max(
@@ -1247,6 +1249,20 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                               >
                                 <span className='ch-mc-public'>
                                   {t('展示到状态页')}
+                                </span>
+                              </Checkbox>
+                            )}
+                            {cfg.model_check && (
+                              <Checkbox
+                                checked={Boolean(cfg.model_pelican)}
+                                onChange={(e) =>
+                                  updateGroupConfig(g.group, {
+                                    model_pelican: Boolean(e.target.checked),
+                                  })
+                                }
+                              >
+                                <span className='ch-mc-public'>
+                                  {t('鹈鹕测试')}
                                 </span>
                               </Checkbox>
                             )}

@@ -1809,3 +1809,76 @@ body[theme-mode='dark'] .ch-mgr-draft-pill {
     flex-shrink: 1;
   }
 }
+
+.ch-mc-view {
+  padding: 0;
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--semi-color-primary);
+  cursor: pointer;
+}
+
+.ch-pelican {
+  margin-top: 14px;
+  color: var(--ch-text);
+}
+
+.ch-pelican-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ch-pelican-thumb {
+  padding: 0;
+  border: 1px solid var(--ch-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  cursor: pointer;
+}
+
+.ch-pelican-thumb img {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: contain;
+}
+
+.ch-pelican-thumb span {
+  display: block;
+  padding: 4px 0;
+  font-size: 12px;
+  color: #475569;
+}
+
+.ch-pelican-preview img {
+  display: block;
+  width: 100%;
+  height: min(60vh, 440px);
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ch-pelican-preview p {
+  margin: 10px 0 20px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--ch-text-secondary);
+}
+
+.ch-mc-detail-table .ch-mgr-status-pill,
+.ch-mc-detail-table th {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .ch-mc-detail-table th,
+  .ch-mc-detail-table td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
