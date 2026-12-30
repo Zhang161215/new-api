@@ -1,8 +1,8 @@
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Activity, ChevronRight, Clock, Database, KeyRound, List } from 'lucide-react';
+import { Activity, Clock, Database, KeyRound, List } from 'lucide-react';
 import HeartbeatBar from './HeartbeatBar';
-import { ModelCheckPill } from './ModelCheckHistory';
+import { MODEL_CHECK_STATUS } from './ModelCheckModal';
 import {
   formatFullDateTime,
   formatLatency,
@@ -21,7 +21,7 @@ function formatCompactTime(ts) {
 }
 
 const GroupHealthCard = memo(
-  ({ item, onOpenDetail, onOpenModels, onCreateToken }) => {
+  ({ item, onOpenDetail, onOpenCheck, onOpenModels, onCreateToken }) => {
     const { t } = useTranslation();
     const statusMeta = getStatusMeta(item.status, t);
     const latency = formatLatency(item);
@@ -142,17 +142,6 @@ const GroupHealthCard = memo(
           </div>
         </div>
 
-        {item.model_check ? (
-          <div className='ch-card-check'>
-            <span>{t('降智检测')}</span>
-            <ModelCheckPill status={item.model_check.status} />
-            <span className='ch-card-check-link'>
-              {t('查看结果')}
-              <ChevronRight size={13} />
-            </span>
-          </div>
-        ) : null}
-
         {/* Footer: timestamp + action buttons + 24h heartbeat bar */}
         <div className='ch-card-foot'>
           <div className='ch-card-foot-top'>
@@ -164,6 +153,20 @@ const GroupHealthCard = memo(
               className='ch-card-actions'
               onClick={(e) => e.stopPropagation()}
             >
+              {item.model_check ? (
+                <button
+                  type='button'
+                  className='ch-action-pill'
+                  title={`${t('降智检测')}：${t(MODEL_CHECK_STATUS[item.model_check.status].label)}`}
+                  onClick={() => onOpenCheck(item)}
+                >
+                  <span
+                    className={`ch-check-dot is-${item.model_check.status}`}
+                    aria-hidden='true'
+                  />
+                  <span>{t('降智检测')}</span>
+                </button>
+              ) : null}
               <button
                 type='button'
                 className='ch-action-pill'

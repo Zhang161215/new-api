@@ -3,7 +3,6 @@ import { Modal, Spin } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { API, showError } from '../../../helpers';
 import HeartbeatBar from './HeartbeatBar';
-import ModelCheckHistory from './ModelCheckHistory';
 import {
   formatBucketRange,
   formatLatency,
@@ -169,13 +168,6 @@ const GroupDetailModal = ({
       }
     >
       <div className='ch-detail-body'>
-        {visible && groupItem.model_check ? (
-          <ModelCheckHistory
-            group={groupItem.group}
-            check={groupItem.model_check}
-          />
-        ) : null}
-
         {/* Time range tabs */}
         <div className='ch-range-tabs' role='tablist'>
           {RANGE_OPTIONS.map((opt) => (

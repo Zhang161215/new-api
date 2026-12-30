@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { API } from '../../../helpers';
 import { formatFullDateTime } from '../utils';
 import { PelicanPreview, PelicanThumb } from './PelicanImage';
 
-const STATUS_META = {
+export const MODEL_CHECK_STATUS = {
   ok: { cls: 'is-ok', label: '正常' },
   abnormal: { cls: 'is-err', label: '异常' },
   none: { cls: 'is-idle', label: '暂无结果' },
 };
 
-export const ModelCheckPill = ({ status }) => {
+const ModelCheckPill = ({ status }) => {
   const { t } = useTranslation();
-  const meta = STATUS_META[status] || STATUS_META.none;
+  const meta = MODEL_CHECK_STATUS[status] || MODEL_CHECK_STATUS.none;
   return (
     <span className={`ch-mgr-status-pill ${meta.cls}`}>{t(meta.label)}</span>
   );
@@ -29,8 +30,8 @@ const overallStatus = (r) => {
 
 const BAR_CLASS = { ok: 'healthy', abnormal: 'error', none: 'no_data' };
 
-// 分组详情中的降智检测：默认只显示红绿方块，点击方块查看该次时间和结果
-const ModelCheckHistory = ({ group, check }) => {
+// 降智检测弹窗内容：默认只显示红绿方块，点击方块查看该次时间和结果
+const ModelCheckContent = ({ group, check }) => {
   const { t } = useTranslation();
   const [latest, setLatest] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -57,7 +58,7 @@ const ModelCheckHistory = ({ group, check }) => {
   }, [group, check]);
 
   const current = latest || check;
-  // 左旧右新，与下方健康状态条方向一致
+  // 左旧右新，与卡片上的健康状态条方向一致
   const rows = (latest?.history || []).slice(0, BAR_SLOTS).reverse();
   const picked = rows.find((r) => r.checked_at === selected);
   const drawings = latest?.drawings || [];
@@ -69,7 +70,7 @@ const ModelCheckHistory = ({ group, check }) => {
   return (
     <section className='ch-mc-detail'>
       <div className='ch-mc-detail-head'>
-        <strong>{t('降智检测')}</strong>
+        <strong>{t('检测结果')}</strong>
         <ModelCheckPill status={current.status} />
         {current.checked_at > 0 && (
           <span className='ch-card-check-time'>
@@ -88,7 +89,7 @@ const ModelCheckHistory = ({ group, check }) => {
               type='button'
               className={`ch-hb-seg ch-mc-seg ch-hb-seg-${BAR_CLASS[overallStatus(r)]}`}
               aria-pressed={selected === r.checked_at}
-              aria-label={`${formatFullDateTime(r.checked_at)} ${t(STATUS_META[overallStatus(r)].label)}`}
+              aria-label={`${formatFullDateTime(r.checked_at)} ${t(MODEL_CHECK_STATUS[overallStatus(r)].label)}`}
               onClick={() =>
                 setSelected(selected === r.checked_at ? null : r.checked_at)
               }
@@ -146,4 +147,26 @@ const ModelCheckHistory = ({ group, check }) => {
   );
 };
 
-export default ModelCheckHistory;
+const ModelCheckModal = ({ groupItem, onClose }) => {
+  const { t } = useTranslation();
+  return (
+    <Modal
+      visible={Boolean(groupItem)}
+      onCancel={onClose}
+      footer={null}
+      centered
+      width={Math.min(660, window.innerWidth - 24)}
+      className='ch-modal'
+      title={groupItem ? `${groupItem.name} · ${t('降智检测')}` : ''}
+    >
+      {groupItem && (
+        <ModelCheckContent
+          group={groupItem.group}
+          check={groupItem.model_check}
+        />
+      )}
+    </Modal>
+  );
+};
+
+export default ModelCheckModal;
