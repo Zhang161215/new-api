@@ -79,6 +79,8 @@ const EMPTY_COST_BUCKET = {
   base_quota: 0,
   cost_usd: 0,
   base_cost_usd: 0,
+  check_count: 0,
+  check_cost_usd: 0,
 };
 
 function getKindLabel(kind, t) {
@@ -309,6 +311,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
     const byGroup = {};
     let totalDailyUSD = 0;
     let totalDailyBaseUSD = 0;
+    let totalCheckDailyUSD = 0;
     let paidGroupCount = 0;
     const globalInterval = Math.max(
       5,
@@ -362,8 +365,28 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
         singleUSD = singleBaseUSD * ratio;
       }
 
-      const dailyUSD = singleUSD * runsPerDay;
-      const dailyBaseUSD = singleBaseUSD * runsPerDay;
+      // 降智检测跟随拨测触发，实际间隔不会短于拨测间隔；按最近 7 天实测均价估算
+      let checkDailyUSD = 0;
+      let checkDailyBaseUSD = 0;
+      if (cfg.model_check && targetModel === g.effective_model) {
+        const round = g.model_check_round || {};
+        const rounds =
+          1440 /
+          Math.max((Number(draft.modelCheckIntervalHours) || 6) * 60, effInterval);
+        const pelican = cfg.model_pelican ? 1 : 0;
+        checkDailyUSD =
+          rounds *
+          (Number(round.usd || 0) + pelican * Number(round.pelican_usd || 0));
+        checkDailyBaseUSD =
+          rounds *
+          (Number(round.base_usd || 0) +
+            pelican * Number(round.pelican_base_usd || 0));
+      }
+      const checkUnpriced = Boolean(cfg.model_check) && checkDailyUSD === 0;
+
+      const dailyUSD = singleUSD * runsPerDay + checkDailyUSD;
+      const dailyBaseUSD = singleBaseUSD * runsPerDay + checkDailyBaseUSD;
+      totalCheckDailyUSD += checkDailyUSD;
       totalDailyUSD += dailyUSD;
       totalDailyBaseUSD += dailyBaseUSD;
       paidGroupCount += 1;
@@ -375,12 +398,15 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
         monthlyUSD: dailyUSD * 30,
         runsPerDay,
         measured,
+        checkDailyUSD,
+        checkUnpriced,
       };
     }
 
     return {
       byGroup,
       dailyUSD: totalDailyUSD,
+      checkDailyUSD: totalCheckDailyUSD,
       monthlyUSD: totalDailyUSD * 30,
       dailyBaseUSD: totalDailyBaseUSD,
       monthlyBaseUSD: totalDailyBaseUSD * 30,
@@ -390,6 +416,7 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
     serverGroups,
     draft.probeEnabled,
     draft.probeIntervalMinutes,
+    draft.modelCheckIntervalHours,
     draft.probeModels,
     draft.groupConfigs,
     modelProbeEstimates,
@@ -783,6 +810,12 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                 {formatTokensCompact(costSummary.today.prompt_tokens)} / ↓
                 {formatTokensCompact(costSummary.today.completion_tokens)}
               </div>
+              {costSummary.today.check_count > 0 && (
+                <div>
+                  {t('其中降智检测')}：{formatCostUSD(costSummary.today.check_cost_usd)}（
+                  {costSummary.today.check_count} {t('次')}）
+                </div>
+              )}
             </div>
           }
           position='top'
@@ -801,10 +834,15 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
               </span>
             </div>
             <div className='ch-mgr-cost-sub'>
-              {t('{{n}} 次探测 · {{tok}} tok', {
-                n: costSummary.today.probe_count,
-                tok: formatTokensCompact(costSummary.today.total_tokens),
-              })}
+              {costSummary.today.check_cost_usd > 0
+                ? t('{{n}} 次探测 · 含降智检测 {{usd}}', {
+                    n: costSummary.today.probe_count,
+                    usd: formatCostUSD(costSummary.today.check_cost_usd),
+                  })
+                : t('{{n}} 次探测 · {{tok}} tok', {
+                    n: costSummary.today.probe_count,
+                    tok: formatTokensCompact(costSummary.today.total_tokens),
+                  })}
             </div>
           </div>
         </Tooltip>
@@ -824,6 +862,12 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                 {formatTokensCompact(costSummary.last_7d.prompt_tokens)} / ↓
                 {formatTokensCompact(costSummary.last_7d.completion_tokens)}
               </div>
+              {costSummary.last_7d.check_count > 0 && (
+                <div>
+                  {t('其中降智检测')}：{formatCostUSD(costSummary.last_7d.check_cost_usd)}（
+                  {costSummary.last_7d.check_count} {t('次')}）
+                </div>
+              )}
             </div>
           }
           position='top'
@@ -842,10 +886,15 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
               </span>
             </div>
             <div className='ch-mgr-cost-sub'>
-              {t('{{n}} 次探测 · {{tok}} tok', {
-                n: costSummary.last_7d.probe_count,
-                tok: formatTokensCompact(costSummary.last_7d.total_tokens),
-              })}
+              {costSummary.last_7d.check_cost_usd > 0
+                ? t('{{n}} 次探测 · 含降智检测 {{usd}}', {
+                    n: costSummary.last_7d.probe_count,
+                    usd: formatCostUSD(costSummary.last_7d.check_cost_usd),
+                  })
+                : t('{{n}} 次探测 · {{tok}} tok', {
+                    n: costSummary.last_7d.probe_count,
+                    tok: formatTokensCompact(costSummary.last_7d.total_tokens),
+                  })}
             </div>
           </div>
         </Tooltip>
@@ -865,6 +914,12 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                 {formatTokensCompact(costSummary.last_30d.prompt_tokens)} / ↓
                 {formatTokensCompact(costSummary.last_30d.completion_tokens)}
               </div>
+              {costSummary.last_30d.check_count > 0 && (
+                <div>
+                  {t('其中降智检测')}：{formatCostUSD(costSummary.last_30d.check_cost_usd)}（
+                  {costSummary.last_30d.check_count} {t('次')}）
+                </div>
+              )}
             </div>
           }
           position='top'
@@ -883,10 +938,15 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
               </span>
             </div>
             <div className='ch-mgr-cost-sub'>
-              {t('{{n}} 次探测 · {{tok}} tok', {
-                n: costSummary.last_30d.probe_count,
-                tok: formatTokensCompact(costSummary.last_30d.total_tokens),
-              })}
+              {costSummary.last_30d.check_cost_usd > 0
+                ? t('{{n}} 次探测 · 含降智检测 {{usd}}', {
+                    n: costSummary.last_30d.probe_count,
+                    usd: formatCostUSD(costSummary.last_30d.check_cost_usd),
+                  })
+                : t('{{n}} 次探测 · {{tok}} tok', {
+                    n: costSummary.last_30d.probe_count,
+                    tok: formatTokensCompact(costSummary.last_30d.total_tokens),
+                  })}
             </div>
           </div>
         </Tooltip>
@@ -905,6 +965,11 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                 {t('预计月耗（分组倍率）')}：{formatCostUSD(liveCostEstimate.monthlyUSD)}（
                 {formatCostCNY(liveCostEstimate.monthlyUSD, costSummary.usd_to_cny)}）
               </div>
+              {liveCostEstimate.checkDailyUSD > 0 && (
+                <div>
+                  {t('其中降智检测')}：{formatCostUSD(liveCostEstimate.checkDailyUSD)}/{t('天')}
+                </div>
+              )}
               <div>
                 {t('1x 官价月耗参考')}：{formatCostUSD(liveCostEstimate.monthlyBaseUSD)}
               </div>
@@ -1303,21 +1368,29 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                                 <div className='ch-mgr-cost-tip'>
                                   <div>
                                     {t('今日实测')}：{formatCostUSD(g.today_cost_usd)}（
+                                    {Number(g.today_check_cost_usd || 0) > 0 &&
+                                      `${t('含降智检测')} ${formatCostUSD(g.today_check_cost_usd)} · `}
                                     {g.today_probe_count || 0} {t('次')} ·{' '}
                                     {formatTokensCompact(g.today_tokens)} tok）
                                   </div>
                                   <div>
                                     {t('近 24h 实测')}：{formatCostUSD(g.day24_cost_usd)}（
+                                    {Number(g.day24_check_cost_usd || 0) > 0 &&
+                                      `${t('含降智检测')} ${formatCostUSD(g.day24_check_cost_usd)} · `}
                                     {g.day24_probe_count || 0} {t('次')} ·{' '}
                                     {formatTokensCompact(g.day24_tokens)} tok）
                                   </div>
                                   <div>
                                     {t('近 7 天实测')}：{formatCostUSD(g.day7_cost_usd)}（
+                                    {Number(g.day7_check_cost_usd || 0) > 0 &&
+                                      `${t('含降智检测')} ${formatCostUSD(g.day7_check_cost_usd)} · `}
                                     {g.day7_probe_count || 0} {t('次')} ·{' '}
                                     {formatTokensCompact(g.day7_tokens)} tok）
                                   </div>
                                   <div>
                                     {t('近 30 天实测')}：{formatCostUSD(g.day30_cost_usd)}（
+                                    {Number(g.day30_check_cost_usd || 0) > 0 &&
+                                      `${t('含降智检测')} ${formatCostUSD(g.day30_check_cost_usd)} · `}
                                     {g.day30_probe_count || 0} {t('次')}）
                                   </div>
                                   {Number(g.last_cost_usd || 0) > 0 && (
@@ -1333,6 +1406,9 @@ const GroupHealthManagePanel = ({ onConfigSaved, onProbeCompleted }) => {
                                       {t('天')} · {formatCostUSD(est.monthlyUSD)}/{t('月')}
                                       {est.measured ? ` (${t('实测均值')})` : ` (${t('定价估算')})`}
                                     </div>
+                                  )}
+                                  {est.checkUnpriced && (
+                                    <div>{t('降智检测完成首次检测后计入预计')}</div>
                                   )}
                                 </div>
                               }

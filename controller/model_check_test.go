@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
@@ -140,4 +141,38 @@ func TestExtractPelicanSVG(t *testing.T) {
 	assert.Empty(t, extractPelicanSVG("I cannot draw"))
 	assert.Empty(t, extractPelicanSVG(`<svg><g></svg>`), "broken markup cannot be displayed")
 	assert.Empty(t, extractPelicanSVG("<svg>"+strings.Repeat("a", pelicanMaxSVGBytes)+"</svg>"))
+}
+
+func TestModelCheckLastRunsRetriesFailedChecksEarly(t *testing.T) {
+	const now = 1_000_000
+	hour := int64(time.Hour.Seconds())
+	latest := []model.ModelCheck{
+		{ChannelId: 1, ModelName: "m", Kind: model.ModelCheckKindFingerprint, Status: model.ModelCheckStatusOK, CreatedAt: now - 60},
+		{ChannelId: 1, ModelName: "m", Kind: model.ModelCheckKindThinking, Status: model.ModelCheckStatusError, CreatedAt: now},
+		{ChannelId: 2, ModelName: "m", Kind: model.ModelCheckKindFingerprint, Status: model.ModelCheckStatusError, CreatedAt: now},
+		{ChannelId: 2, ModelName: "m", Kind: model.ModelCheckKindThinking, Status: model.ModelCheckStatusOK, CreatedAt: now - 6*hour},
+		{ChannelId: 3, ModelName: "m", Kind: model.ModelCheckKindPelican, Status: model.ModelCheckStatusDrawn, CreatedAt: now},
+	}
+	assert.Equal(t, map[string]int64{"1/m": now - 60, "2/m": now - 5*hour, "3/m": now}, modelCheckLastRuns(latest, 6*time.Hour))
+	assert.Equal(t, int64(now), modelCheckLastRuns(latest, time.Hour)["2/m"])
+}
+
+func TestModelCheckCostIsAddedToProbeCost(t *testing.T) {
+	probes := map[string]model.GroupHealthProbeCostAgg{"a": {ProbeCount: 4, TotalQuota: 100, BaseQuota: 200}, "gone": {TotalQuota: 7}}
+	checks := map[string]model.ModelCheckCostAgg{"a": {Checks: 3, Quota: 1000, BaseQuota: 3000}, "b": {Checks: 1, Quota: 50, BaseQuota: 50}, "gone": {Quota: 9}}
+	bucket := buildCostBucket([]string{"a", "b"}, probes, checks)
+	assert.Equal(t, int64(1150), bucket.TotalQuota)
+	assert.Equal(t, int64(3250), bucket.BaseQuota)
+	assert.Equal(t, int64(4), bucket.ProbeCount)
+	assert.Equal(t, int64(4), bucket.CheckCount)
+	assert.InDelta(t, quotaToUSD(1050), bucket.CheckCostUSD, 1e-9)
+
+	round := estimateModelCheckRound([]model.ModelCheckCostAgg{
+		{ChannelGroup: "a", ModelName: "m", Kind: model.ModelCheckKindFingerprint, Checks: 2, Quota: 1000, BaseQuota: 2000},
+		{ChannelGroup: "a", ModelName: "m", Kind: model.ModelCheckKindPelican, Checks: 1, Quota: 300, BaseQuota: 600},
+		{ChannelGroup: "a", ModelName: "other", Kind: model.ModelCheckKindFingerprint, Checks: 1, Quota: 9999},
+	}, "a", "m", 3)
+	assert.InDelta(t, quotaToUSD(1500), round.USD, 1e-9)
+	assert.InDelta(t, quotaToUSD(3000), round.BaseUSD, 1e-9)
+	assert.InDelta(t, quotaToUSD(900), round.PelicanUSD, 1e-9)
 }

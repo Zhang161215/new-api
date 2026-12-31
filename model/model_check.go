@@ -69,16 +69,37 @@ func GetModelCheckThinkingHistory(channelId int, modelName string, limit int) ([
 	return tokens, err
 }
 
-// GetModelCheckQuotaSince 返回检测消耗（分组倍率口径、官方原价口径）。
-func GetModelCheckQuotaSince(since int64) (quota int64, baseQuota int64, err error) {
-	var sum struct {
-		Quota     int64
-		BaseQuota int64
+// ModelCheckCostAgg 是一组检测的次数和消耗（分组倍率口径、官方原价口径）。
+type ModelCheckCostAgg struct {
+	ChannelGroup string
+	ModelName    string
+	Kind         string
+	Checks       int64
+	Quota        int64
+	BaseQuota    int64
+}
+
+const modelCheckCostColumns = "COUNT(*) AS checks, COALESCE(SUM(quota), 0) AS quota, COALESCE(SUM(base_quota), 0) AS base_quota"
+
+// GetModelCheckCostByGroup 返回 since 之后各分组的检测消耗。
+func GetModelCheckCostByGroup(since int64) (map[string]ModelCheckCostAgg, error) {
+	var rows []ModelCheckCostAgg
+	err := DB.Model(&ModelCheck{}).Select("channel_group, "+modelCheckCostColumns).
+		Where("created_at >= ?", since).Group("channel_group").Scan(&rows).Error
+	result := make(map[string]ModelCheckCostAgg, len(rows))
+	for _, row := range rows {
+		result[row.ChannelGroup] = row
 	}
-	err = DB.Model(&ModelCheck{}).
-		Select("COALESCE(SUM(quota), 0) AS quota, COALESCE(SUM(base_quota), 0) AS base_quota").
-		Where("created_at >= ?", since).Scan(&sum).Error
-	return sum.Quota, sum.BaseQuota, err
+	return result, err
+}
+
+// GetModelCheckCostByKind 返回 since 之后各分组、模型、检测项的消耗，不含请求失败的记录，用来估算单次费用。
+func GetModelCheckCostByKind(since int64) ([]ModelCheckCostAgg, error) {
+	var rows []ModelCheckCostAgg
+	err := DB.Model(&ModelCheck{}).Select("channel_group, model_name, kind, "+modelCheckCostColumns).
+		Where("created_at >= ? AND status <> ?", since, ModelCheckStatusError).
+		Group("channel_group, model_name, kind").Scan(&rows).Error
+	return rows, err
 }
 
 func DeleteModelChecksBefore(ts int64) {

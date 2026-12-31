@@ -35,6 +35,9 @@ type groupHealthCostBucket struct {
 	BaseQuota        int64   `json:"base_quota"`
 	CostUSD          float64 `json:"cost_usd"`
 	BaseCostUSD      float64 `json:"base_cost_usd"`
+	// 降智检测部分，已计入上面的 TotalQuota / CostUSD
+	CheckCount   int64   `json:"check_count"`
+	CheckCostUSD float64 `json:"check_cost_usd"`
 }
 
 type groupHealthAdminCostSummary struct {
@@ -60,9 +63,16 @@ func quotaToUSD(q int64) float64 {
 	return float64(q) / unit
 }
 
-func buildCostBucket(agg map[string]model.GroupHealthProbeCostAgg) groupHealthCostBucket {
+// buildCostBucket 合计拨测与降智检测的消耗，两者都只统计 groups 内的分组。
+func buildCostBucket(groups []string, probes map[string]model.GroupHealthProbeCostAgg, checks map[string]model.ModelCheckCostAgg) groupHealthCostBucket {
 	var b groupHealthCostBucket
-	for _, r := range agg {
+	var checkQuota int64
+	for _, g := range groups {
+		r, check := probes[g], checks[g]
+		b.CheckCount += check.Checks
+		checkQuota += check.Quota
+		b.TotalQuota += check.Quota
+		b.BaseQuota += check.BaseQuota
 		b.ProbeCount += r.ProbeCount
 		b.CostProbeCount += r.CostProbeCount
 		b.PromptTokens += r.PromptTokens
@@ -71,9 +81,38 @@ func buildCostBucket(agg map[string]model.GroupHealthProbeCostAgg) groupHealthCo
 		b.BaseQuota += r.BaseQuota
 	}
 	b.TotalTokens = b.PromptTokens + b.CompletionTokens
+	b.CheckCostUSD = quotaToUSD(checkQuota)
 	b.CostUSD = quotaToUSD(b.TotalQuota)
 	b.BaseCostUSD = quotaToUSD(b.BaseQuota)
 	return b
+}
+
+// modelCheckRoundCost 是一个分组检测一轮（组内每个渠道各测一次）的预计费用，鹈鹕测试单列。
+type modelCheckRoundCost struct {
+	USD            float64 `json:"usd"`
+	BaseUSD        float64 `json:"base_usd"`
+	PelicanUSD     float64 `json:"pelican_usd"`
+	PelicanBaseUSD float64 `json:"pelican_base_usd"`
+}
+
+// estimateModelCheckRound 按各检测项的实测均价乘以渠道数估算；没有记录的检测项按 0 计。
+func estimateModelCheckRound(costs []model.ModelCheckCostAgg, group, modelName string, channels int) modelCheckRoundCost {
+	var round modelCheckRoundCost
+	for _, row := range costs {
+		if row.ChannelGroup != group || row.ModelName != modelName || row.Checks == 0 {
+			continue
+		}
+		scale := float64(channels) / float64(row.Checks)
+		usd, baseUSD := quotaToUSD(row.Quota)*scale, quotaToUSD(row.BaseQuota)*scale
+		if row.Kind == model.ModelCheckKindPelican {
+			round.PelicanUSD += usd
+			round.PelicanBaseUSD += baseUSD
+			continue
+		}
+		round.USD += usd
+		round.BaseUSD += baseUSD
+	}
+	return round
 }
 
 // estimateModelSingleProbeBaseUSD estimates the 1x official USD cost of a single minimal
@@ -182,6 +221,12 @@ type groupHealthAdminGroupItem struct {
 	ModelCheckPublic bool                `json:"model_check_public"`
 	ModelPelican     bool                `json:"model_pelican"`
 	ModelCheckResult groupModelCheckView `json:"model_check_result"`
+	ModelCheckRound  modelCheckRoundCost `json:"model_check_round"`
+	// 以下费用已计入同时段的 *CostUSD
+	TodayCheckCostUSD float64 `json:"today_check_cost_usd"`
+	Day24CheckCostUSD float64 `json:"day24_check_cost_usd"`
+	Day7CheckCostUSD  float64 `json:"day7_check_cost_usd"`
+	Day30CheckCostUSD float64 `json:"day30_check_cost_usd"`
 }
 
 type groupHealthAdminRecentProbe struct {
@@ -266,6 +311,12 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 	day24CostMap, _ := model.GetGroupHealthProbeCostStats(day24StartTs, nowBucketTs, targetGroups)
 	day7CostMap, _ := model.GetGroupHealthProbeCostStats(day7StartTs, nowBucketTs, targetGroups)
 	day30CostMap, _ := model.GetGroupHealthProbeCostStats(day30StartTs, nowBucketTs, targetGroups)
+
+	todayCheckMap, _ := model.GetModelCheckCostByGroup(todayStartTs)
+	day24CheckMap, _ := model.GetModelCheckCostByGroup(day24StartTs)
+	day7CheckMap, _ := model.GetModelCheckCostByGroup(day7StartTs)
+	day30CheckMap, _ := model.GetModelCheckCostByGroup(day30StartTs)
+	checkCostsByKind, _ := model.GetModelCheckCostByKind(day7StartTs)
 
 	probeEnabled := operation_setting.GetGroupHealthSetting().ProbeEnabled
 	modelProbeEstimates := make(map[string]float64)
@@ -362,21 +413,21 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 			EffectiveModel:           effectiveModel,
 			IntervalMinutes:          cfg.IntervalMinutes,
 			EffectiveIntervalMinutes: effectiveInterval,
-			TodayCostUSD:             quotaToUSD(tAgg.TotalQuota),
-			TodayBaseCostUSD:         quotaToUSD(tAgg.BaseQuota),
+			TodayCostUSD:             quotaToUSD(tAgg.TotalQuota + todayCheckMap[g].Quota),
+			TodayBaseCostUSD:         quotaToUSD(tAgg.BaseQuota + todayCheckMap[g].BaseQuota),
 			TodayTokens:              tAgg.PromptTokens + tAgg.CompletionTokens,
 			TodayProbeCount:          tAgg.ProbeCount,
-			Day24CostUSD:             quotaToUSD(d24Agg.TotalQuota),
-			Day24BaseCostUSD:         quotaToUSD(d24Agg.BaseQuota),
+			Day24CostUSD:             quotaToUSD(d24Agg.TotalQuota + day24CheckMap[g].Quota),
+			Day24BaseCostUSD:         quotaToUSD(d24Agg.BaseQuota + day24CheckMap[g].BaseQuota),
 			Day24Tokens:              d24Agg.PromptTokens + d24Agg.CompletionTokens,
 			Day24ProbeCount:          d24Agg.ProbeCount,
 			Day24CostProbeCount:      d24Agg.CostProbeCount,
-			Day7CostUSD:              quotaToUSD(d7Agg.TotalQuota),
-			Day7BaseCostUSD:          quotaToUSD(d7Agg.BaseQuota),
+			Day7CostUSD:              quotaToUSD(d7Agg.TotalQuota + day7CheckMap[g].Quota),
+			Day7BaseCostUSD:          quotaToUSD(d7Agg.BaseQuota + day7CheckMap[g].BaseQuota),
 			Day7Tokens:               d7Agg.PromptTokens + d7Agg.CompletionTokens,
 			Day7ProbeCount:           d7Agg.ProbeCount,
-			Day30CostUSD:             quotaToUSD(d30Agg.TotalQuota),
-			Day30BaseCostUSD:         quotaToUSD(d30Agg.BaseQuota),
+			Day30CostUSD:             quotaToUSD(d30Agg.TotalQuota + day30CheckMap[g].Quota),
+			Day30BaseCostUSD:         quotaToUSD(d30Agg.BaseQuota + day30CheckMap[g].BaseQuota),
 			Day30Tokens:              d30Agg.PromptTokens + d30Agg.CompletionTokens,
 			Day30ProbeCount:          d30Agg.ProbeCount,
 			AvgProbeCostUSD:          avgProbeUSD,
@@ -386,11 +437,28 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 			ModelCheck:               cfg.ModelCheck,
 			ModelCheckPublic:         cfg.ModelCheckPublic,
 			ModelPelican:             cfg.ModelPelican,
+			TodayCheckCostUSD:        quotaToUSD(todayCheckMap[g].Quota),
+			Day24CheckCostUSD:        quotaToUSD(day24CheckMap[g].Quota),
+			Day7CheckCostUSD:         quotaToUSD(day7CheckMap[g].Quota),
+			Day30CheckCostUSD:        quotaToUSD(day30CheckMap[g].Quota),
 			ModelCheckResult:         groupModelCheckView{Status: "none", Checks: []model.ModelCheck{}},
 		}
 		if cfg.ModelCheck && effectiveModel != "" {
 			checkChannels, _ := model.GetEnabledChannelsForGroup(g, effectiveModel)
 			item.ModelCheckResult = summarizeGroupModelChecks(checkChannels, effectiveModel, latestChecks)
+			item.ModelCheckRound = estimateModelCheckRound(checkCostsByKind, g, effectiveModel, len(checkChannels))
+			if probeEnabled && effectiveMode == operation_setting.GroupHealthModeChat {
+				// 检测跟随拨测触发，实际间隔不会短于拨测间隔
+				roundsPerDay := 1440 / float64(max(operation_setting.GetModelCheckIntervalHours()*60, effectiveInterval))
+				roundUSD, roundBaseUSD := item.ModelCheckRound.USD, item.ModelCheckRound.BaseUSD
+				if cfg.ModelPelican {
+					roundUSD += item.ModelCheckRound.PelicanUSD
+					roundBaseUSD += item.ModelCheckRound.PelicanBaseUSD
+				}
+				item.EstimatedDailyUSD += roundUSD * roundsPerDay
+				estDailyTotalUSD += roundUSD * roundsPerDay
+				estDailyBaseTotalUSD += roundBaseUSD * roundsPerDay
+			}
 		}
 
 		if lp, ok := latestProbes[g]; ok && lp.LastProbeAt > 0 {
@@ -480,10 +548,10 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 
 	costSummary := groupHealthAdminCostSummary{
 		UsdToCny:                operation_setting.EffectiveInvoiceTaxQuotaPrice(),
-		Today:                   buildCostBucket(todayCostMap),
-		Last24h:                 buildCostBucket(day24CostMap),
-		Last7d:                  buildCostBucket(day7CostMap),
-		Last30d:                 buildCostBucket(day30CostMap),
+		Today:                   buildCostBucket(targetGroups, todayCostMap, todayCheckMap),
+		Last24h:                 buildCostBucket(targetGroups, day24CostMap, day24CheckMap),
+		Last7d:                  buildCostBucket(targetGroups, day7CostMap, day7CheckMap),
+		Last30d:                 buildCostBucket(targetGroups, day30CostMap, day30CheckMap),
 		EstimatedDailyUSD:       estDailyTotalUSD,
 		EstimatedMonthlyUSD:     estDailyTotalUSD * 30,
 		EstimatedDailyBaseUSD:   estDailyBaseTotalUSD,
@@ -493,15 +561,12 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 	if recentChecks == nil {
 		recentChecks = []model.ModelCheck{}
 	}
-	checkDayQuota, _, _ := model.GetModelCheckQuotaSince(nowTs - 86400)
-	checkWeekQuota, _, _ := model.GetModelCheckQuotaSince(nowTs - 7*86400)
-
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
 			"model_check_interval_hours": operation_setting.GetModelCheckIntervalHours(),
 			"recent_model_checks":        recentChecks,
-			"model_check_cost":           gin.H{"day_usd": quotaToUSD(checkDayQuota), "week_usd": quotaToUSD(checkWeekQuota)},
+			"model_check_cost":           gin.H{"day_usd": costSummary.Last24h.CheckCostUSD, "week_usd": costSummary.Last7d.CheckCostUSD},
 
 			"probe_enabled":          probeEnabled,
 			"probe_interval_minutes": globalInterval,

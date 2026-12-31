@@ -36,7 +36,8 @@ const (
 	modelCheckConfident    = 0.75
 	modelCheckBaselineMin  = 5
 
-	pelicanInterval    = 24 * time.Hour
+	modelCheckRetryAfter = time.Hour // 请求失败、没有结论时的补测间隔
+
 	pelicanMaxSVGBytes = 60000 // MySQL TEXT 上限 65535 字节
 	pelicanPrompt      = "Generate an SVG of a pelican riding a bicycle. Reply with only the SVG code."
 )
@@ -502,33 +503,40 @@ func modelCheckKey(channelId int, modelName string) string {
 	return strconv.Itoa(channelId) + "/" + modelName
 }
 
+// modelCheckLastRuns 返回各渠道、模型最近一次检测的时间，用来判断是否到期。
+// 模型核对请求失败时整轮没有结论，时间前移，让它在 modelCheckRetryAfter 后补测，不必等满一个间隔。
+func modelCheckLastRuns(latest []model.ModelCheck, interval time.Duration) map[string]int64 {
+	lastRun := make(map[string]int64, len(latest))
+	for _, row := range latest {
+		ranAt := row.CreatedAt
+		if row.Status == model.ModelCheckStatusError {
+			ranAt -= int64(max(interval-modelCheckRetryAfter, 0).Seconds())
+		}
+		key := modelCheckKey(row.ChannelId, row.ModelName)
+		lastRun[key] = max(lastRun[key], ranAt)
+	}
+	return lastRun
+}
+
 // startGroupModelChecks 在分组拨测通过后，对该分组提供监控模型的每个渠道做降智检测。
 // 检测在后台进行；force 为 false 时跳过间隔内已检测过的渠道。
 func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 	configs := operation_setting.GetGroupHealthGroupConfigMap()
-	lastRun, lastPelican := map[string]int64{}, map[string]int64{}
-	loaded := false
-	dueBefore := time.Now().Add(-time.Duration(operation_setting.GetModelCheckIntervalHours()) * time.Hour).Unix()
+	var lastRun map[string]int64
+	interval := time.Duration(operation_setting.GetModelCheckIntervalHours()) * time.Hour
+	dueBefore := time.Now().Add(-interval).Unix()
 	for _, item := range items {
 		cfg := configs[item.Group]
 		if !cfg.ModelCheck || cfg.Mode == operation_setting.GroupHealthModePassive || item.Kind != "chat" || !item.Success {
 			continue
 		}
-		if !loaded {
+		if lastRun == nil {
 			latest, err := model.GetLatestModelChecks()
 			if err != nil {
 				common.SysError("model check skipped: " + err.Error())
 				return
 			}
-			for _, row := range latest {
-				key := modelCheckKey(row.ChannelId, row.ModelName)
-				if row.Kind == model.ModelCheckKindPelican {
-					lastPelican[key] = row.CreatedAt
-					continue
-				}
-				lastRun[key] = max(lastRun[key], row.CreatedAt)
-			}
-			loaded = true
+			lastRun = modelCheckLastRuns(latest, interval)
 		}
 		channels, err := model.GetEnabledChannelsForGroup(item.Group, item.Model)
 		if err != nil {
@@ -543,8 +551,7 @@ func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 			if _, busy := modelCheckRunning.LoadOrStore(key, true); busy {
 				continue
 			}
-			pelican := cfg.ModelPelican && (force || time.Since(time.Unix(lastPelican[key], 0)) >= pelicanInterval)
-			go checkChannelModel(context.Background(), ch, userId, item.Group, item.Model, pelican)
+			go checkChannelModel(context.Background(), ch, userId, item.Group, item.Model, cfg.ModelPelican)
 		}
 	}
 }

@@ -26,7 +26,7 @@ type GroupHealthGroupConfig struct {
 	ModelCheck bool `json:"model_check,omitempty"`
 	// ModelCheckPublic 控制降智检测结果是否展示在公开的渠道状态页。
 	ModelCheckPublic bool `json:"model_check_public,omitempty"`
-	// ModelPelican 让降智检测附带画一张「骑自行车的鹈鹕」，仅供人工对比。
+	// ModelPelican 让每次降智检测附带画一张「骑自行车的鹈鹕」，仅供人工对比。
 	ModelPelican bool `json:"model_pelican,omitempty"`
 }
 
