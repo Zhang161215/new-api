@@ -109,14 +109,14 @@ func TestSummarizeGroupModelChecks(t *testing.T) {
 		{ChannelId: 2, ModelName: "old-model", Kind: "fingerprint", Status: "mismatch", CreatedAt: 40},
 		{ChannelId: 9, ModelName: "m", Kind: "fingerprint", Status: "mismatch", CreatedAt: 50},
 	}
-	view := summarizeGroupModelChecks(channels, "m", rows)
+	view := summarizeGroupModelChecks("g", channels, "m", rows)
 	assert.Equal(t, "ok", view.Status, "other models and channels outside the group are ignored")
 	assert.EqualValues(t, 10, view.CheckedAt)
 	assert.Len(t, view.Checks, 2)
 
 	rows = append(rows, model.ModelCheck{ChannelId: 2, ModelName: "m", Kind: "thinking", Status: "low", CreatedAt: 60})
-	assert.Equal(t, "abnormal", summarizeGroupModelChecks(channels, "m", rows).Status)
-	assert.Equal(t, "none", summarizeGroupModelChecks(channels, "m", nil).Status)
+	assert.Equal(t, "abnormal", summarizeGroupModelChecks("g", channels, "m", rows).Status)
+	assert.Equal(t, "none", summarizeGroupModelChecks("g", channels, "m", nil).Status)
 }
 
 func TestMergeModelChecksByHour(t *testing.T) {
@@ -153,7 +153,7 @@ func TestModelCheckLastRunsRetriesFailedChecksEarly(t *testing.T) {
 		{ChannelId: 2, ModelName: "m", Kind: model.ModelCheckKindThinking, Status: model.ModelCheckStatusOK, CreatedAt: now - 6*hour},
 		{ChannelId: 3, ModelName: "m", Kind: model.ModelCheckKindPelican, Status: model.ModelCheckStatusDrawn, CreatedAt: now},
 	}
-	assert.Equal(t, map[string]int64{"1/m": now - 60, "2/m": now - 5*hour, "3/m": now}, modelCheckLastRuns(latest, 6*time.Hour))
+	assert.Equal(t, map[string]int64{"1/m": now - 60, "2/m": now - 5*hour}, modelCheckLastRuns(latest, 6*time.Hour))
 	assert.Equal(t, int64(now), modelCheckLastRuns(latest, time.Hour)["2/m"])
 }
 
@@ -174,5 +174,24 @@ func TestModelCheckCostIsAddedToProbeCost(t *testing.T) {
 	}, "a", "m", 3)
 	assert.InDelta(t, quotaToUSD(1500), round.USD, 1e-9)
 	assert.InDelta(t, quotaToUSD(3000), round.BaseUSD, 1e-9)
-	assert.InDelta(t, quotaToUSD(900), round.PelicanUSD, 1e-9)
+	assert.InDelta(t, quotaToUSD(300), round.PelicanUSD, 1e-9)
+}
+
+func TestGroupPelicanIsDrawnOncePerRound(t *testing.T) {
+	channels := []*model.Channel{{Id: 1}, {Id: 2}, {Id: 3}}
+	order := func(latest ...model.ModelCheck) []int {
+		ids := []int{}
+		for _, ch := range pelicanChannelOrder(channels, 2, "m", latest) {
+			ids = append(ids, ch.Id)
+		}
+		return ids
+	}
+	assert.Equal(t, []int{2, 1, 3}, order())
+	assert.Equal(t, []int{1, 3, 2}, order(model.ModelCheck{ChannelId: 2, ModelName: "m", Kind: model.ModelCheckKindPelican, Status: model.ModelCheckStatusUnsure}))
+
+	times := []int64{}
+	for _, d := range pickGroupDrawings([]model.ModelCheck{{CreatedAt: 10_026}, {CreatedAt: 10_000}, {CreatedAt: 5_041}, {CreatedAt: 5_000}}) {
+		times = append(times, d.CreatedAt)
+	}
+	assert.Equal(t, []int64{10_026, 5_041}, times)
 }

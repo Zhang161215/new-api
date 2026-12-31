@@ -87,7 +87,7 @@ func buildCostBucket(groups []string, probes map[string]model.GroupHealthProbeCo
 	return b
 }
 
-// modelCheckRoundCost 是一个分组检测一轮（组内每个渠道各测一次）的预计费用，鹈鹕测试单列。
+// modelCheckRoundCost 是一个分组检测一轮（组内每个渠道各测一次，鹈鹕全组画一张）的预计费用。
 type modelCheckRoundCost struct {
 	USD            float64 `json:"usd"`
 	BaseUSD        float64 `json:"base_usd"`
@@ -103,6 +103,9 @@ func estimateModelCheckRound(costs []model.ModelCheckCostAgg, group, modelName s
 			continue
 		}
 		scale := float64(channels) / float64(row.Checks)
+		if row.Kind == model.ModelCheckKindPelican {
+			scale = 1 / float64(row.Checks)
+		}
 		usd, baseUSD := quotaToUSD(row.Quota)*scale, quotaToUSD(row.BaseQuota)*scale
 		if row.Kind == model.ModelCheckKindPelican {
 			round.PelicanUSD += usd
@@ -445,7 +448,7 @@ func GetGroupHealthAdminConfig(c *gin.Context) {
 		}
 		if cfg.ModelCheck && effectiveModel != "" {
 			checkChannels, _ := model.GetEnabledChannelsForGroup(g, effectiveModel)
-			item.ModelCheckResult = summarizeGroupModelChecks(checkChannels, effectiveModel, latestChecks)
+			item.ModelCheckResult = summarizeGroupModelChecks(g, checkChannels, effectiveModel, latestChecks)
 			item.ModelCheckRound = estimateModelCheckRound(checkCostsByKind, g, effectiveModel, len(checkChannels))
 			if probeEnabled && effectiveMode == operation_setting.GroupHealthModeChat {
 				// 检测跟随拨测触发，实际间隔不会短于拨测间隔
