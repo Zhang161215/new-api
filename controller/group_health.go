@@ -267,7 +267,7 @@ func GetGroupHealth(c *gin.Context) {
 		})
 		if cfg := groupConfigs[g]; cfg.ModelCheck && cfg.ModelCheckPublic && probeModel != "" {
 			checkChannels, _ := model.GetEnabledChannelsForGroup(g, probeModel)
-			view := summarizeGroupModelChecks(checkChannels, probeModel, latestChecks)
+			view := summarizeGroupModelChecks(g, checkChannels, probeModel, latestChecks)
 			check := &groupHealthModelCheck{Status: view.Status, CheckedAt: view.CheckedAt, Running: view.Running}
 			if filterGroup != "" {
 				channelIds := make([]int, 0, len(checkChannels))
@@ -277,10 +277,8 @@ func GetGroupHealth(c *gin.Context) {
 				rows, _ := model.GetModelCheckHistory(channelIds, probeModel, time.Now().Add(-modelCheckHistoryWindow).Unix())
 				check.History = mergeModelChecksByHour(rows)
 				if cfg.ModelPelican {
-					drawings, _ := model.GetModelCheckDrawings(channelIds, probeModel, 6)
-					for _, d := range drawings {
-						check.Drawings = append(check.Drawings, modelCheckDrawing{CreatedAt: d.CreatedAt, Model: d.ModelName, SVG: d.Detail})
-					}
+					drawings, _ := model.GetModelCheckDrawings(channelIds, probeModel, modelPelicanShown*2)
+					check.Drawings = pickGroupDrawings(drawings)
 				}
 			}
 			cards[len(cards)-1].ModelCheck = check

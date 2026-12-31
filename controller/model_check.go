@@ -443,7 +443,7 @@ func runPelicanCheck(ctx context.Context, channel *model.Channel, userId int, ro
 }
 
 // checkChannelModel 检测一个渠道的一个模型并保存结论。调用前须已占用 modelCheckRunning。
-func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, group, modelName string, pelican bool) {
+func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, group, modelName string) {
 	key := modelCheckKey(channel.Id, modelName)
 	defer modelCheckRunning.Delete(key)
 	defer func() {
@@ -475,7 +475,6 @@ func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, 
 	if failed {
 		return
 	}
-	// 思考检测和鹈鹕测试互不依赖，同时进行；各自完成就保存，页面能尽早看到
 	var wg sync.WaitGroup
 	run := func(kind string, check func(context.Context, *model.Channel, int, *model.ModelCheck)) {
 		wg.Go(func() {
@@ -493,21 +492,67 @@ func checkChannelModel(ctx context.Context, channel *model.Channel, userId int, 
 	if strings.HasPrefix(strings.ToLower(modelName), "gpt-") {
 		run(model.ModelCheckKindThinking, runThinkingCheck)
 	}
-	if pelican {
-		run(model.ModelCheckKindPelican, runPelicanCheck)
-	}
 	wg.Wait()
+}
+
+func modelPelicanKey(group, modelName string) string {
+	return "pelican/" + group + "/" + modelName
+}
+
+// pelicanChannelOrder 决定由哪个渠道代表分组画图：拨测用的渠道优先，上次没画成的排到最后。
+func pelicanChannelOrder(channels []*model.Channel, probeChannelId int, modelName string, latest []model.ModelCheck) []*model.Channel {
+	failed := map[int]int{}
+	for _, row := range latest {
+		if row.Kind == model.ModelCheckKindPelican && row.ModelName == modelName && row.Status != model.ModelCheckStatusDrawn {
+			failed[row.ChannelId] = 2
+		}
+	}
+	rank := func(ch *model.Channel) int {
+		if ch.Id == probeChannelId {
+			return failed[ch.Id]
+		}
+		return failed[ch.Id] + 1
+	}
+	ordered := slices.Clone(channels)
+	slices.SortStableFunc(ordered, func(a, b *model.Channel) int { return rank(a) - rank(b) })
+	return ordered
+}
+
+// drawGroupPelican 为分组画一张鹈鹕，画不出来时换下一个渠道。调用前须已占用 modelPelicanKey。
+func drawGroupPelican(ctx context.Context, channels []*model.Channel, userId int, group, modelName string) {
+	defer modelCheckRunning.Delete(modelPelicanKey(group, modelName))
+	defer func() {
+		if r := recover(); r != nil {
+			common.SysError(fmt.Sprintf("model pelican panic: group=%s model=%s: %v", group, modelName, r))
+		}
+	}()
+	modelCheckSlots <- struct{}{}
+	defer func() { <-modelCheckSlots }()
+	for _, ch := range channels {
+		row := model.ModelCheck{ChannelId: ch.Id, ChannelName: ch.Name, ChannelGroup: group, ModelName: modelName, Kind: model.ModelCheckKindPelican}
+		runPelicanCheck(ctx, ch, userId, &row)
+		row.CreatedAt = time.Now().Unix()
+		if err := model.CreateModelCheck(&row); err != nil {
+			common.SysError("failed to save model check: " + err.Error())
+		}
+		if row.Status == model.ModelCheckStatusDrawn {
+			return
+		}
+	}
 }
 
 func modelCheckKey(channelId int, modelName string) string {
 	return strconv.Itoa(channelId) + "/" + modelName
 }
 
-// modelCheckLastRuns 返回各渠道、模型最近一次检测的时间，用来判断是否到期。
+// modelCheckLastRuns 返回各渠道、模型最近一次检测的时间，用来判断是否到期；鹈鹕测试按分组计，不算在内。
 // 模型核对请求失败时整轮没有结论，时间前移，让它在 modelCheckRetryAfter 后补测，不必等满一个间隔。
 func modelCheckLastRuns(latest []model.ModelCheck, interval time.Duration) map[string]int64 {
 	lastRun := make(map[string]int64, len(latest))
 	for _, row := range latest {
+		if row.Kind == model.ModelCheckKindPelican {
+			continue
+		}
 		ranAt := row.CreatedAt
 		if row.Status == model.ModelCheckStatusError {
 			ranAt -= int64(max(interval-modelCheckRetryAfter, 0).Seconds())
@@ -522,6 +567,7 @@ func modelCheckLastRuns(latest []model.ModelCheck, interval time.Duration) map[s
 // 检测在后台进行；force 为 false 时跳过间隔内已检测过的渠道。
 func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 	configs := operation_setting.GetGroupHealthGroupConfigMap()
+	var latest []model.ModelCheck
 	var lastRun map[string]int64
 	interval := time.Duration(operation_setting.GetModelCheckIntervalHours()) * time.Hour
 	dueBefore := time.Now().Add(-interval).Unix()
@@ -531,7 +577,8 @@ func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 			continue
 		}
 		if lastRun == nil {
-			latest, err := model.GetLatestModelChecks()
+			var err error
+			latest, err = model.GetLatestModelChecks()
 			if err != nil {
 				common.SysError("model check skipped: " + err.Error())
 				return
@@ -551,7 +598,23 @@ func startGroupModelChecks(items []GroupProbeRunItem, userId int, force bool) {
 			if _, busy := modelCheckRunning.LoadOrStore(key, true); busy {
 				continue
 			}
-			go checkChannelModel(context.Background(), ch, userId, item.Group, item.Model, cfg.ModelPelican)
+			go checkChannelModel(context.Background(), ch, userId, item.Group, item.Model)
+		}
+		if !cfg.ModelPelican || len(channels) == 0 {
+			continue
+		}
+		var lastDrawn int64
+		for _, row := range latest {
+			if row.Kind == model.ModelCheckKindPelican && row.ModelName == item.Model &&
+				slices.ContainsFunc(channels, func(ch *model.Channel) bool { return ch.Id == row.ChannelId }) {
+				lastDrawn = max(lastDrawn, row.CreatedAt)
+			}
+		}
+		if !force && lastDrawn > dueBefore {
+			continue
+		}
+		if _, busy := modelCheckRunning.LoadOrStore(modelPelicanKey(item.Group, item.Model), true); !busy {
+			go drawGroupPelican(context.Background(), pelicanChannelOrder(channels, item.ChannelId, item.Model, latest), userId, item.Group, item.Model)
 		}
 	}
 }
@@ -565,8 +628,9 @@ type groupModelCheckView struct {
 }
 
 // summarizeGroupModelChecks 只统计仍在该分组启用的渠道；任一渠道确认异常即为异常。
-func summarizeGroupModelChecks(channels []*model.Channel, modelName string, latest []model.ModelCheck) groupModelCheckView {
+func summarizeGroupModelChecks(group string, channels []*model.Channel, modelName string, latest []model.ModelCheck) groupModelCheckView {
 	view := groupModelCheckView{Status: "none", Checks: []model.ModelCheck{}}
+	_, view.Running = modelCheckRunning.Load(modelPelicanKey(group, modelName))
 	for _, ch := range channels {
 		if _, running := modelCheckRunning.Load(modelCheckKey(ch.Id, modelName)); running {
 			view.Running = true
@@ -635,6 +699,27 @@ type modelCheckDrawing struct {
 	CreatedAt int64  `json:"created_at"`
 	Model     string `json:"model"`
 	SVG       string `json:"svg"`
+}
+
+const (
+	modelPelicanShown    = 6
+	modelPelicanRoundGap = 5 * 60 // 秒；旧记录里同一轮每个渠道各有一张，相隔不到 5 分钟
+)
+
+// pickGroupDrawings 每轮检测只留最新的一张（rows 新的在前）。
+func pickGroupDrawings(rows []model.ModelCheck) []modelCheckDrawing {
+	var drawings []modelCheckDrawing
+	for _, row := range rows {
+		n := len(drawings)
+		if n >= modelPelicanShown {
+			break
+		}
+		if n > 0 && drawings[n-1].CreatedAt-row.CreatedAt < modelPelicanRoundGap {
+			continue
+		}
+		drawings = append(drawings, modelCheckDrawing{CreatedAt: row.CreatedAt, Model: row.ModelName, SVG: row.Detail})
+	}
+	return drawings
 }
 
 // GetModelCheckDrawing 返回一条鹈鹕测试的 SVG（管理员）。
