@@ -4700,7 +4700,7 @@
     "宝箱材质对应签到额度，由低到高依次为铜箱、银箱、金箱、红宝箱": "Chest material reflects the reward: bronze, silver, gold, then ruby",
     "今日奖励 {{x}}": "Today's reward {{x}}",
     "{{weekday}}奖励 {{x}}，下次 {{month}} 月 {{day}} 日": "{{weekday}} rewards {{x}}, next on {{month}}/{{day}}",
-    "已扣除签到奖励 {{reward}}": "Check-in rewards deducted: {{reward}}",
+    "签到奖励 {{reward}} 不计入有效消耗": "Check-in rewards of {{reward}} do not count toward usage",
     "累计签到（天）": "Days checked in",
     "上个月": "Previous month",
     "下个月": "Next month",

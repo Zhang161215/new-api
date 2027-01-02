@@ -417,9 +417,11 @@ const CheckinCalendar = ({
                 })}
                 {rule.usageOk && <b>{t('已达标')}</b>}
               </span>
-              {rule.rewardText && (
+              {!rule.usageOk && rule.rewardText && (
                 <span>
-                  {t('已扣除签到奖励 {{reward}}', { reward: rule.rewardText })}
+                  {t('签到奖励 {{reward}} 不计入有效消耗', {
+                    reward: rule.rewardText,
+                  })}
                 </span>
               )}
             </div>
